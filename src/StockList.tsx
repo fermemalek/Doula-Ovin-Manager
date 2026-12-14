@@ -1,0 +1,411 @@
+import { useState, useEffect } from 'react';
+import { db, type Animal } from './db';
+import { useLanguage } from './context/LanguageContext';
+
+const getAgeText = (dateString: string | undefined, language: string): string => {
+  if (!dateString) return language === 'ar' ? "العمر غير محدد" : "Âge N/C";
+  const birth = new Date(dateString);
+  const now = new Date();
+  const months = Math.floor((now.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24 * 30.44));
+  if (months < 12) return language === 'ar' ? `${months} شهر` : `${months} mois`;
+  const years = Math.floor(months / 12);
+  const remainingMonths = months % 12;
+  if (language === 'ar') {
+    return `${years} سنة${remainingMonths > 0 ? ` و${remainingMonths}ش` : ''}`;
+  }
+  return `${years}an${remainingMonths > 0 ? ` ${remainingMonths}m` : ''}`;
+};
+
+export const StockList = () => {
+  const { t, language } = useLanguage();
+  const [animaux, setAnimaux] = useState<Animal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
+
+  // States pour la modification de tous les champs
+  const [editId, setEditId] = useState('');
+  const [editSexe, setEditSexe] = useState<'male' | 'femelle' | ''>('');
+  const [editOrigine, setEditOrigine] = useState<'achat' | 'naissance'>('achat');
+  const [editRace, setEditRace] = useState('');
+  const [editPoids, setEditPoids] = useState('');
+  const [editDateArrivee, setEditDateArrivee] = useState('');
+  const [editPrixAchat, setEditPrixAchat] = useState('');
+  const [editProvenance, setEditProvenance] = useState('');
+  const [editHauteur, setEditHauteur] = useState('');
+  const [editLongueur, setEditLongueur] = useState('');
+  const [editSignes, setEditSignes] = useState('');
+  const [editBrixMere, setEditBrixMere] = useState('');
+  const [editIdMere, setEditIdMere] = useState('');
+  const [editIdPere, setEditIdPere] = useState('');
+  const [editDateNaissance, setEditDateNaissance] = useState('');
+  const [ageEnMois, setAgeEnMois] = useState('');
+  const [editStatut, setEditStatut] = useState<'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race'>('stock');
+
+  useEffect(() => {
+    const loadStock = async () => {
+      const stock = await db.animals.where('statut').equals('stock').toArray();
+      setAnimaux(stock);
+      setLoading(false);
+    };
+    loadStock();
+  }, []);
+
+  const openDetails = (animal: Animal) => {
+    setSelectedAnimal(animal);
+    setEditId(animal.id);
+    setEditSexe(animal.sexe);
+    setEditOrigine(animal.origine);
+    setEditRace(animal.race);
+    setEditPoids(animal.poids_initial.toString());
+    setEditDateArrivee(animal.date_arrivee ? animal.date_arrivee.split('T')[0] : '');
+    setEditPrixAchat(animal.prix_achat ? animal.prix_achat.toString() : '');
+    setEditProvenance(animal.provenance || '');
+    setEditHauteur(animal.gabarit?.hauteur ? animal.gabarit.hauteur.toString() : '');
+    setEditLongueur(animal.gabarit?.longueur ? animal.gabarit.longueur.toString() : '');
+    setEditSignes(animal.signes || '');
+    setEditBrixMere(animal.brix_mere ? animal.brix_mere.toString() : '');
+    setEditIdMere(animal.id_mere || '');
+    setEditIdPere(animal.id_pere || '');
+    setEditDateNaissance(animal.date_naissance ? animal.date_naissance.split('T')[0] : '');
+    if (animal.date_naissance) {
+      const birth = new Date(animal.date_naissance);
+      const now = new Date();
+      const months = Math.floor((now.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24 * 30.44));
+      setAgeEnMois(months > 0 ? months.toString() : '0');
+    } else {
+      setAgeEnMois('');
+    }
+    setEditStatut(animal.statut);
+  };
+
+  const handleDelete = async () => {
+    if (!selectedAnimal) return;
+    const promptMsg = language === 'ar'
+      ? `حذف الحيوان ${selectedAnimal.id} نهائياً؟\nاكتب 'o' أو '0' للتأكيد :`
+      : `Supprimer définitivement l'animal ${selectedAnimal.id} ?\nTapez 'o' ou '0' pour confirmer :`;
+    
+    const cancelMsg = language === 'ar'
+      ? "تم إلغاء الحذف (الرمز غير صحيح)."
+      : "Suppression annulée (code incorrect).";
+
+    const confirmCode = window.prompt(promptMsg);
+    const cleanCode = confirmCode?.trim().toLowerCase();
+    if (cleanCode !== 'o' && cleanCode !== '0') {
+      alert(cancelMsg);
+      return;
+    }
+    await db.animals.delete(selectedAnimal.id);
+    setAnimaux(animaux.filter(a => a.id !== selectedAnimal.id));
+    setSelectedAnimal(null);
+  };
+
+  const calculerDateDepuisAge = (mois: string) => {
+    const nombreMois = parseInt(mois);
+    if (isNaN(nombreMois) || nombreMois <= 0) return '';
+    
+    const aujourdHui = new Date();
+    // La soustraction mathématique des mois (JavaScript gère automatiquement le changement d'année)
+    const dateEstimee = new Date(aujourdHui.getFullYear(), aujourdHui.getMonth() - nombreMois, aujourdHui.getDate());
+    
+    // Formatage en YYYY-MM-DD pour l'input type="date"
+    return dateEstimee.toISOString().split('T')[0];
+  };
+
+  const handleUpdate = async () => {
+    if (!selectedAnimal) return;
+    if (!editId.trim()) {
+      alert("Le matricule unique est obligatoire.");
+      return;
+    }
+    const nouveauPoids = parseFloat(editPoids);
+    if (isNaN(nouveauPoids) || nouveauPoids <= 0) {
+      alert("Poids invalide");
+      return;
+    }
+
+    try {
+      // Données à enregistrer
+      const updatedData: Partial<Animal> = {
+        id: editId,
+        sexe: editSexe as 'male' | 'femelle',
+        origine: editOrigine,
+        race: editRace,
+        poids_initial: nouveauPoids,
+        date_arrivee: editDateArrivee,
+        prix_achat: parseFloat(editPrixAchat) || undefined,
+        provenance: editProvenance || undefined,
+        gabarit: {
+          hauteur: parseFloat(editHauteur) || 0,
+          longueur: parseFloat(editLongueur) || 0,
+        },
+        signes: editSignes || undefined,
+        brix_mere: parseFloat(editBrixMere) || undefined,
+        id_mere: editIdMere || undefined,
+        id_pere: editIdPere || undefined,
+        date_naissance: editDateNaissance || undefined,
+        statut: editStatut,
+      };
+
+      if (editId !== selectedAnimal.id) {
+        // L'ID a changé: dans Dexie, "id" est la clé primaire. On doit supprimer l'ancien et insérer le nouveau.
+        const existant = await db.animals.get(editId);
+        if (existant) {
+          alert(`Erreur: Un animal avec le matricule ${editId} existe déjà.`);
+          return;
+        }
+        await db.animals.delete(selectedAnimal.id);
+        await db.animals.add({
+          ...selectedAnimal,
+          ...updatedData,
+          date_creation: selectedAnimal.date_creation || new Date().toISOString()
+        } as Animal);
+      } else {
+        // L'ID n'a pas changé: simple update
+        await db.animals.update(selectedAnimal.id, updatedData);
+      }
+
+      // Mise à jour de la liste locale
+      const updatedList = animaux.map(a => 
+        a.id === selectedAnimal.id ? ({ ...a, ...updatedData } as Animal) : a
+      );
+      // Si le statut a changé et n'est plus "stock", on le retire de la liste du stock
+      setAnimaux(updatedList.filter(a => a.statut === 'stock'));
+      setSelectedAnimal(null);
+      alert("Fiche mise à jour avec succès !");
+    } catch (error) {
+      console.error(error);
+      alert("Erreur lors de la mise à jour.");
+    }
+  };
+
+  if (loading) return <div className="p-4 text-center text-gray-500">{language === 'ar' ? 'جارٍ التحميل...' : 'Chargement du stock...'}</div>;
+
+  return (
+    <div className="bg-gray-50 min-h-screen pb-8 relative">
+      <header className="bg-white border-b border-gray-200 p-4 sticky top-0 z-10">
+        <h1 className="text-xl font-bold text-gray-800">{t('stock_title')}</h1>
+        <p className="text-sm text-gray-500">
+          {language === 'ar' ? `${animaux.length} رأس في قائمة الانتظار` : `${animaux.length} animal${animaux.length > 1 ? 'x' : ''} en attente`}
+        </p>
+      </header>
+
+      {animaux.length === 0 ? (
+        <div className="flex flex-col items-center justify-center pt-20 text-gray-400">
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+          <p className="font-bold">{language === 'ar' ? 'لا يوجد أي حيوان في الاحتياطي' : 'Aucun animal en réserve'}</p>
+        </div>
+      ) : (
+        <div className="p-4 space-y-3">
+          {animaux.map((a) => (
+            <div key={a.id} onClick={() => openDetails(a)} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-center cursor-pointer active:bg-gray-50 transition-colors">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-extrabold text-slate-800 text-sm">{a.id}</span>
+                  {a.sexe === 'male' && (
+                    <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-bold">Mâle</span>
+                  )}
+                  {a.sexe === 'femelle' && (
+                    <span className="text-xs bg-pink-100 text-pink-700 px-1.5 py-0.5 rounded font-bold">Femelle</span>
+                  )}
+                  {!a.sexe && (
+                    <span className="text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">Non défini</span>
+                  )}
+                </div>
+                <p className="text-xs text-gray-500">{a.race} • {a.poids_initial} kg • {getAgeText(a.date_naissance, language)}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.origine === 'achat' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                    {a.origine === 'achat' ? 'Achat' : 'Né sur place'}
+                  </span>
+                </div>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* PANNEAU D'ACTION (MODAL BOTTOM SHEET ENTIÈREMENT MODIFIABLE) */}
+      {selectedAnimal && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end">
+          {/* Fond sombre */}
+          <div className="absolute inset-0 bg-black/40" onClick={() => setSelectedAnimal(null)}></div>
+          
+          {/* Carte blanche du bas */}
+          <div className="relative bg-white rounded-t-3xl p-5 space-y-4 shadow-2xl animate-slide-up max-h-[90vh] flex flex-col">
+            <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto flex-shrink-0"></div>
+            
+            <h2 className="text-base font-extrabold text-gray-800 text-center flex-shrink-0">Fiche de l'animal : {selectedAnimal.id}</h2>
+            
+            <div className="overflow-y-auto space-y-4 pr-1 flex-1 pb-4">
+              
+              {/* Matricule & Sexe */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Matricule (ID) *</label>
+                  <input type="text" value={editId} onChange={e => setEditId(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Sexe *</label>
+                  <select value={editSexe} onChange={e => setEditSexe(e.target.value as 'male' | 'femelle' | '')} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]">
+                    <option value="">Non défini</option>
+                    <option value="male">Mâle</option>
+                    <option value="femelle">Femelle</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Race & Origine */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Race</label>
+                  <input type="text" value={editRace} onChange={e => setEditRace(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Origine</label>
+                  <select value={editOrigine} onChange={e => setEditOrigine(e.target.value as 'achat' | 'naissance')} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]">
+                    <option value="achat">Achat</option>
+                    <option value="naissance">Naissance</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Poids & Date d'arrivée conditionnel */}
+              {editOrigine === 'achat' ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">Poids Initial (kg) *</label>
+                    <input type="number" step="0.1" value={editPoids} onChange={e => setEditPoids(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold text-[#2C5E43] outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">Date d'arrivée</label>
+                    <input type="date" value={editDateArrivee} onChange={e => setEditDateArrivee(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">Poids Initial (kg) *</label>
+                    <input type="number" step="0.1" value={editPoids} onChange={e => setEditPoids(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold text-[#2C5E43] outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                  </div>
+                </div>
+              )}
+
+              {/* Âge en mois & Date de Naissance conditionnel */}
+              {editOrigine === 'achat' ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">Ou saisir l'Âge (en mois)</label>
+                    <div className="flex items-center gap-2">
+                      <input 
+                        type="number" 
+                        value={ageEnMois} 
+                        onChange={(e) => {
+                          setAgeEnMois(e.target.value);
+                          setEditDateNaissance(calculerDateDepuisAge(e.target.value));
+                        }} 
+                        placeholder="Ex: 14"
+                        className="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" 
+                      />
+                      <span className="text-xs text-gray-500 font-bold">mois</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">Date de naissance</label>
+                    <input type="date" value={editDateNaissance} onChange={e => {
+                      setEditDateNaissance(e.target.value);
+                      setAgeEnMois('');
+                    }} className="w-full border border-gray-300 bg-white rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">Date de naissance</label>
+                    <input type="date" value={editDateNaissance} onChange={e => setEditDateNaissance(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                  </div>
+                </div>
+              )}
+
+              {/* Conditionnel: Achat ou Naissance */}
+              {editOrigine === 'achat' ? (
+                <div className="bg-green-50/50 p-3 rounded-xl border border-green-100">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-green-700 mb-1">Prix (DZD)</label>
+                      <input type="number" value={editPrixAchat} onChange={e => setEditPrixAchat(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-green-700 mb-1">Provenance</label>
+                      <input type="text" value={editProvenance} onChange={e => setEditProvenance(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 bg-yellow-50/50 p-3 rounded-xl border border-yellow-100">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">Mère (ID)</label>
+                      <input type="text" value={editIdMere} onChange={e => setEditIdMere(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">Père (ID)</label>
+                      <input type="text" value={editIdPere} onChange={e => setEditIdPere(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">Brix Mère</label>
+                      <input type="number" step="0.1" value={editBrixMere} onChange={e => setEditBrixMere(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Gabarit & Statut */}
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 mb-1">Hauteur (cm)</label>
+                  <input type="number" value={editHauteur} onChange={e => setEditHauteur(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 mb-1">Longueur (cm)</label>
+                  <input type="number" value={editLongueur} onChange={e => setEditLongueur(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 mb-1">Affectation</label>
+                  <select value={editStatut} onChange={e => setEditStatut(e.target.value as any)} className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-bold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]">
+                    <option value="stock">Réserve (Stock)</option>
+                    <option value="engraissement">Engraissement</option>
+                    <option value="reproduction">Reproduction</option>
+                    <option value="revente">Revente</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Signes Particuliers */}
+              <div>
+                <label className="block text-xs font-bold text-gray-500 mb-1">Signes Particuliers</label>
+                <textarea value={editSignes} onChange={e => setEditSignes(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Signes distinctifs, santé, observations..." />
+              </div>
+
+            </div>
+
+            {/* Boutons d'action */}
+            <div className="space-y-2 pt-1 flex-shrink-0">
+              <button onClick={handleUpdate} className="w-full bg-[#2C5E43] text-white font-bold py-3 rounded-xl hover:bg-[#245035] transition-colors flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                Valider les modifications
+              </button>
+              
+              <button 
+                onClick={handleDelete}
+                className="w-full bg-red-50 text-red-600 font-bold py-3 rounded-xl hover:bg-red-100 transition-colors flex items-center justify-center gap-2"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                Supprimer définitivement
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

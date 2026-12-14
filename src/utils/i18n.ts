@@ -1,0 +1,170 @@
+// src/utils/i18n.ts
+
+export const translations = {
+  ar: {
+    // General
+    app_title: "دولا - مدير الأغنام",
+    welcome_user: "مرحباً، المربي رياض!",
+    back: "رجوع",
+    actions_title: "الإجراءات والتوصيات اليومية",
+    cost_optimization: "تحسين التغذية",
+    average_cost_day: "متوسط التكلفة / رأس / يوم",
+    active: "نشط",
+    none: "لا يوجد",
+    tetes: "رأس",
+    formules: "تركيبات",
+    en_attente: "في الانتظار",
+    hebdo: "أسبوعي",
+
+    // Dashboard Cards
+    card_info: "معلومات القطيع",
+    card_alerts: "التنبيهات",
+    card_vet: "البيطري",
+    card_nutrition: "التغذية",
+    card_reminders: "التذكيرات",
+    card_tasks: "المهام اليومية",
+    card_stats: "الإحصائيات",
+
+    // Main Buttons
+    btn_purchase: "شراء جديد",
+    btn_birth: "ولادة جديدة",
+    btn_growth: "متابعة النمو (P30/P90)",
+    btn_lots_list: "عرض المجموعات",
+    btn_create_lot: "إنشاء مجموعة",
+    btn_formula_factory: "مصنع التركيبات (المركزات)",
+    btn_daily_tasks: "المهام اليومية (التغذية)",
+
+    // Daily Tasks View
+    tasks_view_title: "المهام اليومية",
+    tasks_view_subtitle: "جدول التوزيع اليومي (جميع المجموعات مختلطة)",
+    no_tasks: "لا توجد مهام مجدولة",
+    no_tasks_desc: "احسب حصة غذائية في إحدى المجموعات لتوليد الجدول.",
+    daily_schedule_title: "جدول أعمال اليوم",
+    taches_label: "مهام",
+    lots_label: "مجموعات",
+    task_feed: "كلأ / علف",
+    task_concentrate: "مركز",
+    task_feed_detail: "توزيع الكلأ",
+    task_concentrate_detail: "توزيع المركز",
+
+    // Solver
+    solver_title: "محلل الحصص الغذائية",
+    solver_lot: "المجموعة",
+    solver_param_title: "1. معايير الحصة الغذائية",
+    solver_phase_label: "المرحلة الفسيولوجية (تحدد كمية الملء)",
+    solver_phase_maintenance: "صيانة / حمل (قش)",
+    solver_phase_lactation: "رضاعة (برسيم)",
+    solver_formula_label: "تركيبة المركز المستخدمة",
+    solver_feed_qty_label: "كمية العلف الممنوحة / حيوان / يوم (كغ)",
+    solver_distribution_title: "2. أوقات التوزيع (وجبتين / يوم)",
+    solver_dist_start: "البداية (الوجبة 1)",
+    solver_dist_delay: "تأخير المركز (دقيقة)",
+    solver_dist_interval: "الفاصل (ساعات)",
+    solver_analysis_title: "3. التحليل والحل",
+    solver_need_ufl: "إجمالي الاحتياجات (UFL)",
+    solver_covered_ufl: "تغطية العلف (UFL)",
+    solver_rem_ufl: "المتبقي لتغطيته بالمركز",
+    solver_consign_title: "تعليمات المنفذ لكل رأس",
+    solver_grams: "غرام",
+    solver_safety_msg: "(تم تطبيق حد الأمان الأدنى 100 غ)",
+    solver_lot_need: "احتياج المجموعة الإجمالي",
+    solver_lot_cost: "التكلفة اليومية للمجموعة",
+    solver_activate_plan: "تفعيل هذا الجدول اليومي",
+
+    // Stock List
+    stock_title: "قائمة الحيوانات (الاحتياطي)",
+    stock_search_placeholder: "البحث بالرقم التسلسلي أو المصدر...",
+    stock_all_types: "كل الأنواع",
+    stock_type_ram: "كش",
+    stock_type_ewe: "نعجة",
+    stock_type_lamb: "خروف",
+    stock_type_lamb_f: "خروفة",
+    stock_add_animal: "إضافة رأس جديد",
+    stock_delete_confirm: "هل تريد بالتأكيد حذف هذا الحيوان؟",
+    stock_delete_confirm_code: "اكتب 'o' أو '0' للتأكيد :"
+  },
+  fr: {
+    // General
+    app_title: "Doula Ovin-Manager",
+    welcome_user: "Bonjour, Éleveur Riad !",
+    back: "Retour",
+    actions_title: "Actions & Recommandations du Jour",
+    cost_optimization: "Optimisation Alimentaire",
+    average_cost_day: "Coût moyen / animal / jour",
+    active: "Active",
+    none: "Aucun",
+    tetes: "Têtes",
+    formules: "Formules",
+    en_attente: "En attente",
+    hebdo: "Hebdo",
+
+    // Dashboard Cards
+    card_info: "Info Élevage",
+    card_alerts: "Alertes",
+    card_vet: "Vétérinaire",
+    card_nutrition: "Nutrition",
+    card_reminders: "Rappels",
+    card_tasks: "Tâches",
+    card_stats: "Statistiques",
+
+    // Main Buttons
+    btn_purchase: "Nouvel Achat",
+    btn_birth: "Naissance",
+    btn_growth: "Suivi Croissance (P30/P90)",
+    btn_lots_list: "Consulter mes Lots",
+    btn_create_lot: "Créer un Lot",
+    btn_formula_factory: "Usine à Formules (Concentrés)",
+    btn_daily_tasks: "Tâches Journalières (Nourrissage)",
+
+    // Daily Tasks View
+    tasks_view_title: "Tâches Journalières",
+    tasks_view_subtitle: "Planning global de distribution (Tous les lots mélangés)",
+    no_tasks: "Aucune tâche planifiée",
+    no_tasks_desc: "Calculez une ration dans vos Lots pour générer l'horaire.",
+    daily_schedule_title: "EMPLOI DU TEMPS DE LA JOURNÉE",
+    taches_label: "tâches",
+    lots_label: "lots",
+    task_feed: "FOURRAGE",
+    task_concentrate: "CONCENTRÉ",
+    task_feed_detail: "DISTRIBUTION FOURRAGE",
+    task_concentrate_detail: "DISTRIBUER CONCENTRÉ",
+
+    // Solver
+    solver_title: "Solveur de Ration",
+    solver_lot: "Lot",
+    solver_param_title: "1. Paramètres de la Ration",
+    solver_phase_label: "Phase Physiologique (Définit le Lest)",
+    solver_phase_maintenance: "Entretien / Gestation (Paille)",
+    solver_phase_lactation: "Lactation (Foin Luzerne)",
+    solver_formula_label: "Formule de Concentré à utiliser",
+    solver_feed_qty_label: "Quantité de Fourrage accordée / animal / jour (kg)",
+    solver_distribution_title: "2. Horaire de nourrissage (2 sessions / jour)",
+    solver_dist_start: "Début (Session 1)",
+    solver_dist_delay: "Délai Concentré (min)",
+    solver_dist_interval: "Intervalle (heures)",
+    solver_analysis_title: "3. Analyse et Résolution",
+    solver_need_ufl: "BESOIN TOTAL (UFL)",
+    solver_covered_ufl: "FOURRAGE COUVERT (UFL)",
+    solver_rem_ufl: "RÉSIDU À COMBLER PAR LE CONCENTRÉ",
+    solver_consign_title: "CONSIGNES EXÉCUTANT PAR ANIMAL",
+    solver_grams: "grammes",
+    solver_safety_msg: "(Sécurité minimum des 100g appliquée)",
+    solver_lot_need: "BESOIN LOT TOTAL",
+    solver_lot_cost: "COÛT JOURNALIER LOT",
+    solver_activate_plan: "Activer ce Planning Journalier",
+
+    // Stock List
+    stock_title: "Liste des Animaux (Réserve)",
+    stock_search_placeholder: "Rechercher un matricule, origine...",
+    stock_all_types: "Tous les types",
+    stock_type_ram: "Bélier",
+    stock_type_ewe: "Brebis",
+    stock_type_lamb: "Agneau",
+    stock_type_lamb_f: "Agnelle",
+    stock_add_animal: "Ajouter un Animal",
+    stock_delete_confirm: "Supprimer définitivement l'animal ?",
+    stock_delete_confirm_code: "Tapez 'o' ou '0' pour confirmer :"
+  }
+};
+
+export type Language = 'ar' | 'fr';

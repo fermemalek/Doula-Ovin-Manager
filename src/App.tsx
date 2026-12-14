@@ -1,0 +1,141 @@
+import { useState } from 'react';
+import { NewPurchaseForm } from './purchase/NewPurchaseForm';
+import { BirthDeclarationForm } from './birth/BirthDeclarationForm';
+import { DashboardHome } from './DashboardHome';
+import { StockList } from './StockList';
+import { CreateLotForm } from './lot/CreateLotForm';
+import { LotListView } from './lot/LotListView';
+import { GrowthTrackingView } from './birth/GrowthTrackingView';
+import { RemindersView } from './RemindersView';
+import { IngredientLibrary } from './nutrition/IngredientLibrary';
+import { FormulaFactory } from './nutrition/FormulaFactory';
+import { DailyTasksView } from './DailyTasksView';
+
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
+
+type ViewType = 'home' | 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks';
+
+export default function App() {
+  return (
+    <LanguageProvider>
+      <MainApp />
+    </LanguageProvider>
+  );
+}
+
+function MainApp() {
+  const [currentView, setCurrentView] = useState<ViewType>('home');
+  const { isRtl } = useLanguage();
+
+  if (currentView === 'daily-tasks') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <DailyTasksView />
+      </div>
+    );
+  }
+
+  if (currentView === 'formula-factory') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <FormulaFactory onNavigate={setCurrentView} />
+      </div>
+    );
+  }
+
+  // Si on est sur un formulaire, on affiche un petit bouton "Retour" fixe en haut pour revenir à l'accueil
+  if (currentView === 'nutrition-lib') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <IngredientLibrary onNavigate={setCurrentView} />
+      </div>
+    );
+  }
+
+  if (currentView === 'achat') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <NewPurchaseForm />
+      </div>
+    );
+  }
+
+  if (currentView === 'naissance') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <BirthDeclarationForm />
+      </div>
+    );
+  }
+
+  if (currentView === 'stock') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <StockList />
+      </div>
+    );
+  }
+
+  if (currentView === 'lot') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <CreateLotForm />
+      </div>
+    );
+  }
+  if (currentView === 'lots') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <LotListView />
+      </div>
+    );
+  }
+  if (currentView === 'growth') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <GrowthTrackingView />
+      </div>
+    );
+  }
+  if (currentView === 'reminders') {
+    return (
+      <div className="relative">
+        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <RemindersView />
+      </div>
+    );
+  }
+
+  // Vue par défaut : l'Accueil
+  return <DashboardHome onOpenForm={(type) => setCurrentView(type)} />;
+}
+

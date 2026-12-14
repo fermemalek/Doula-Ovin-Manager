@@ -1,0 +1,118 @@
+// src/db.ts
+import Dexie, { type Table } from 'dexie';
+
+// Interface pour un Animal (Achat ou Naissance)
+export interface Animal {
+  id: string; // Le matricule AA-WW-CCCCC
+  origine: 'achat' | 'naissance';
+  id_mere?: string;
+  id_pere?: string;
+  race: string;
+  sexe: 'male' | 'femelle';
+  poids_initial: number; // P0
+  date_arrivee: string;
+  prix_achat?: number;
+  provenance?: string;
+  gabarit?: { hauteur: number; longueur: number };
+  signes?: string;
+  photo?: string;
+  brix_mere?: number; // Pour le suivi génétique
+  date_naissance?: string;
+  statut: 'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race';
+  date_creation: string;
+}
+
+// Interface pour les pesées futures (P0, P30, P90)
+export interface Pesee {
+  id?: number; // Auto-incrémenté par Dexie
+  animal_id: string; // Lien vers le matricule de l'animal
+  date_pesee: string;
+  poids: number;
+  type_pesee: 'P0' | 'P30' | 'P90' | 'controle';
+}
+
+export interface Lot {
+  id?: number; // Auto-incrémenté
+  nom: string;
+  type: 'engraissement' | 'reproduction';
+  poids_moyen_W: number;
+  effectif_N: number;
+  animal_ids: string[]; // Liste des matricules des moutons dans ce lot
+  date_creation: string;
+  formula_id?: number; // Formule de concentré attribuée
+}
+
+export interface Ingredient {
+  id?: number;
+  nom: string;
+  ufl_kg_ms: number;
+  pdi_g_kg_ms: number;
+  prix_dzd_kg: number;
+  calcium_g_kg_ms: number;
+  phosphore_g_kg_ms: number;
+  mat_percent: number;
+  amidon_percent: number;
+}
+
+export interface Formula {
+  id?: number;
+  nom: string;
+  ingredients_list: {
+    ingredient_id: number;
+    quantite_kg: number;
+    nom?: string;
+    ufl_kg_ms?: number;
+    pdi_g_kg_ms?: number;
+    prix_dzd_kg?: number;
+    calcium_g_kg_ms?: number;
+    phosphore_g_kg_ms?: number;
+    mat_percent?: number;
+    amidon_percent?: number;
+  }[];
+  total_poids_kg: number;
+  ufl_final: number;
+  pdi_final: number;
+  calcium_final: number;
+  phosphore_final: number;
+  mat_final: number;
+  amidon_final: number;
+  cout_dzd_kg: number;
+}
+
+export interface FeedingPlan {
+  id?: number;
+  lot_id: number;
+  lot_nom: string;
+  date_creation: string;
+  heure_debut: string; // "07:00"
+  delai_min: number; // 30
+  intervalle_h: number; // 6
+  qte_foin_session_kg: number; // Le VRAI chiffre divisé par 2
+  qte_concentre_session_g: number; // Les VRAIS grammes divisés par 2
+  nom_formule: string;
+  nom_fourrage: string;
+}
+
+export class DoulaDB extends Dexie {
+  animals!: Table<Animal>;
+  pesees!: Table<Pesee>;
+  lots!: Table<Lot>;
+  ingredients!: Table<Ingredient>;
+  formulas!: Table<Formula>;
+  feeding_plans!: Table<FeedingPlan>;
+
+  constructor() {
+    super('DoulaOvinDB');
+    // Définition de la structure de la base de données (version 7)
+    this.version(7).stores({
+      animals: 'id, origine, statut, id_mere',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id'
+    });
+  }
+}
+
+export const db = new DoulaDB();

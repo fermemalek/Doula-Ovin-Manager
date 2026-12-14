@@ -1,0 +1,209 @@
+// src/lot/LotListView.tsx
+import { useState, useEffect } from 'react';
+import { db, type Lot, type Animal } from '../db';
+import { LotRationSolver } from './LotRationSolver';
+
+export const LotListView = () => {
+  const [lots, setLots] = useState<Lot[]>([]);
+  const [selectedLot, setSelectedLot] = useState<Lot | null>(null);
+  const [animauxDuLot, setAnimauxDuLot] = useState<Animal[]>([]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editNom, setEditNom] = useState('');
+  const [editType, setEditType] = useState<'engraissement' | 'reproduction'>('engraissement');
+  const [activeLotForSolver, setActiveLotForSolver] = useState<number | null>(null);
+
+  useEffect(() => {
+    const loadLots = async () => {
+      const allLots = await db.lots.toArray();
+      setLots(allLots);
+    };
+    loadLots();
+  }, []);
+
+  const openLotDetails = async (lot: Lot) => {
+    setSelectedLot(lot);
+    setEditNom(lot.nom);
+    setEditType(lot.type);
+    setIsEditing(false);
+    const animaux = await db.animals.where('id').anyOf(lot.animal_ids).toArray();
+    setAnimauxDuLot(animaux);
+  };
+
+  const handleDeleteLot = async () => {
+    if (!selectedLot || !selectedLot.id) return;
+    const confirmCode = window.prompt(`Supprimer le lot "${selectedLot.nom}" ?\nLes ${selectedLot.effectif_N} moutons retourneront en Réserve.\nTapez 'o' ou '0' pour confirmer :`);
+    const cleanCode = confirmCode?.trim().toLowerCase();
+    if (cleanCode !== 'o' && cleanCode !== '0') {
+      alert("Suppression annulée (code incorrect).");
+      return;
+    }
+    try {
+      // 1. Remettre tous les animaux du lot en statut "stock" (Réserve)
+      for (const animalId of selectedLot.animal_ids) {
+        await db.animals.update(animalId, { statut: 'stock' });
+      }
+      // 2. Supprimer le lot de la base de données
+      await db.lots.delete(selectedLot.id);
+      
+      // 3. Mettre à jour l'affichage
+      setLots(lots.filter(l => l.id !== selectedLot.id));
+      setSelectedLot(null);
+      alert("Lot supprimé. Les moutons sont de retour en Réserve.");
+    } catch (error) {
+      alert("Erreur lors de la suppression.");
+    }
+  };
+
+  const handleUpdateLot = async () => {
+    if (!selectedLot || !selectedLot.id) return;
+    if (!editNom) return alert("Le nom ne peut pas être vide.");
+    
+    try {
+      await db.lots.update(selectedLot.id, { nom: editNom, type: editType });
+      
+      // Si on change le type (ex: d'engraissement à reproduction), on met à jour le statut des animaux
+      const nouveauStatut = editType === 'engraissement' ? 'engraissement' : 'reproduction';
+      for (const animalId of selectedLot.animal_ids) {
+        await db.animals.update(animalId, { statut: nouveauStatut });
+      }
+
+      // Rafraîchir l'affichage
+      setLots(lots.map(l => l.id === selectedLot.id ? { ...l, nom: editNom, type: editType } : l));
+      setSelectedLot(null);
+      alert("Lot modifié avec succès !");
+    } catch (error) {
+      alert("Erreur lors de la modification.");
+    }
+  };
+
+  return (
+    <div className="bg-gray-50 min-h-screen pb-8 relative">
+      <header className="bg-white border-b border-gray-200 p-4 sticky top-0 z-10">
+        <h1 className="text-xl font-bold text-gray-800">Mes Lots</h1>
+        <p className="text-sm text-gray-500">{lots.length} lot{lots.length > 1 ? 's' : ''} en cours</p>
+      </header>
+
+      {lots.length === 0 ? (
+        <div className="flex flex-col items-center justify-center pt-20 text-gray-400">
+          <p className="font-bold">Aucun lot créé</p>
+          <p className="text-sm">Utilisez le bouton "Créer un Lot" depuis l'accueil</p>
+        </div>
+      ) : (
+        <div className="p-4 space-y-3">
+          {lots.map((lot) => (
+            <div key={lot.id} onClick={() => openLotDetails(lot)} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 cursor-pointer active:bg-gray-50 transition-colors">
+              <div className="flex justify-between items-start mb-2">
+                <h3 className="font-extrabold text-slate-800">{lot.nom}</h3>
+                <span className={`text-xs font-bold px-2 py-1 rounded-full ${lot.type === 'engraissement' ? 'bg-orange-100 text-orange-700' : 'bg-purple-100 text-purple-700'}`}>
+                  {lot.type === 'engraissement' ? 'Engraissement' : 'Reproduction'}
+                </span>
+              </div>
+              <div className="flex gap-4 text-sm text-gray-600">
+                <span>👥 {lot.effectif_N} têtes</span>
+                <span>⚖️ {lot.poids_moyen_W.toFixed(1)} kg (Moy.)</span>
+              </div>
+              <p className="text-[10px] text-gray-400 mt-2">Créé le {new Date(lot.date_creation).toLocaleDateString('fr-FR')}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* PANNEAU D'INFORMATION DU LOT (QUI S'OUVRE EN BAS) */}
+      {selectedLot && (
+        <div className="absolute inset-0 z-50 flex flex-col justify-end">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setSelectedLot(null)}></div>
+          <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl max-h-[70vh] flex flex-col">
+            <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
+            
+            {isEditing ? (
+              /* MODE MODIFICATION */
+              <div className="space-y-4 mb-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Nom du Lot</label>
+                  <input type="text" value={editNom} onChange={e => setEditNom(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Type de Lot</label>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="editType" value="engraissement" checked={editType === 'engraissement'} onChange={() => setEditType('engraissement')} className="w-4 h-4 text-[#2C5E43]" />
+                      <span className="text-sm font-medium">Engraissement</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="editType" value="reproduction" checked={editType === 'reproduction'} onChange={() => setEditType('reproduction')} className="w-4 h-4 text-[#2C5E43]" />
+                      <span className="text-sm font-medium">Reproduction</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* MODE LECTURE */
+              <h2 className="text-lg font-extrabold text-gray-800 text-center mb-4">{selectedLot.nom}</h2>
+            )}
+
+            {/* Boutons d'action */}
+            <div className="flex gap-2 mb-4">
+              {!isEditing ? (
+                <button onClick={() => setIsEditing(true)} className="flex-1 bg-blue-50 text-blue-700 font-bold py-2.5 rounded-xl text-sm hover:bg-blue-100 transition-colors">
+                  Modifier
+                </button>
+              ) : (
+                <button onClick={handleUpdateLot} className="flex-1 bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-sm hover:bg-[#245035] transition-colors">
+                  Valider
+                </button>
+              )}
+              
+              <button
+                onClick={(e) => { e.stopPropagation(); setActiveLotForSolver(selectedLot.id!); }}
+                className="flex-1 bg-green-50 text-green-700 font-bold py-2.5 rounded-xl text-sm hover:bg-green-100 transition-colors flex items-center justify-center gap-1"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                Ration
+              </button>
+
+              <button onClick={handleDeleteLot} className="flex-1 bg-red-50 text-red-600 font-bold py-2.5 rounded-xl text-sm hover:bg-red-100 transition-colors flex items-center justify-center gap-1">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                Supprimer
+              </button>
+            </div>
+
+            <div className="bg-gray-50 p-3 rounded-xl mb-4 flex justify-around text-center">
+              <div>
+                <p className="text-xs text-gray-500">Type</p>
+                <p className="font-bold text-sm capitalize">{isEditing ? editType : selectedLot.type}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Poids Moyen</p>
+                <p className="font-bold text-sm">{selectedLot.poids_moyen_W.toFixed(1)} kg</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Effectif</p>
+                <p className="font-bold text-sm">{selectedLot.effectif_N}</p>
+              </div>
+            </div>
+
+            <p className="text-xs font-bold text-gray-500 uppercase mb-2">Animaux dans ce lot :</p>
+            <div className="overflow-y-auto flex-1 space-y-2 pr-1">
+              {animauxDuLot.map(a => (
+                <div key={a.id} className="flex justify-between items-center bg-white border border-gray-100 p-2 rounded-lg">
+                  <div>
+                    <p className="font-bold text-sm text-slate-800">{a.id}</p>
+                    <p className="text-[10px] text-gray-500">{a.race} • {a.poids_initial} kg</p>
+                  </div>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.sexe === 'male' ? 'bg-blue-100 text-blue-700' : a.sexe === 'femelle' ? 'bg-pink-100 text-pink-700' : 'bg-gray-100 text-gray-500'}`}>
+                    {a.sexe === 'male' ? 'Mâle' : a.sexe === 'femelle' ? 'Femelle' : 'N/D'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {activeLotForSolver !== null && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto">
+          <LotRationSolver lotId={activeLotForSolver} onBack={() => setActiveLotForSolver(null)} />
+        </div>
+      )}
+    </div>
+  );
+};
