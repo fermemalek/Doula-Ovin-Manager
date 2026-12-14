@@ -42,7 +42,10 @@ export const LotListView = () => {
       for (const animalId of selectedLot.animal_ids) {
         await db.animals.update(animalId, { statut: 'stock' });
       }
-      // 2. Supprimer le lot de la base de données
+      // 2. Supprimer les plannings de nourrissage liés à ce lot
+      await db.feeding_plans.where('lot_id').equals(selectedLot.id).delete();
+
+      // 3. Supprimer le lot de la base de données
       await db.lots.delete(selectedLot.id);
       
       // 3. Mettre à jour l'affichage
@@ -60,6 +63,7 @@ export const LotListView = () => {
     
     try {
       await db.lots.update(selectedLot.id, { nom: editNom, type: editType });
+      await db.feeding_plans.where('lot_id').equals(selectedLot.id).modify({ lot_nom: editNom });
       
       // Si on change le type (ex: d'engraissement à reproduction), on met à jour le statut des animaux
       const nouveauStatut = editType === 'engraissement' ? 'engraissement' : 'reproduction';

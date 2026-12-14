@@ -1,0 +1,240 @@
+// src/StatsView.tsx
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, BarChart3, Users, HeartPulse, Coins, Scale } from 'lucide-react';
+import { db, type Animal, type Lot, type FeedingPlan, type HealthRecord } from './db';
+import { useLanguage } from './context/LanguageContext';
+
+interface StatsViewProps {
+  onBack: () => void;
+}
+
+export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
+  const { language, isRtl } = useLanguage();
+  const isAr = language === 'ar';
+
+  const [animals, setAnimals] = useState<Animal[]>([]);
+  const [lots, setLots] = useState<Lot[]>([]);
+  const [plans, setPlans] = useState<FeedingPlan[]>([]);
+  const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [a, l, p, h] = await Promise.all([
+          db.animals.toArray(),
+          db.lots.toArray(),
+          db.feeding_plans.toArray(),
+          db.health_records.toArray()
+        ]);
+        const lotIds = new Set(l.map(item => item.id));
+        setAnimals(a);
+        setLots(l);
+        setPlans(p.filter(plan => lotIds.has(plan.lot_id)));
+        setHealthRecords(h);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  const total = animals.length;
+  const males = animals.filter(a => a.sexe === 'male').length;
+  const femelles = animals.filter(a => a.sexe === 'femelle').length;
+  const achats = animals.filter(a => a.origine === 'achat').length;
+  const naissances = animals.filter(a => a.origine === 'naissance').length;
+
+  const enStock = animals.filter(a => a.statut === 'stock').length;
+  const enEngraissement = animals.filter(a => a.statut === 'engraissement').length;
+  const enReproduction = animals.filter(a => a.statut === 'reproduction').length;
+
+  const sains = animals.filter(a => (a.etat_sante || 'sain') === 'sain').length;
+  const malades = animals.filter(a => a.etat_sante === 'malade').length;
+  const enTraitement = animals.filter(
+    a => a.etat_sante === 'en_traitement' || a.etat_sante === 'quarantaine'
+  ).length;
+
+  const avgWeight =
+    total > 0
+      ? animals.reduce((sum, a) => sum + (a.poids_initial || 0), 0) / total
+      : 0;
+
+  const totalPurchaseCost = animals.reduce((sum, a) => sum + (a.prix_achat || 0), 0);
+  const totalVetCost = healthRecords.reduce((sum, r) => sum + (r.cout_dzd || 0), 0);
+
+  const lotMap = new Map(lots.map(l => [l.id, l]));
+  let totalDailyFeedCost = 0;
+  let totalFedAnimals = 0;
+  for (const plan of plans) {
+    if (plan.cout_journalier_lot !== undefined && plan.cout_journalier_lot > 0) {
+      const n = lotMap.get(plan.lot_id)?.effectif_N || plan.effectif_N || 1;
+      totalDailyFeedCost += plan.cout_journalier_lot;
+      totalFedAnimals += n;
+    }
+  }
+  const avgDailyFeedCostPerAnimal =
+    totalFedAnimals > 0 ? totalDailyFeedCost / totalFedAnimals : null;
+
+  return (
+    <div className="bg-gray-50 min-h-screen pb-16">
+      <header className="bg-[#2C5E43] text-white p-4 pt-5 sticky top-0 z-20 shadow-md">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors active:scale-95"
+            aria-label="Retour"
+          >
+            <ArrowLeft
+              className="w-5 h-5"
+              style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }}
+            />
+          </button>
+          <div>
+            <h1 className="text-lg font-extrabold flex items-center gap-2">
+              <BarChart3 className="w-5 h-5" />
+              {isAr ? 'إحصائيات القطيع' : 'Statistiques du Troupeau'}
+            </h1>
+            <p className="text-xs text-green-100">
+              {isAr ? 'ملخص فوري للبيانات المسجلة' : 'Synthèse en temps réel de vos données'}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4 max-w-2xl mx-auto">
+        {loading ? (
+          <p className="text-center text-sm text-slate-400 py-16">Chargement...</p>
+        ) : total === 0 ? (
+          <div className="bg-white border border-slate-100 rounded-2xl p-8 text-center space-y-2 text-slate-400">
+            <BarChart3 className="w-12 h-12 mx-auto opacity-30" />
+            <p className="font-bold text-slate-600">
+              {isAr ? 'لا توجد بيانات بعد' : 'Aucune donnée statistique pour le moment'}
+            </p>
+            <p className="text-xs">
+              {isAr
+                ? 'أضف أول حيوان لحساب الإحصائيات تلقائياً.'
+                : 'Enregistrez vos premiers animaux pour voir les statistiques apparaître ici.'}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Effectifs */}
+            <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#2C5E43]" />
+                {isAr ? 'توزيع القطيع' : 'Effectifs & Répartition'}
+              </h2>
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Total</p>
+                  <p className="text-2xl font-black text-slate-800">{total}</p>
+                </div>
+                <div className="bg-blue-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-blue-500 uppercase">Mâles</p>
+                  <p className="text-2xl font-black text-blue-700">{males}</p>
+                </div>
+                <div className="bg-pink-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-pink-500 uppercase">Femelles</p>
+                  <p className="text-2xl font-black text-pink-700">{femelles}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 text-xs pt-1">
+                <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                  <span className="text-slate-500">Achats</span>
+                  <span className="font-bold text-slate-800">{achats}</span>
+                </div>
+                <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                  <span className="text-slate-500">Naissances</span>
+                  <span className="font-bold text-slate-800">{naissances}</span>
+                </div>
+                <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                  <span className="text-slate-500">Réserve (Stock)</span>
+                  <span className="font-bold text-slate-800">{enStock}</span>
+                </div>
+                <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                  <span className="text-slate-500">Lots actifs</span>
+                  <span className="font-bold text-slate-800">{lots.length}</span>
+                </div>
+                <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                  <span className="text-slate-500">Engraissement</span>
+                  <span className="font-bold text-slate-800">{enEngraissement}</span>
+                </div>
+                <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                  <span className="text-slate-500">Reproduction</span>
+                  <span className="font-bold text-slate-800">{enReproduction}</span>
+                </div>
+              </div>
+            </section>
+
+            {/* Santé */}
+            <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                <HeartPulse className="w-4 h-4 text-[#2C5E43]" />
+                {isAr ? 'الحالة الصحية' : 'Bilan Sanitaire'}
+              </h2>
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="bg-emerald-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-emerald-600 uppercase">Sains</p>
+                  <p className="text-2xl font-black text-emerald-700">{sains}</p>
+                </div>
+                <div className="bg-amber-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-amber-600 uppercase">Traitement</p>
+                  <p className="text-2xl font-black text-amber-700">{enTraitement}</p>
+                </div>
+                <div className="bg-red-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-red-600 uppercase">Malades</p>
+                  <p className="text-2xl font-black text-red-700">{malades}</p>
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 text-center">
+                {healthRecords.length} intervention{healthRecords.length > 1 ? 's' : ''} vétérinaire{healthRecords.length > 1 ? 's' : ''} enregistrée{healthRecords.length > 1 ? 's' : ''}
+              </p>
+            </section>
+
+            {/* Poids & Économie */}
+            <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                <Coins className="w-4 h-4 text-[#2C5E43]" />
+                {isAr ? 'الوزن والتكاليف' : 'Poids & Indicateurs Économiques'}
+              </h2>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
+                  <span className="text-slate-600 flex items-center gap-2">
+                    <Scale className="w-4 h-4 text-slate-400" />
+                    Poids moyen initial
+                  </span>
+                  <span className="font-extrabold text-slate-800">{avgWeight.toFixed(1)} kg</span>
+                </div>
+                <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
+                  <span className="text-slate-600">Total achats enregistrés</span>
+                  <span className="font-extrabold text-slate-800">
+                    {totalPurchaseCost.toLocaleString('fr-FR')} DZD
+                  </span>
+                </div>
+                {totalVetCost > 0 && (
+                  <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
+                    <span className="text-slate-600">Dépenses vétérinaires</span>
+                    <span className="font-extrabold text-slate-800">
+                      {totalVetCost.toLocaleString('fr-FR')} DZD
+                    </span>
+                  </div>
+                )}
+                {avgDailyFeedCostPerAnimal !== null && (
+                  <div className="flex justify-between items-center bg-emerald-50 border border-emerald-100 px-3.5 py-2.5 rounded-xl">
+                    <span className="text-emerald-800 font-semibold">
+                      Coût concentré / animal / jour
+                    </span>
+                    <span className="font-black text-emerald-700">
+                      {avgDailyFeedCostPerAnimal.toFixed(2)} DZD
+                    </span>
+                  </div>
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

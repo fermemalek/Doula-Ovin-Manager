@@ -4,7 +4,7 @@ import { db } from './db';
 import { useLanguage } from './context/LanguageContext';
 
 interface DashboardHomeProps {
-  onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet') => void;
+  onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats') => void;
 }
 
 const ActionCard = ({ icon, label, count, countColor, onClick }: { 
@@ -24,6 +24,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
   const [formulaCount, setFormulaCount] = useState<number>(5);
   const [feedingPlanCount, setFeedingPlanCount] = useState<number>(0);
   const [vetAlertCount, setVetAlertCount] = useState<number>(0);
+  const [avgDailyCost, setAvgDailyCost] = useState<number | null>(null);
 
   useEffect(() => {
     const fetchCounts = async () => {
@@ -38,6 +39,8 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         
         const allAnimals = await db.animals.where('origine').equals('naissance').toArray();
         const allPesees = await db.pesees.toArray();
+        const allOverrides = await db.reminder_overrides.toArray();
+        const overrideMap = new Map(allOverrides.map(ov => [ov.id, ov]));
         let activeReminders = 0;
         let activeAlerts = 0;
 
@@ -51,16 +54,19 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           const daysSinceBirth = Math.floor((today.getTime() - birthDate.getTime()) / (1000 * 60 * 60 * 24));
 
           // Règle des 35 heures (Alerte Néonatale)
-          if (hasP0) {
+          if (hasP0 && !overrideMap.get(`${animal.id}-35h`)?.deleted) {
             const p0Date = new Date(pesees.find(p => p.type_pesee === 'P0')!.date_pesee);
-            const deadline35h = new Date(p0Date.getTime() + 35 * 60 * 60 * 1000);
+            const ov35 = overrideMap.get(`${animal.id}-35h`);
+            const deadline35h = ov35?.custom_due_date
+              ? new Date(ov35.custom_due_date)
+              : new Date(p0Date.getTime() + 35 * 60 * 60 * 1000);
             if (deadline35h > today) {
               activeReminders++;
             }
           }
 
           // Règle P30
-          if (hasP0 && !hasP30) {
+          if (hasP0 && !hasP30 && !overrideMap.get(`${animal.id}-P30`)?.deleted) {
             activeReminders++;
             if (daysSinceBirth >= 30) {
               activeAlerts++;
@@ -68,7 +74,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           }
 
           // Règle P90
-          if (!hasP90) {
+          if (!hasP90 && !overrideMap.get(`${animal.id}-P90`)?.deleted) {
             activeReminders++;
             if (daysSinceBirth >= 90) {
               activeAlerts++;
@@ -82,9 +88,25 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         const allFormulas = await db.formulas.toArray();
         setFormulaCount(allFormulas.length || 5);
 
-        // 4. Charger le nombre de plannings actifs
-        const allPlans = await db.feeding_plans.toArray();
-        setFeedingPlanCount(allPlans.length);
+        // 4. Charger les plannings actifs valides (dont le lot existe toujours) + coût réel
+        const [allPlans, allLots] = await Promise.all([
+          db.feeding_plans.toArray(),
+          db.lots.toArray()
+        ]);
+        const lotMap = new Map(allLots.map(l => [l.id, l]));
+        const validPlans = allPlans.filter(p => lotMap.has(p.lot_id));
+        setFeedingPlanCount(validPlans.length);
+
+        let totalDailyCost = 0;
+        let totalFedAnimals = 0;
+        for (const p of validPlans) {
+          if (p.cout_journalier_lot !== undefined && p.cout_journalier_lot > 0) {
+            const n = lotMap.get(p.lot_id)?.effectif_N || p.effectif_N || 1;
+            totalDailyCost += p.cout_journalier_lot;
+            totalFedAnimals += n;
+          }
+        }
+        setAvgDailyCost(totalFedAnimals > 0 ? totalDailyCost / totalFedAnimals : null);
 
         // 5. Charger le nombre de moutons malades / en traitement / en quarantaine
         const everyAnimal = await db.animals.toArray();
@@ -148,7 +170,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
             
             <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>} label={t('card_tasks')} count={feedingPlanCount > 0 ? `${feedingPlanCount} ${t('active')}` : t('none')} countColor={feedingPlanCount > 0 ? 'bg-green-100 text-green-700 font-extrabold' : 'bg-slate-100 text-slate-500'} onClick={() => onOpenForm('daily-tasks')} />
 
-            <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>} label={t('card_stats')} count={t('hebdo')} countColor="bg-slate-100 text-slate-600" onClick={() => alert('Statistiques')} />
+            <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>} label={t('card_stats')} count={t('hebdo')} countColor="bg-slate-100 text-slate-600" onClick={() => onOpenForm('stats')} />
           </div>
         </div>
 
@@ -186,22 +208,26 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           </button>
         </div>
 
-        {/* Carte Optimisation */}
-        <div className="bg-white border border-slate-100 p-4 rounded-2xl shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-slate-500 mb-1">{t('cost_optimization')}</p>
-              <p className="text-2xl font-black text-slate-800 tracking-tight">145,50 <span className="text-sm font-bold text-slate-500">DZD</span></p>
-              <p className="text-[10px] text-slate-400 font-medium mt-1">{t('average_cost_day')}</p>
-            </div>
-            <div className="h-16 w-24 bg-slate-50 rounded-xl p-2 relative">
-              <svg className="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-                <path d="M 0 80 Q 30 20, 50 50 T 100 20" fill="none" stroke="#2C5E43" strokeWidth="4" strokeLinecap="round"/>
-                <path d="M 0 90 Q 40 50, 60 70 T 100 40" fill="none" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" strokeDasharray="4 2"/>
-              </svg>
+        {/* Carte Optimisation (affichée uniquement lorsqu'un coût réel est calculé) */}
+        {avgDailyCost !== null && (
+          <div className="bg-white border border-slate-100 p-4 rounded-2xl shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 mb-1">{t('cost_optimization')}</p>
+                <p className="text-2xl font-black text-slate-800 tracking-tight">
+                  {avgDailyCost.toFixed(2).replace('.', ',')} <span className="text-sm font-bold text-slate-500">DZD</span>
+                </p>
+                <p className="text-[10px] text-slate-400 font-medium mt-1">{t('average_cost_day')}</p>
+              </div>
+              <div className="h-16 w-24 bg-slate-50 rounded-xl p-2 relative">
+                <svg className="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <path d="M 0 80 Q 30 20, 50 50 T 100 20" fill="none" stroke="#2C5E43" strokeWidth="4" strokeLinecap="round"/>
+                  <path d="M 0 90 Q 40 50, 60 70 T 100 40" fill="none" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" strokeDasharray="4 2"/>
+                </svg>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

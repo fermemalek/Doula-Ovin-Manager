@@ -110,6 +110,15 @@ export interface FeedingPlan {
   qte_concentre_session_g: number; // Les VRAIS grammes divisés par 2
   nom_formule: string;
   nom_fourrage: string;
+  effectif_N?: number;
+  cout_journalier_lot?: number;
+}
+
+export interface ReminderOverride {
+  id: string; // `${animal_id}-35h` | `${animal_id}-P30` | `${animal_id}-P90`
+  animal_id: string;
+  custom_due_date?: string;
+  deleted?: boolean;
 }
 
 export class DoulaDB extends Dexie {
@@ -120,6 +129,7 @@ export class DoulaDB extends Dexie {
   formulas!: Table<Formula>;
   feeding_plans!: Table<FeedingPlan>;
   health_records!: Table<HealthRecord>;
+  reminder_overrides!: Table<ReminderOverride>;
 
   constructor() {
     super('DoulaOvinDB');
@@ -141,6 +151,17 @@ export class DoulaDB extends Dexie {
       formulas: '++id, nom',
       feeding_plans: '++id, lot_id',
       health_records: '++id, animal_id, type, date_intervention, date_rappel'
+    });
+    // Version 9 : persistance des reports et suppressions de rappels
+    this.version(9).stores({
+      animals: 'id, origine, statut, id_mere, etat_sante',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id',
+      health_records: '++id, animal_id, type, date_intervention, date_rappel',
+      reminder_overrides: 'id, animal_id'
     });
   }
 }

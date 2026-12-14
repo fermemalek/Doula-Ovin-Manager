@@ -69,7 +69,9 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
       qte_foin_session_kg: qteFoinSession,
       qte_concentre_session_g: qteConcentreSession,
       nom_formule: formuleChoisie.nom,
-      nom_fourrage: calculs.nomFourrage
+      nom_fourrage: calculs.nomFourrage,
+      effectif_N: lot.effectif_N,
+      cout_journalier_lot: calculs.coutTotalLot
     };
 
     const existing = await db.feeding_plans.where('lot_id').equals(lot.id!).first();
@@ -230,7 +232,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
               <p className="text-center font-black text-xl">
                 {calculs.residuUFL} UFL 
                 <span className="text-sm font-normal ml-2 mr-2">
-                  {language === 'ar' ? `و ${calculs.residuPDI}غ PDI` : `et {calculs.residuPDI} g PDI`}
+                  {language === 'ar' ? `و ${calculs.residuPDI}غ PDI` : `et ${calculs.residuPDI} g PDI`}
                 </span>
               </p>
             </div>
