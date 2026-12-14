@@ -4,7 +4,7 @@ export const translations = {
   ar: {
     // General
     app_title: "دولا - مدير الأغنام",
-    welcome_user: "مرحباً، المربي رياض!",
+    welcome_user: "مرحباً، المربي غانو!",
     back: "رجوع",
     actions_title: "الإجراءات والتوصيات اليومية",
     cost_optimization: "تحسين التغذية",
@@ -132,7 +132,7 @@ export const translations = {
   fr: {
     // General
     app_title: "Doula Ovin-Manager",
-    welcome_user: "Bonjour, Éleveur Riad !",
+    welcome_user: "Bonjour, Éleveur Ghano !",
     back: "Retour",
     actions_title: "Actions & Recommandations du Jour",
     cost_optimization: "Optimisation Alimentaire",
