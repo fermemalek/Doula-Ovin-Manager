@@ -12,10 +12,10 @@ interface LanguageContextProps {
 const LanguageContext = createContext<LanguageContextProps | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Langue par défaut : Arabe ('ar')
+  // Langue par défaut : Français ('fr')
   const [language, setLanguageState] = useState<Language>(() => {
     const saved = localStorage.getItem('app_lang');
-    return (saved === 'fr' || saved === 'ar') ? saved : 'ar';
+    return (saved === 'fr' || saved === 'ar') ? saved : 'fr';
   });
 
   const setLanguage = (lang: Language) => {
@@ -32,8 +32,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [language, isRtl]);
 
   const t = (key: keyof typeof translations['ar']): string => {
-    const dict = translations[language] || translations['ar'];
-    return dict[key] || translations['ar'][key] || String(key);
+    const dict = translations[language] || translations['fr'];
+    return dict[key] || translations['fr'][key] || String(key);
   };
 
   return (
