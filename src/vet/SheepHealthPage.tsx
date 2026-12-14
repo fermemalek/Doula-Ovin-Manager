@@ -1,0 +1,635 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  ArrowLeft,
+  HeartPulse,
+  Syringe,
+  ShieldCheck,
+  AlertTriangle,
+  Stethoscope,
+  Plus,
+  Calendar,
+  Trash2,
+  Check,
+  FileText,
+  Clock,
+  Scale,
+  X
+} from 'lucide-react';
+import {
+  db,
+  type Animal,
+  type HealthRecord,
+  type HealthStatus,
+  type HealthActionType
+} from '../db';
+import { useLanguage } from '../context/LanguageContext';
+
+interface SheepHealthPageProps {
+  animal: Animal;
+  onBack: () => void;
+  onAnimalUpdated: (updated: Animal) => void;
+}
+
+const getAgeLabel = (dateString: string | undefined, language: string): string => {
+  if (!dateString) return language === 'ar' ? 'العمر غير محدد' : 'Âge N/C';
+  const birth = new Date(dateString);
+  if (isNaN(birth.getTime())) return language === 'ar' ? 'العمر غير محدد' : 'Âge N/C';
+  const now = new Date();
+  const months = Math.max(0, Math.floor((now.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24 * 30.44)));
+  if (months < 12) return language === 'ar' ? `${months} شهر` : `${months} mois`;
+  const years = Math.floor(months / 12);
+  const rem = months % 12;
+  if (language === 'ar') return `${years} سنة${rem > 0 ? ` و${rem}ش` : ''}`;
+  return `${years} an${years > 1 ? 's' : ''}${rem > 0 ? ` ${rem}m` : ''}`;
+};
+
+export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
+  animal,
+  onBack,
+  onAnimalUpdated
+}) => {
+  const { t, language, isRtl } = useLanguage();
+
+  const [status, setStatus] = useState<HealthStatus>(animal.etat_sante || 'sain');
+  const [notes, setNotes] = useState<string>(animal.notes_sante || '');
+  const [notesSaved, setNotesSaved] = useState(false);
+  const [records, setRecords] = useState<HealthRecord[]>([]);
+  const [latestWeight, setLatestWeight] = useState<number>(animal.poids_initial);
+  const [loading, setLoading] = useState(true);
+
+  // Add record modal/drawer state
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [actionType, setActionType] = useState<HealthActionType>('vaccin');
+  const [dateIntervention, setDateIntervention] = useState(
+    new Date().toISOString().split('T')[0]
+  );
+  const [produit, setProduit] = useState('');
+  const [dosage, setDosage] = useState('');
+  const [symptomes, setSymptomes] = useState('');
+  const [dateRappel, setDateRappel] = useState('');
+  const [veterinaire, setVeterinaire] = useState('');
+  const [coutDzd, setCoutDzd] = useState('');
+  const [recordNotes, setRecordNotes] = useState('');
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [recs, pesees] = await Promise.all([
+        db.health_records.where('animal_id').equals(animal.id).toArray(),
+        db.pesees.where('animal_id').equals(animal.id).toArray()
+      ]);
+
+      recs.sort((a, b) => b.date_intervention.localeCompare(a.date_intervention));
+      setRecords(recs);
+
+      if (pesees.length > 0) {
+        pesees.sort((a, b) => b.date_pesee.localeCompare(a.date_pesee));
+        setLatestWeight(pesees[0].poids);
+      } else {
+        setLatestWeight(animal.poids_initial);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [animal.id, animal.poids_initial]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleStatusChange = async (newStatus: HealthStatus) => {
+    setStatus(newStatus);
+    await db.animals.update(animal.id, { etat_sante: newStatus });
+    onAnimalUpdated({ ...animal, etat_sante: newStatus, notes_sante: notes });
+  };
+
+  const handleSaveNotes = async () => {
+    await db.animals.update(animal.id, { notes_sante: notes });
+    onAnimalUpdated({ ...animal, etat_sante: status, notes_sante: notes });
+    setNotesSaved(true);
+    setTimeout(() => setNotesSaved(false), 2000);
+  };
+
+  const handleAddRecord = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!produit.trim()) return;
+
+    const newRecord: HealthRecord = {
+      animal_id: animal.id,
+      date_intervention: dateIntervention || new Date().toISOString().split('T')[0],
+      type: actionType,
+      produit: produit.trim(),
+      dosage: dosage.trim() || undefined,
+      symptomes: symptomes.trim() || undefined,
+      date_rappel: dateRappel || undefined,
+      veterinaire: veterinaire.trim() || undefined,
+      cout_dzd: coutDzd ? parseFloat(coutDzd) : undefined,
+      notes: recordNotes.trim() || undefined
+    };
+
+    await db.health_records.add(newRecord);
+    setProduit('');
+    setDosage('');
+    setSymptomes('');
+    setDateRappel('');
+    setVeterinaire('');
+    setCoutDzd('');
+    setRecordNotes('');
+    setShowAddForm(false);
+    await loadData();
+  };
+
+  const handleDeleteRecord = async (id?: number) => {
+    if (!id) return;
+    if (!window.confirm(t('vet_delete_confirm'))) return;
+    await db.health_records.delete(id);
+    await loadData();
+  };
+
+  const statusOptions: {
+    value: HealthStatus;
+    label: string;
+    activeClass: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      value: 'sain',
+      label: t('vet_status_sain'),
+      activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-md',
+      icon: <ShieldCheck className="w-4 h-4" />
+    },
+    {
+      value: 'en_traitement',
+      label: t('vet_status_en_traitement'),
+      activeClass: 'bg-amber-500 text-white border-amber-500 shadow-md',
+      icon: <Stethoscope className="w-4 h-4" />
+    },
+    {
+      value: 'malade',
+      label: t('vet_status_malade'),
+      activeClass: 'bg-red-600 text-white border-red-600 shadow-md',
+      icon: <AlertTriangle className="w-4 h-4" />
+    },
+    {
+      value: 'quarantaine',
+      label: t('vet_status_quarantaine'),
+      activeClass: 'bg-purple-600 text-white border-purple-600 shadow-md',
+      icon: <HeartPulse className="w-4 h-4" />
+    }
+  ];
+
+  const getTypeLabel = (type: HealthActionType) => {
+    switch (type) {
+      case 'vaccin':
+        return t('vet_type_vaccin');
+      case 'deparasitage':
+        return t('vet_type_deparasitage');
+      case 'soin':
+        return t('vet_type_soin');
+      case 'consultation':
+        return t('vet_type_consultation');
+      default:
+        return t('vet_type_autre');
+    }
+  };
+
+  const getTypeBadgeStyle = (type: HealthActionType) => {
+    switch (type) {
+      case 'vaccin':
+        return 'bg-emerald-100 text-emerald-800';
+      case 'deparasitage':
+        return 'bg-blue-100 text-blue-800';
+      case 'soin':
+        return 'bg-amber-100 text-amber-800';
+      case 'consultation':
+        return 'bg-purple-100 text-purple-800';
+      default:
+        return 'bg-slate-100 text-slate-700';
+    }
+  };
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const upcomingReminders = records
+    .filter(r => r.date_rappel)
+    .sort((a, b) => (a.date_rappel || '').localeCompare(b.date_rappel || ''));
+
+  return (
+    <div className="bg-gray-50 min-h-screen pb-24">
+      {/* Header */}
+      <header className="bg-[#2C5E43] text-white p-4 pt-5 sticky top-0 z-20 shadow-md">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors active:scale-95"
+            aria-label={t('back')}
+          >
+            <ArrowLeft
+              className="w-5 h-5"
+              style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }}
+            />
+          </button>
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] uppercase tracking-wider text-green-100 font-bold">
+              {t('vet_sheet_title')}
+            </p>
+            <h1 className="text-lg font-extrabold truncate">{animal.id}</h1>
+          </div>
+          <span
+            className={`text-xs font-extrabold px-2.5 py-1 rounded-full ${
+              status === 'sain'
+                ? 'bg-emerald-400/25 text-emerald-100 border border-emerald-300/40'
+                : status === 'malade'
+                ? 'bg-red-500 text-white'
+                : status === 'en_traitement'
+                ? 'bg-amber-400 text-slate-900'
+                : 'bg-purple-500 text-white'
+            }`}
+          >
+            {statusOptions.find(s => s.value === status)?.label}
+          </span>
+        </div>
+
+        {/* Quick Sheep Identity Strip */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-green-50">
+          <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold">
+            {animal.race || 'Race N/C'}
+          </span>
+          <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold">
+            {animal.sexe === 'male'
+              ? language === 'ar' ? 'ذكر' : 'Mâle'
+              : language === 'ar' ? 'أنثى' : 'Femelle'}
+          </span>
+          <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1">
+            <Scale className="w-3.5 h-3.5" />
+            {latestWeight} kg
+          </span>
+          <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold">
+            {getAgeLabel(animal.date_naissance, language)}
+          </span>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4">
+        {/* 1. Current Health Status Selector */}
+        <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+            <HeartPulse className="w-4 h-4 text-[#2C5E43]" />
+            {t('vet_current_status')}
+          </h2>
+          <div className="grid grid-cols-2 gap-2.5">
+            {statusOptions.map(opt => {
+              const isSelected = status === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => handleStatusChange(opt.value)}
+                  className={`flex items-center justify-center gap-2 py-3 px-3 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
+                    isSelected
+                      ? opt.activeClass
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.icon}
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 2. Upcoming Reminders for this sheep */}
+        {upcomingReminders.length > 0 && (
+          <section className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600" />
+              {t('vet_upcoming_reminders')}
+            </h2>
+            <div className="space-y-2">
+              {upcomingReminders.map(r => {
+                const isOverdue = (r.date_rappel || '') < todayStr;
+                return (
+                  <div
+                    key={r.id}
+                    className={`flex items-center justify-between p-2.5 rounded-xl text-xs border ${
+                      isOverdue
+                        ? 'bg-red-50 border-red-200 text-red-800'
+                        : 'bg-white border-amber-100 text-slate-700'
+                    }`}
+                  >
+                    <div>
+                      <p className="font-bold">{r.produit}</p>
+                      <p className="text-[11px] opacity-75">{getTypeLabel(r.type)}</p>
+                    </div>
+                    <span
+                      className={`font-mono font-bold px-2 py-1 rounded-lg text-[11px] ${
+                        isOverdue
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {r.date_rappel}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 3. Permanent Clinical Notes */}
+        <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#2C5E43]" />
+              {t('vet_clinical_notes')}
+            </h2>
+            <button
+              type="button"
+              onClick={handleSaveNotes}
+              className="text-xs font-bold px-3 py-1.5 rounded-lg bg-[#2C5E43] text-white hover:bg-[#245035] active:scale-95 transition-all flex items-center gap-1"
+            >
+              <Check className="w-3.5 h-3.5" />
+              {notesSaved ? t('vet_notes_saved') : t('vet_save_notes')}
+            </button>
+          </div>
+          <textarea
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            rows={2}
+            placeholder={t('vet_clinical_notes_placeholder')}
+            className="w-full border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-[#2C5E43] bg-slate-50/50"
+          />
+        </section>
+
+        {/* 4. Add Treatment Button */}
+        <button
+          type="button"
+          onClick={() => setShowAddForm(true)}
+          className="w-full bg-[#2C5E43] hover:bg-[#245035] text-white font-bold py-3.5 px-4 rounded-2xl shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm"
+        >
+          <Plus className="w-5 h-5" />
+          {t('vet_add_record')}
+        </button>
+
+        {/* 5. Medical History Timeline */}
+        <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#2C5E43]" />
+              {t('vet_history_title')}
+            </h2>
+            <span className="text-xs font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+              {records.length}
+            </span>
+          </div>
+
+          {loading ? (
+            <p className="text-center text-xs text-slate-400 py-6">...</p>
+          ) : records.length === 0 ? (
+            <div className="text-center py-8 text-slate-400 space-y-2">
+              <Syringe className="w-10 h-10 mx-auto opacity-40" />
+              <p className="text-xs font-medium">{t('vet_no_records')}</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {records.map(rec => (
+                <div
+                  key={rec.id}
+                  className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${getTypeBadgeStyle(
+                          rec.type
+                        )}`}
+                      >
+                        {getTypeLabel(rec.type)}
+                      </span>
+                      <span className="text-xs font-mono text-slate-400">
+                        {rec.date_intervention}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRecord(rec.id)}
+                      className="text-slate-400 hover:text-red-600 p-1 rounded-lg transition-colors"
+                      aria-label="Supprimer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-sm text-slate-800">{rec.produit}</p>
+                    {rec.dosage && (
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {t('vet_field_dosage')}: <span className="font-semibold">{rec.dosage}</span>
+                      </p>
+                    )}
+                    {rec.symptomes && (
+                      <p className="text-xs text-red-700 bg-red-50 border border-red-100 rounded-lg px-2.5 py-1.5 mt-1.5">
+                        {rec.symptomes}
+                      </p>
+                    )}
+                    {rec.notes && (
+                      <p className="text-xs text-slate-500 mt-1 italic">{rec.notes}</p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500">
+                    {rec.date_rappel && (
+                      <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-md">
+                        {t('vet_reminder_label')}: {rec.date_rappel}
+                      </span>
+                    )}
+                    {rec.veterinaire && (
+                      <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                        Dr. {rec.veterinaire}
+                      </span>
+                    )}
+                    {rec.cout_dzd !== undefined && rec.cout_dzd > 0 && (
+                      <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold">
+                        {rec.cout_dzd} DZD
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Add Health Record Bottom Sheet Modal */}
+      {showAddForm && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setShowAddForm(false)}
+          />
+          <form
+            onSubmit={handleAddRecord}
+            className="relative bg-white rounded-t-3xl p-5 shadow-2xl max-h-[90vh] flex flex-col space-y-4"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                <Syringe className="w-5 h-5 text-[#2C5E43]" />
+                {t('vet_add_record')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="p-1.5 rounded-full bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-3 pr-1 flex-1">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t('vet_field_type')}
+                  </label>
+                  <select
+                    value={actionType}
+                    onChange={e => setActionType(e.target.value as HealthActionType)}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  >
+                    <option value="vaccin">{t('vet_type_vaccin')}</option>
+                    <option value="deparasitage">{t('vet_type_deparasitage')}</option>
+                    <option value="soin">{t('vet_type_soin')}</option>
+                    <option value="consultation">{t('vet_type_consultation')}</option>
+                    <option value="autre">{t('vet_type_autre')}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t('vet_field_date')}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={dateIntervention}
+                    onChange={e => setDateIntervention(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  {t('vet_field_product')}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={produit}
+                  onChange={e => setProduit(e.target.value)}
+                  placeholder={t('vet_field_product_ph')}
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t('vet_field_dosage')}
+                  </label>
+                  <input
+                    type="text"
+                    value={dosage}
+                    onChange={e => setDosage(e.target.value)}
+                    placeholder={t('vet_field_dosage_ph')}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t('vet_field_reminder')}
+                  </label>
+                  <input
+                    type="date"
+                    value={dateRappel}
+                    onChange={e => setDateRappel(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  {t('vet_field_symptoms')}
+                </label>
+                <input
+                  type="text"
+                  value={symptomes}
+                  onChange={e => setSymptomes(e.target.value)}
+                  placeholder={t('vet_field_symptoms_ph')}
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t('vet_field_vet')}
+                  </label>
+                  <input
+                    type="text"
+                    value={veterinaire}
+                    onChange={e => setVeterinaire(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t('vet_field_cost')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={coutDzd}
+                    onChange={e => setCoutDzd(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  {t('vet_field_notes')}
+                </label>
+                <textarea
+                  rows={2}
+                  value={recordNotes}
+                  onChange={e => setRecordNotes(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
+              >
+                {t('vet_cancel')}
+              </button>
+              <button
+                type="submit"
+                className="py-3 rounded-xl bg-[#2C5E43] text-white font-bold text-sm hover:bg-[#245035]"
+              >
+                {t('vet_save_record')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

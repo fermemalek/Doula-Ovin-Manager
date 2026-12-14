@@ -19,7 +19,26 @@ export interface Animal {
   brix_mere?: number; // Pour le suivi génétique
   date_naissance?: string;
   statut: 'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race';
+  etat_sante?: 'sain' | 'malade' | 'en_traitement' | 'quarantaine';
+  notes_sante?: string;
   date_creation: string;
+}
+
+export type HealthStatus = 'sain' | 'malade' | 'en_traitement' | 'quarantaine';
+export type HealthActionType = 'vaccin' | 'deparasitage' | 'soin' | 'consultation' | 'autre';
+
+export interface HealthRecord {
+  id?: number;
+  animal_id: string;
+  date_intervention: string;
+  type: HealthActionType;
+  produit: string;
+  dosage?: string;
+  symptomes?: string;
+  veterinaire?: string;
+  cout_dzd?: number;
+  date_rappel?: string;
+  notes?: string;
 }
 
 // Interface pour les pesées futures (P0, P30, P90)
@@ -100,6 +119,7 @@ export class DoulaDB extends Dexie {
   ingredients!: Table<Ingredient>;
   formulas!: Table<Formula>;
   feeding_plans!: Table<FeedingPlan>;
+  health_records!: Table<HealthRecord>;
 
   constructor() {
     super('DoulaOvinDB');
@@ -111,6 +131,16 @@ export class DoulaDB extends Dexie {
       ingredients: '++id, nom',
       formulas: '++id, nom',
       feeding_plans: '++id, lot_id'
+    });
+    // Version 8 : ajout du suivi sanitaire / espace vétérinaire
+    this.version(8).stores({
+      animals: 'id, origine, statut, id_mere, etat_sante',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id',
+      health_records: '++id, animal_id, type, date_intervention, date_rappel'
     });
   }
 }

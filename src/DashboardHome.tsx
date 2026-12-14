@@ -4,7 +4,7 @@ import { db } from './db';
 import { useLanguage } from './context/LanguageContext';
 
 interface DashboardHomeProps {
-  onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks') => void;
+  onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet') => void;
 }
 
 const ActionCard = ({ icon, label, count, countColor, onClick }: { 
@@ -23,6 +23,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
   const [alertCount, setAlertCount] = useState<number>(0);
   const [formulaCount, setFormulaCount] = useState<number>(5);
   const [feedingPlanCount, setFeedingPlanCount] = useState<number>(0);
+  const [vetAlertCount, setVetAlertCount] = useState<number>(0);
 
   useEffect(() => {
     const fetchCounts = async () => {
@@ -84,6 +85,13 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         // 4. Charger le nombre de plannings actifs
         const allPlans = await db.feeding_plans.toArray();
         setFeedingPlanCount(allPlans.length);
+
+        // 5. Charger le nombre de moutons malades / en traitement / en quarantaine
+        const everyAnimal = await db.animals.toArray();
+        const needingCare = everyAnimal.filter(
+          a => a.etat_sante === 'malade' || a.etat_sante === 'en_traitement' || a.etat_sante === 'quarantaine'
+        ).length;
+        setVetAlertCount(needingCare);
       } catch (error) {
         console.error("Erreur lors de la récupération des statistiques :", error);
       }
@@ -126,7 +134,13 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
             
             <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg>} label={t('card_alerts')} count={alertCount > 0 ? `${alertCount} ${t('active')}` : `0 ${t('active')}`} countColor={alertCount > 0 ? 'bg-red-100 text-red-700 font-extrabold animate-pulse' : 'bg-slate-100 text-slate-500'} onClick={() => onOpenForm('growth')} />
             
-            <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" /></svg>} label={t('card_vet')} count={`0 ${t('active')}`} countColor="bg-slate-100 text-slate-500" onClick={() => alert('Recommandations Vétérinaires')} />
+            <ActionCard
+              icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" /></svg>}
+              label={t('card_vet')}
+              count={vetAlertCount > 0 ? `${vetAlertCount} ${t('active')}` : `0 ${t('active')}`}
+              countColor={vetAlertCount > 0 ? 'bg-red-100 text-red-700 font-extrabold animate-pulse' : 'bg-emerald-100 text-emerald-700'}
+              onClick={() => onOpenForm('vet')}
+            />
             
             <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>} label={t('card_nutrition')} count={`${formulaCount} ${t('formules')}`} countColor="bg-green-100 text-green-700 font-extrabold" onClick={() => onOpenForm('formula-factory')} />
             

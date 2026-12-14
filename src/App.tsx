@@ -10,10 +10,11 @@ import { RemindersView } from './RemindersView';
 import { IngredientLibrary } from './nutrition/IngredientLibrary';
 import { FormulaFactory } from './nutrition/FormulaFactory';
 import { DailyTasksView } from './DailyTasksView';
+import { VetSpaceView } from './vet/VetSpaceView';
 
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 
-type ViewType = 'home' | 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks';
+type ViewType = 'home' | 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet';
 
 export default function App() {
   return (
@@ -133,6 +134,10 @@ function MainApp() {
         <RemindersView />
       </div>
     );
+  }
+
+  if (currentView === 'vet') {
+    return <VetSpaceView onBack={() => setCurrentView('home')} />;
   }
 
   // Vue par défaut : l'Accueil
