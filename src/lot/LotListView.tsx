@@ -38,15 +38,19 @@ export const LotListView = () => {
       return;
     }
     try {
-      // 1. Remettre tous les animaux du lot en statut "stock" (Réserve)
-      for (const animalId of selectedLot.animal_ids) {
-        await db.animals.update(animalId, { statut: 'stock' });
-      }
-      // 2. Supprimer les plannings de nourrissage liés à ce lot
-      await db.feeding_plans.where('lot_id').equals(selectedLot.id).delete();
-
-      // 3. Supprimer le lot de la base de données
-      await db.lots.delete(selectedLot.id);
+      await db.transaction('rw', db.animals, db.lots, db.feeding_plans, async () => {
+        // 1. Remettre tous les animaux vivants du lot en statut "stock" (Réserve)
+        for (const animalId of selectedLot.animal_ids) {
+          const anim = await db.animals.get(animalId);
+          if (anim && anim.statut !== 'decede') {
+            await db.animals.update(animalId, { statut: 'stock' });
+          }
+        }
+        // 2. Supprimer les plannings de nourrissage liés à ce lot
+        await db.feeding_plans.where('lot_id').equals(selectedLot.id!).delete();
+        // 3. Supprimer le lot de la base de données
+        await db.lots.delete(selectedLot.id!);
+      });
       
       // 3. Mettre à jour l'affichage
       setLots(lots.filter(l => l.id !== selectedLot.id));
@@ -62,14 +66,18 @@ export const LotListView = () => {
     if (!editNom) return alert("Le nom ne peut pas être vide.");
     
     try {
-      await db.lots.update(selectedLot.id, { nom: editNom, type: editType });
-      await db.feeding_plans.where('lot_id').equals(selectedLot.id).modify({ lot_nom: editNom });
-      
-      // Si on change le type (ex: d'engraissement à reproduction), on met à jour le statut des animaux
-      const nouveauStatut = editType === 'engraissement' ? 'engraissement' : 'reproduction';
-      for (const animalId of selectedLot.animal_ids) {
-        await db.animals.update(animalId, { statut: nouveauStatut });
-      }
+      await db.transaction('rw', db.lots, db.animals, db.feeding_plans, async () => {
+        await db.lots.update(selectedLot.id!, { nom: editNom, type: editType });
+        await db.feeding_plans.where('lot_id').equals(selectedLot.id!).modify({ lot_nom: editNom });
+
+        const nouveauStatut = editType === 'engraissement' ? 'engraissement' : 'reproduction';
+        for (const animalId of selectedLot.animal_ids) {
+          const anim = await db.animals.get(animalId);
+          if (anim && anim.statut !== 'decede') {
+            await db.animals.update(animalId, { statut: nouveauStatut });
+          }
+        }
+      });
 
       // Rafraîchir l'affichage
       setLots(lots.map(l => l.id === selectedLot.id ? { ...l, nom: editNom, type: editType } : l));

@@ -3,6 +3,7 @@ import { db, type Animal } from './db';
 import { useLanguage } from './context/LanguageContext';
 import { AnimalObservationsSection } from './vet/AnimalObservationsSection';
 import { computeExpectedLambingDate, getCurrentGestationMonths } from './utils/gestation';
+import { declareAnimalDeceased } from './utils/animalLifecycle';
 
 const getAgeText = (dateString: string | undefined, language: string): string => {
   if (!dateString) return language === 'ar' ? "العمر غير محدد" : "Âge N/C";
@@ -41,7 +42,7 @@ export const StockList = () => {
   const [editIdPere, setEditIdPere] = useState('');
   const [editDateNaissance, setEditDateNaissance] = useState('');
   const [ageEnMois, setAgeEnMois] = useState('');
-  const [editStatut, setEditStatut] = useState<'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race'>('stock');
+  const [editStatut, setEditStatut] = useState<'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race' | 'decede'>('stock');
   const [editEstGestante, setEditEstGestante] = useState(false);
   const [editMoisGestation, setEditMoisGestation] = useState('');
 
@@ -83,6 +84,20 @@ export const StockList = () => {
     setEditEstGestante(Boolean(animal.est_gestante));
     const currentMonths = getCurrentGestationMonths(animal);
     setEditMoisGestation(currentMonths !== null ? String(currentMonths) : '');
+  };
+
+  const handleDeclareDeath = async () => {
+    if (!selectedAnimal) return;
+    const cause = window.prompt(
+      `Déclarer le décès de l'animal ${selectedAnimal.id} ?\nIl sera retiré du cheptel vivant et ses rappels seront clôturés.\nCause (optionnelle, cliquez OK pour confirmer) :`,
+      ''
+    );
+    if (cause === null) return;
+    const today = new Date().toISOString().split('T')[0];
+    await declareAnimalDeceased(selectedAnimal.id, today, cause);
+    setAnimaux(animaux.filter(a => a.id !== selectedAnimal.id));
+    setSelectedAnimal(null);
+    alert(`Décès enregistré pour ${selectedAnimal.id}.`);
   };
 
   const handleDelete = async () => {
@@ -470,6 +485,13 @@ export const StockList = () => {
                 Valider les modifications
               </button>
               
+              <button 
+                onClick={handleDeclareDeath}
+                className="w-full bg-slate-200 text-slate-800 font-bold py-3 rounded-xl hover:bg-slate-300 transition-colors flex items-center justify-center gap-2 text-sm"
+              >
+                Déclarer le décès (retirer du cheptel vivant)
+              </button>
+
               <button 
                 onClick={handleDelete}
                 className="w-full bg-red-50 text-red-600 font-bold py-3 rounded-xl hover:bg-red-100 transition-colors flex items-center justify-center gap-2"

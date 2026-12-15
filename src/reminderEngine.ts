@@ -38,7 +38,9 @@ export async function readReminders() {
       db.task_logs.toArray()
     ]);
 
-    const allAnimals = everyAnimal.filter(a => a.origine === 'naissance');
+    const livingAnimals = everyAnimal.filter(a => a.statut !== 'decede');
+    const livingIds = new Set(livingAnimals.map(a => a.id));
+    const allAnimals = livingAnimals.filter(a => a.origine === 'naissance');
 
     const overrideMap = new Map<string, ReminderOverride>();
     for (const ov of allOverrides) {
@@ -134,9 +136,10 @@ export async function readReminders() {
       }
     }
 
-    // 4. Rappels Vétérinaires ouverts (vaccins, injections, soins)
+    // 4. Rappels Vétérinaires ouverts (uniquement pour les animaux vivants)
     for (const rec of allHealthRecords) {
       if (!rec.date_rappel || rec.rappel_clos || !rec.id) continue;
+      if (!livingIds.has(rec.animal_id)) continue;
       const due = new Date(`${rec.date_rappel}T08:30:00`);
       if (isNaN(due.getTime())) continue;
       const diffDays = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
@@ -266,8 +269,8 @@ export async function readReminders() {
       }
     }
 
-    // 7. Rappels de gestation des brebis (terme à 6 mois + pré-rappel J-7)
-    for (const ewe of everyAnimal) {
+    // 7. Rappels de gestation des brebis vivantes (terme à 6 mois + pré-rappel J-7)
+    for (const ewe of livingAnimals) {
       if (ewe.sexe !== 'femelle' || !ewe.est_gestante || !ewe.date_agnelage_prevue) continue;
       const due = new Date(`${ewe.date_agnelage_prevue}T08:30:00`);
       if (isNaN(due.getTime())) continue;

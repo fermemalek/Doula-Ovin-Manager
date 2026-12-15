@@ -42,7 +42,8 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         const today = new Date();
         today.setHours(0,0,0,0);
         
-        const allAnimals = await db.animals.where('origine').equals('naissance').toArray();
+        const allBirthsRaw = await db.animals.where('origine').equals('naissance').toArray();
+        const allAnimals = allBirthsRaw.filter(a => a.statut !== 'decede');
         const allPesees = await db.pesees.toArray();
         const allOverrides = await db.reminder_overrides.toArray();
         const overrideMap = new Map(allOverrides.map(ov => [ov.id, ov]));
@@ -87,13 +88,17 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           }
         }
 
-        // Ajouter les rappels vétérinaires ouverts et les brebis gestantes au compteur de rappels
+        // Ajouter les rappels vétérinaires ouverts et les brebis gestantes (animaux vivants uniquement)
         const [allHealthRecords, everyAnimalForCount] = await Promise.all([
           db.health_records.toArray(),
           db.animals.toArray()
         ]);
-        const openVetReminders = allHealthRecords.filter(r => r.date_rappel && !r.rappel_clos);
-        const pregnantEwes = everyAnimalForCount.filter(
+        const livingAnimals = everyAnimalForCount.filter(a => a.statut !== 'decede');
+        const livingIds = new Set(livingAnimals.map(a => a.id));
+        const openVetReminders = allHealthRecords.filter(
+          r => r.date_rappel && !r.rappel_clos && livingIds.has(r.animal_id)
+        );
+        const pregnantEwes = livingAnimals.filter(
           a => a.sexe === 'femelle' && a.est_gestante && a.date_agnelage_prevue
         );
         activeReminders += openVetReminders.length + pregnantEwes.length;
@@ -127,9 +132,8 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         }
         setAvgDailyCost(totalFedAnimals > 0 ? totalDailyCost / totalFedAnimals : null);
 
-        // 5. Charger le nombre de moutons malades / en traitement / en quarantaine
-        const everyAnimal = await db.animals.toArray();
-        const needingCare = everyAnimal.filter(
+        // 5. Charger le nombre de moutons vivants malades / en traitement / en quarantaine
+        const needingCare = livingAnimals.filter(
           a => a.etat_sante === 'malade' || a.etat_sante === 'en_traitement' || a.etat_sante === 'quarantaine'
         ).length;
         setVetAlertCount(needingCare);

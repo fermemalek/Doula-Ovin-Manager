@@ -14,6 +14,7 @@ export const CreateLotForm = () => {
   const [nomLot, setNomLot] = useState('');
   const [typeLot, setTypeLot] = useState<'engraissement' | 'reproduction'>('engraissement');
   const [alerteEngraissement, setAlerteEngraissement] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -27,11 +28,11 @@ export const CreateLotForm = () => {
 
   const filteredAnimals = useMemo(() => {
     if (typeLot === 'reproduction') {
-      return stockAnimals.filter(a => 
-        a.sexe === 'femelle' && 
-        a.poids_initial >= 45 && 
-        calculateAgeInMonths(a.date_naissance) >= 8
-      );
+      // Accepter à la fois les brebis ET les béliers reproducteurs (≥ 45 kg et ≥ 8 mois, ou adultes sans date de naissance)
+      return stockAnimals.filter(a => {
+        const ageOk = !a.date_naissance || calculateAgeInMonths(a.date_naissance) >= 8;
+        return a.poids_initial >= 45 && ageOk;
+      });
     }
     return stockAnimals;
   }, [stockAnimals, typeLot]);
@@ -65,41 +66,49 @@ export const CreateLotForm = () => {
   };
 
   const handleCreateLot = async () => {
-    if (!nomLot || statsLot.effectif === 0) {
+    if (isSaving) return;
+    if (!nomLot.trim() || statsLot.effectif === 0) {
       return alert("Remplissez le nom et sélectionnez au moins 1 animal.");
     }
-    
+
+    const idsArray = Array.from(selectedIds);
+    const nouveauStatut = typeLot === 'engraissement' ? 'engraissement' : 'reproduction';
+
+    setIsSaving(true);
     try {
-      // 1. Créer le lot dans la base
-      await db.lots.add({
-        nom: nomLot,
-        type: typeLot,
-        poids_moyen_W: statsLot.poidsMoyen,
-        effectif_N: statsLot.effectif,
-        animal_ids: Array.from(selectedIds),
-        date_creation: new Date().toISOString()
+      // Transaction atomique : crée le lot ET met à jour TOUS les animaux ensemble (aucune affectation partielle)
+      await db.transaction('rw', db.lots, db.animals, async () => {
+        await db.lots.add({
+          nom: nomLot.trim(),
+          type: typeLot,
+          poids_moyen_W: statsLot.poidsMoyen,
+          effectif_N: idsArray.length,
+          animal_ids: idsArray,
+          date_creation: new Date().toISOString()
+        });
+
+        await Promise.all(
+          idsArray.map(id => db.animals.update(id, { statut: nouveauStatut }))
+        );
       });
 
-      // 2. Mettre à jour le statut de tous les animaux sélectionnés
-      const nouveauStatut = typeLot === 'engraissement' ? 'engraissement' : 'reproduction';
-      for (const id of selectedIds) {
-        await db.animals.update(id, { statut: nouveauStatut });
-      }
+      alert(`Lot "${nomLot.trim()}" créé avec ${idsArray.length} animaux !`);
 
-      alert(`Lot "${nomLot}" créé avec ${statsLot.effectif} animaux !`);
-      
       // Retirer les animaux sélectionnés de la liste affichée
       setStockAnimals(prev => prev.filter(a => !selectedIds.has(a.id)));
       setSelectedIds(new Set());
       setNomLot('');
     } catch (error) {
+      console.error('Erreur création lot:', error);
       alert("Erreur lors de la création du lot.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
     <div className="bg-gray-50 min-h-screen pb-8">
-      <header className="bg-[#2C5E43] text-white p-4 sticky top-0 z-10 shadow-md">
+      <header className="bg-[#2C5E43] text-white p-4 pl-14 sticky top-0 z-10 shadow-md">
         <h1 className="text-lg font-bold">Créer un Nouveau Lot</h1>
         <p className="text-xs text-green-200">Sélectionnez les animaux en réserve</p>
       </header>
@@ -125,14 +134,14 @@ export const CreateLotForm = () => {
             <div className="grid grid-cols-2 gap-2 mt-1">
               <button 
                 type="button"
-                onClick={() => setTypeLot('engraissement')} 
+                onClick={() => { setTypeLot('engraissement'); setSelectedIds(new Set()); }} 
                 className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${typeLot === 'engraissement' ? 'bg-[#2C5E43] text-white border-[#2C5E43]' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'}`}
               >
                 🌾 Engraissement
               </button>
               <button 
                 type="button"
-                onClick={() => setTypeLot('reproduction')} 
+                onClick={() => { setTypeLot('reproduction'); setSelectedIds(new Set()); }} 
                 className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${typeLot === 'reproduction' ? 'bg-[#2C5E43] text-white border-[#2C5E43]' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'}`}
               >
                 🐏 Reproduction
@@ -146,7 +155,7 @@ export const CreateLotForm = () => {
             )}
             {typeLot === 'reproduction' && (
               <div className="bg-blue-50 border border-blue-200 text-blue-800 p-2 rounded-xl text-xs text-center mt-3">
-                Filtre actif : Femelles ≥ 45 kg et &gt; 8 mois uniquement.
+                Filtre actif : Brebis et Béliers reproducteurs ≥ 45 kg (≥ 8 mois).
               </div>
             )}
           </div>
@@ -250,11 +259,11 @@ export const CreateLotForm = () => {
         {/* Bouton de validation */}
         <button 
           onClick={handleCreateLot} 
-          disabled={statsLot.effectif === 0 || !nomLot}
+          disabled={isSaving || statsLot.effectif === 0 || !nomLot.trim()}
           className="w-full bg-[#2C5E43] text-white font-bold py-3.5 rounded-xl hover:bg-[#245035] disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 shadow-sm"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          Créer le Lot {statsLot.effectif > 0 ? `(${statsLot.effectif} animaux)` : ''}
+          {isSaving ? 'Enregistrement du lot...' : `Créer le Lot ${statsLot.effectif > 0 ? `(${statsLot.effectif} animaux)` : ''}`}
         </button>
       </div>
     </div>

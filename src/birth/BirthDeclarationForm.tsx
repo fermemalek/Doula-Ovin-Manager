@@ -9,6 +9,7 @@ const UNKNOWN_MOTHER_VALUE = '__INCONNUE__';
 const MIN_BREEDING_AGE_DAYS = 180; // 6 mois minimum pour être parent
 
 const isEligibleParent = (a: Animal): boolean => {
+  if (a.statut === 'decede') return false;
   const refDateStr = a.date_naissance || (a.origine === 'naissance' ? a.date_arrivee : undefined);
   if (!refDateStr) return true; // Adulte acheté sans date de naissance renseignée
   const birth = new Date(refDateStr);

@@ -39,25 +39,27 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
     load();
   }, []);
 
-  const total = animals.length;
-  const males = animals.filter(a => a.sexe === 'male').length;
-  const femelles = animals.filter(a => a.sexe === 'femelle').length;
-  const achats = animals.filter(a => a.origine === 'achat').length;
-  const naissances = animals.filter(a => a.origine === 'naissance').length;
+  const livingAnimals = animals.filter(a => a.statut !== 'decede');
+  const deceasedCount = animals.length - livingAnimals.length;
+  const total = livingAnimals.length;
+  const males = livingAnimals.filter(a => a.sexe === 'male').length;
+  const femelles = livingAnimals.filter(a => a.sexe === 'femelle').length;
+  const achats = livingAnimals.filter(a => a.origine === 'achat').length;
+  const naissances = livingAnimals.filter(a => a.origine === 'naissance').length;
 
-  const enStock = animals.filter(a => a.statut === 'stock').length;
-  const enEngraissement = animals.filter(a => a.statut === 'engraissement').length;
-  const enReproduction = animals.filter(a => a.statut === 'reproduction').length;
+  const enStock = livingAnimals.filter(a => a.statut === 'stock').length;
+  const enEngraissement = livingAnimals.filter(a => a.statut === 'engraissement').length;
+  const enReproduction = livingAnimals.filter(a => a.statut === 'reproduction').length;
 
-  const sains = animals.filter(a => (a.etat_sante || 'sain') === 'sain').length;
-  const malades = animals.filter(a => a.etat_sante === 'malade').length;
-  const enTraitement = animals.filter(
+  const sains = livingAnimals.filter(a => (a.etat_sante || 'sain') === 'sain').length;
+  const malades = livingAnimals.filter(a => a.etat_sante === 'malade').length;
+  const enTraitement = livingAnimals.filter(
     a => a.etat_sante === 'en_traitement' || a.etat_sante === 'quarantaine'
   ).length;
 
   const avgWeight =
     total > 0
-      ? animals.reduce((sum, a) => sum + (a.poids_initial || 0), 0) / total
+      ? livingAnimals.reduce((sum, a) => sum + (a.poids_initial || 0), 0) / total
       : 0;
 
   const totalPurchaseCost = animals.reduce((sum, a) => sum + (a.prix_achat || 0), 0);
@@ -105,7 +107,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
       <div className="p-4 space-y-4 max-w-2xl mx-auto">
         {loading ? (
           <p className="text-center text-sm text-slate-400 py-16">Chargement...</p>
-        ) : total === 0 ? (
+        ) : animals.length === 0 ? (
           <div className="bg-white border border-slate-100 rounded-2xl p-8 text-center space-y-2 text-slate-400">
             <BarChart3 className="w-12 h-12 mx-auto opacity-30" />
             <p className="font-bold text-slate-600">
@@ -127,7 +129,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
               </h2>
               <div className="grid grid-cols-3 gap-2.5 text-center">
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Total</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Vivants</p>
                   <p className="text-2xl font-black text-slate-800">{total}</p>
                 </div>
                 <div className="bg-blue-50 rounded-xl p-3">
@@ -164,6 +166,12 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   <span className="text-slate-500">Reproduction</span>
                   <span className="font-bold text-slate-800">{enReproduction}</span>
                 </div>
+                {deceasedCount > 0 && (
+                  <div className="flex justify-between bg-slate-200/70 px-3 py-2 rounded-xl col-span-2">
+                    <span className="text-slate-600 font-semibold">Décédés (hors cheptel vivant)</span>
+                    <span className="font-extrabold text-slate-800">{deceasedCount}</span>
+                  </div>
+                )}
               </div>
             </section>
 

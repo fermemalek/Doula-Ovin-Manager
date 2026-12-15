@@ -87,11 +87,12 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
     );
   }
 
-  // Counts
-  const totalCount = animals.length;
-  const sainCount = animals.filter(a => (a.etat_sante || 'sain') === 'sain').length;
-  const maladeCount = animals.filter(a => a.etat_sante === 'malade').length;
-  const traitementCount = animals.filter(
+  // Counts (cheptel vivant uniquement)
+  const livingAnimals = animals.filter(a => a.statut !== 'decede');
+  const totalCount = livingAnimals.length;
+  const sainCount = livingAnimals.filter(a => (a.etat_sante || 'sain') === 'sain').length;
+  const maladeCount = livingAnimals.filter(a => a.etat_sante === 'malade').length;
+  const traitementCount = livingAnimals.filter(
     a => a.etat_sante === 'en_traitement' || a.etat_sante === 'quarantaine'
   ).length;
 
@@ -282,12 +283,18 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
                       <span className="font-extrabold text-slate-800 text-sm">
                         {animal.id}
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badge.cls}`}
-                      >
-                        {badge.icon}
-                        {badge.label}
-                      </span>
+                      {animal.statut === 'decede' ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300">
+                          Décédé
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badge.cls}`}
+                        >
+                          {badge.icon}
+                          {badge.label}
+                        </span>
+                      )}
                     </div>
 
                     <p className="text-xs text-slate-500">

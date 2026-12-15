@@ -26,6 +26,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { AnimalObservationsSection } from './AnimalObservationsSection';
 import { computeExpectedLambingDate, getCurrentGestationMonths, getDaysUntilLambing } from '../utils/gestation';
+import { declareAnimalDeceased } from '../utils/animalLifecycle';
 
 interface SheepHealthPageProps {
   animal: Animal;
@@ -76,6 +77,9 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     return m !== null ? String(m) : '';
   });
   const [gestationSaved, setGestationSaved] = useState(false);
+  const [showDeathModal, setShowDeathModal] = useState(false);
+  const [deathDate, setDeathDate] = useState(new Date().toISOString().split('T')[0]);
+  const [deathCause, setDeathCause] = useState('');
   const [records, setRecords] = useState<HealthRecord[]>([]);
   const [latestWeight, setLatestWeight] = useState<number>(animal.poids_initial);
   const [loading, setLoading] = useState(true);
@@ -175,6 +179,24 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     }
     setGestationSaved(true);
     setTimeout(() => setGestationSaved(false), 2000);
+  };
+
+  const handleConfirmDeath = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const d = deathDate || new Date().toISOString().split('T')[0];
+    await declareAnimalDeceased(animal.id, d, deathCause);
+    onAnimalUpdated({
+      ...animal,
+      statut: 'decede',
+      date_deces: d,
+      cause_deces: deathCause.trim() || undefined,
+      est_gestante: false,
+      mois_gestation: undefined,
+      date_constat_gestation: undefined,
+      date_agnelage_prevue: undefined
+    });
+    setShowDeathModal(false);
+    await loadData();
   };
 
   const openBlankForm = () => {
@@ -485,6 +507,23 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
       </header>
 
       <div className="p-4 space-y-4">
+        {animal.statut === 'decede' && (
+          <section className="bg-slate-800 text-white rounded-2xl p-4 space-y-1">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+              Animal déclaré décédé
+            </p>
+            <p className="text-sm font-bold">
+              Date du décès : {animal.date_deces || 'Non précisée'}
+            </p>
+            {animal.cause_deces && (
+              <p className="text-xs text-slate-300">Cause : {animal.cause_deces}</p>
+            )}
+            <p className="text-[11px] text-slate-400 pt-1">
+              Exclu du cheptel vivant, des lots actifs et de tous les rappels.
+            </p>
+          </section>
+        )}
+
         {/* 1. Current Health Status Selector */}
         <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
@@ -781,7 +820,71 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             </div>
           )}
         </section>
+
+        {/* 6. Déclaration de décès */}
+        {animal.statut !== 'decede' && (
+          <button
+            type="button"
+            onClick={() => setShowDeathModal(true)}
+            className="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-4 rounded-2xl text-xs transition-colors"
+          >
+            Déclarer le décès de cet animal
+          </button>
+        )}
       </div>
+
+      {/* Modal Déclarer un décès */}
+      {showDeathModal && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setShowDeathModal(false)} />
+          <form
+            onSubmit={handleConfirmDeath}
+            className="relative bg-white rounded-t-3xl p-5 shadow-2xl space-y-4"
+          >
+            <h3 className="text-base font-extrabold text-slate-800 text-center">
+              Déclarer le décès — {animal.id}
+            </h3>
+            <p className="text-xs text-slate-500 text-center">
+              L'animal sera retiré du cheptel vivant, de son lot et tous ses rappels (P30/P90, vétérinaire, gestation) seront clôturés.
+            </p>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">Date du décès *</label>
+              <input
+                type="date"
+                required
+                value={deathDate}
+                onChange={e => setDeathDate(e.target.value)}
+                className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">Cause / Remarque (optionnel)</label>
+              <input
+                type="text"
+                value={deathCause}
+                onChange={e => setDeathCause(e.target.value)}
+                placeholder="Ex: Mortalité néonatale, entérotoxémie..."
+                className="w-full border border-slate-300 rounded-xl p-2.5 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDeathModal(false)}
+                className="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="py-3 rounded-xl bg-slate-800 text-white font-bold text-sm hover:bg-black"
+              >
+                Confirmer le décès
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Add Health Record Bottom Sheet Modal */}
       {showAddForm && (

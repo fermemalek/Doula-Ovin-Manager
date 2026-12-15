@@ -18,7 +18,9 @@ export interface Animal {
   photo?: string;
   brix_mere?: number; // Pour le suivi génétique
   date_naissance?: string;
-  statut: 'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race';
+  statut: 'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race' | 'decede';
+  date_deces?: string;
+  cause_deces?: string;
   etat_sante?: 'sain' | 'malade' | 'en_traitement' | 'quarantaine';
   notes_sante?: string;
   est_gestante?: boolean;

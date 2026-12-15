@@ -52,7 +52,10 @@ export const GrowthTrackingView = () => {
     return Math.max(0, Math.floor((now.getTime() - birth.getTime()) / MS_PER_DAY));
   };
 
-  const getNextAction = (pesees: Pesee[], daysSinceBirth: number) => {
+  const getNextAction = (pesees: Pesee[], daysSinceBirth: number, statut?: Animal['statut']) => {
+    if (statut === 'decede') {
+      return { type: 'done', status: 'done', label: 'Décédé', color: 'bg-slate-600' };
+    }
     const hasP0 = pesees.some(p => p.type_pesee === 'P0');
     const hasP30 = pesees.some(p => p.type_pesee === 'P30');
     const hasP90 = pesees.some(p => p.type_pesee === 'P90');
@@ -211,6 +214,8 @@ export const GrowthTrackingView = () => {
         return 'Revente';
       case 'selection_race':
         return 'Sélection de race';
+      case 'decede':
+        return 'Décédé';
       default:
         return 'Réserve (Stock)';
     }
@@ -233,7 +238,7 @@ export const GrowthTrackingView = () => {
         ) : (
           agneaux.map(a => {
             const days = getDaysSinceBirth(a.date_naissance || a.date_arrivee);
-            const action = getNextAction(a.pesees, days);
+            const action = getNextAction(a.pesees, days, a.statut);
             const p0Rec = a.pesees.find(p => p.type_pesee === 'P0');
             const p30Rec = a.pesees.find(p => p.type_pesee === 'P30');
             const p90Rec = a.pesees.find(p => p.type_pesee === 'P90');
