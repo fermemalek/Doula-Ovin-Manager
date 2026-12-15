@@ -141,38 +141,32 @@ export const GrowthTrackingView = () => {
       return;
     }
 
-    // 4. Sauvegarde des pesées validées
-    await db.pesees.where('animal_id').equals(selectedAgneau.id).delete();
+    // 4. Sauvegarde ciblée de P0, P30, P90 uniquement (sans toucher aux pesées de type 'controle')
+    const upsertOrDeletePesee = async (
+      existing: Pesee | undefined,
+      type: 'P0' | 'P30' | 'P90',
+      poids: number | null,
+      datePesee: string
+    ) => {
+      if (poids !== null) {
+        if (existing?.id !== undefined) {
+          await db.pesees.update(existing.id, { poids, date_pesee: datePesee });
+        } else {
+          await db.pesees.add({
+            animal_id: selectedAgneau.id,
+            date_pesee: datePesee,
+            poids,
+            type_pesee: type
+          });
+        }
+      } else if (existing?.id !== undefined) {
+        await db.pesees.delete(existing.id);
+      }
+    };
 
-    const newPesees: Pesee[] = [];
-    if (p0Val !== null) {
-      newPesees.push({
-        animal_id: selectedAgneau.id,
-        date_pesee: dateP0,
-        poids: p0Val,
-        type_pesee: 'P0'
-      });
-    }
-    if (p30Val !== null) {
-      newPesees.push({
-        animal_id: selectedAgneau.id,
-        date_pesee: dateP30,
-        poids: p30Val,
-        type_pesee: 'P30'
-      });
-    }
-    if (p90Val !== null) {
-      newPesees.push({
-        animal_id: selectedAgneau.id,
-        date_pesee: dateP90,
-        poids: p90Val,
-        type_pesee: 'P90'
-      });
-    }
-
-    for (const p of newPesees) {
-      await db.pesees.add(p);
-    }
+    await upsertOrDeletePesee(existingP0, 'P0', p0Val, dateP0);
+    await upsertOrDeletePesee(existingP30, 'P30', p30Val, dateP30);
+    await upsertOrDeletePesee(existingP90, 'P90', p90Val, dateP90);
 
     if (p0Val !== null) {
       await db.animals.update(selectedAgneau.id, { poids_initial: p0Val });
