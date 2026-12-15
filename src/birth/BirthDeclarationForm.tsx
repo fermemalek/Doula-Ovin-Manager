@@ -135,7 +135,22 @@ export const BirthDeclarationForm = () => {
       return;
     }
 
-    const idAgneau = `${anneeAgneau}-${wilayaAgneau}-${chronoAgneau}`;
+    const cleanChrono = chronoAgneau.trim();
+    if (!cleanChrono) {
+      setErrorMsg(isAr ? 'يرجى إدخال الرقم التسلسلي.' : 'Veuillez saisir le numéro séquentiel.');
+      return;
+    }
+
+    const idAgneau = `${anneeAgneau.trim()}-${wilayaAgneau.trim()}-${cleanChrono}`;
+    const existant = await db.animals.get(idAgneau);
+    if (existant) {
+      setErrorMsg(
+        isAr
+          ? `الرقم التسلسلي ${idAgneau} موجود بالفعل في القطيع.`
+          : `Le matricule ${idAgneau} existe déjà dans le troupeau.`
+      );
+      return;
+    }
     const isUnknownMother = idMere === UNKNOWN_MOTHER_VALUE;
     const nowIso = new Date().toISOString();
 
@@ -283,13 +298,15 @@ export const BirthDeclarationForm = () => {
               <span className="text-gray-500 font-bold">-</span>
               <input
                 type="text"
+                required
                 value={chronoAgneau}
-                readOnly
-                className="flex-1 min-w-0 text-center border border-gray-200 bg-gray-100 rounded-lg p-2.5 font-bold text-gray-600 cursor-not-allowed"
+                onChange={e => setChronoAgneau(e.target.value)}
+                placeholder="00001"
+                className="flex-1 min-w-0 text-center border border-gray-300 bg-white rounded-lg p-2.5 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-[#2C5E43]"
               />
             </div>
             <p className="text-[10px] text-gray-400 mt-1">
-              Laisser 00 pour la Wilaya si l'agneau est né sur l'exploitation
+              Laisser 00 pour la Wilaya si l'agneau est né sur l'exploitation • Numéro séquentiel modifiable
             </p>
           </div>
         </div>
