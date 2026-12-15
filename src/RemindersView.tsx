@@ -133,6 +133,9 @@ export const RemindersView = () => {
         selectedReminder.feedPlanId,
         selectedReminder.title,
         selectedReminder.dueDate,
+        false,
+        selectedReminder.feedDetailTotal,
+        selectedReminder.feedDetailParAnimal,
         false
       );
       setSelectedReminder(null);

@@ -172,7 +172,10 @@ export const DailyTasksView = () => {
         inst.planId,
         `${inst.feedType === 'fourrage' ? 'Fourrage' : 'Concentré'} (${inst.lotNom}) : ${inst.detailTotal}`,
         inst.scheduledAt.toISOString(),
-        inst.blockedByStep1
+        inst.blockedByStep1,
+        inst.detailTotal,
+        inst.detailParAnimal,
+        isAr
       );
     } else {
       const task = item.data;

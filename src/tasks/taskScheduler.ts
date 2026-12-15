@@ -176,47 +176,75 @@ export const completeFeedingTaskAtomic = async (
   planId: number,
   titre: string,
   scheduledAtIso: string,
-  blockedByStep1: boolean
+  blockedByStep1: boolean,
+  expectedDetailTotal?: string,
+  expectedDetailParAnimal?: string,
+  isAr = false
 ): Promise<boolean> => {
   if (blockedByStep1) return false;
-  return db.transaction('rw', db.feeding_plans, db.task_logs, async () => {
-    // 1. Relire le planning EN VIGUEUR en base (ne jamais se fier à un onglet obsolète !)
+  return db.transaction('rw', db.feeding_plans, db.lots, db.task_logs, async () => {
+    // 1. Relire le planning et le lot EN VIGUEUR en base
     const freshPlan = await db.feeding_plans.get(planId);
     if (!freshPlan) return false;
+    const freshLot = await db.lots.get(freshPlan.lot_id);
+    if (!freshLot) return false;
 
-    const match = /^feed-\d+-(\d{4}-\d{2}-\d{2})-s([12])-(fourrage|concentre)$/.exec(taskKey);
+    const match = /^feed-\d+-(\d{4})-(\d{2})-(\d{2})-s([12])-(fourrage|concentre)$/.exec(taskKey);
+    let frozenTotal = expectedDetailTotal;
+    let frozenPerAnimal = expectedDetailParAnimal;
+    let frozenScheduledIso = scheduledAtIso;
+
     if (match) {
-      const dateKey = match[1];
-      const session = Number(match[2]) as 1 | 2;
-      const feedType = match[3] as 'fourrage' | 'concentre';
+      const year = Number(match[1]);
+      const month = Number(match[2]) - 1;
+      const day = Number(match[3]);
+      const session = Number(match[4]) as 1 | 2;
+      const feedType = match[5] as 'fourrage' | 'concentre';
+      const targetDate = new Date(year, month, day);
 
-      // Construire la map des journaux de ce plan dans la transaction
       const planLogs = await db.task_logs.where('source_id').equals(planId).toArray();
       const logsByKey = new Map<string, TaskLog[]>();
-      for (const l of planLogs) {
+      const ascLogs = [...planLogs].sort((a, b) => a.date_action.localeCompare(b.date_action));
+      for (const l of ascLogs) {
         const arr = logsByKey.get(l.task_key) || [];
         arr.push(l);
         logsByKey.set(l.task_key, arr);
       }
 
-      const inverted = freshPlan.ordre_aliments === 'concentre_puis_fourrage';
-      const liveStep1Type: 'fourrage' | 'concentre' = inverted ? 'concentre' : 'fourrage';
-      const liveStep: 1 | 2 = feedType === liveStep1Type ? 1 : 2;
+      // Recalculer l'instance EN VIGUEUR (ordre, heure, quantité)
+      const liveInstances = buildFeedingInstancesForDate(
+        freshPlan,
+        freshLot,
+        targetDate,
+        logsByKey,
+        Date.now(),
+        isAr,
+        false
+      );
+      const liveInst = liveInstances.find(
+        i => i.session === session && i.feedType === feedType
+      );
+      if (!liveInst) return false;
 
-      // Vérifier l'ordre en vigueur si la dépendance est active
-      if (freshPlan.dependance_active === true && liveStep === 2) {
-        const step1Logs = getLogsForFeedStep(logsByKey, planId, dateKey, session, 1, liveStep1Type);
-        const step1Done = step1Logs.some(l => l.statut === 'fait');
-        if (!step1Done) {
-          return false;
-        }
-      }
-
-      // Vérifier anti-doublon (nouveau + ancien format)
-      const currentLogs = getLogsForFeedStep(logsByKey, planId, dateKey, session, liveStep, feedType);
-      if (currentLogs.some(l => l.statut === 'fait')) {
+      // Refuser si déjà fait ou bloqué par l'ordre en vigueur
+      if (liveInst.status === 'done' || liveInst.blockedByStep1) {
         return false;
       }
+
+      // Refuser si l'heure prévue a changé depuis l'affichage
+      const expectedMs = new Date(scheduledAtIso).getTime();
+      if (isNaN(expectedMs) || Math.abs(liveInst.scheduledAt.getTime() - expectedMs) >= 60 * 1000) {
+        return false;
+      }
+
+      // Refuser si la quantité affichée a changé depuis l'affichage
+      if (expectedDetailTotal && liveInst.detailTotal !== expectedDetailTotal) {
+        return false;
+      }
+
+      frozenTotal = liveInst.detailTotal;
+      frozenPerAnimal = liveInst.detailParAnimal;
+      frozenScheduledIso = liveInst.scheduledAt.toISOString();
     } else {
       const alreadyDone = await db.task_logs
         .where('task_key')
@@ -231,9 +259,11 @@ export const completeFeedingTaskAtomic = async (
       source: 'feeding',
       source_id: planId,
       titre,
-      date_prevue: scheduledAtIso,
+      date_prevue: frozenScheduledIso,
       date_action: new Date().toISOString(),
-      statut: 'fait'
+      statut: 'fait',
+      detail_total_snapshot: frozenTotal,
+      detail_par_animal_snapshot: frozenPerAnimal
     });
     return true;
   });
@@ -354,6 +384,9 @@ export const buildFeedingInstancesForDate = (
     if (doneLog1) {
       status1 = 'done';
       doneAt1 = doneLog1.date_action;
+      // Figer l'heure prévue telle qu'elle était lors de la confirmation
+      const frozenTime = new Date(doneLog1.date_prevue);
+      if (!isNaN(frozenTime.getTime())) sched1 = frozenTime;
     } else if (latest1?.statut === 'reporte' && latest1.nouvelle_date) {
       sched1 = new Date(latest1.nouvelle_date);
       shiftedPostpone1 = true;
@@ -366,6 +399,9 @@ export const buildFeedingInstancesForDate = (
     }
 
     const d1 = step1Type === 'fourrage' ? detailFourrage : detailConcentre;
+    const frozenTotal1 =
+      doneLog1?.detail_total_snapshot ||
+      (doneLog1?.titre?.includes(' : ') ? doneLog1.titre.split(' : ').slice(1).join(' : ') : undefined);
     instances.push({
       taskKey: key1,
       planId: plan.id,
@@ -384,8 +420,10 @@ export const buildFeedingInstancesForDate = (
       status: status1,
       problemNote: problemNote1,
       doneAt: doneAt1,
-      detailTotal: d1.total,
-      detailParAnimal: d1.perAnimal,
+      detailTotal: doneLog1 ? frozenTotal1 || d1.total : d1.total,
+      detailParAnimal: doneLog1
+        ? doneLog1.detail_par_animal_snapshot || d1.perAnimal
+        : d1.perAnimal,
       notificationSonore: plan.notification_sonore !== false,
       plan
     });
@@ -416,6 +454,9 @@ export const buildFeedingInstancesForDate = (
     if (doneLog2) {
       status2 = 'done';
       doneAt2 = doneLog2.date_action;
+      // Figer l'heure prévue telle qu'elle était lors de la confirmation
+      const frozenTime = new Date(doneLog2.date_prevue);
+      if (!isNaN(frozenTime.getTime())) sched2 = frozenTime;
     } else if (latest2?.statut === 'reporte' && latest2.nouvelle_date) {
       sched2 = new Date(latest2.nouvelle_date);
       shiftedPostpone2 = true;
@@ -430,6 +471,9 @@ export const buildFeedingInstancesForDate = (
     const blockedByStep1 = depActive && status1 !== 'done' && status2 !== 'done';
 
     const d2 = step2Type === 'fourrage' ? detailFourrage : detailConcentre;
+    const frozenTotal2 =
+      doneLog2?.detail_total_snapshot ||
+      (doneLog2?.titre?.includes(' : ') ? doneLog2.titre.split(' : ').slice(1).join(' : ') : undefined);
     instances.push({
       taskKey: key2,
       planId: plan.id,
@@ -448,8 +492,10 @@ export const buildFeedingInstancesForDate = (
       status: status2,
       problemNote: problemNote2,
       doneAt: doneAt2,
-      detailTotal: d2.total,
-      detailParAnimal: d2.perAnimal,
+      detailTotal: doneLog2 ? frozenTotal2 || d2.total : d2.total,
+      detailParAnimal: doneLog2
+        ? doneLog2.detail_par_animal_snapshot || d2.perAnimal
+        : d2.perAnimal,
       notificationSonore: plan.notification_sonore !== false,
       plan
     });

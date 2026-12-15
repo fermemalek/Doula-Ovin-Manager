@@ -16,6 +16,8 @@ export interface Reminder {
   isAdvanceReminder?: boolean;
   feedTaskKey?: string;
   feedPlanId?: number;
+  feedDetailTotal?: string;
+  feedDetailParAnimal?: string;
   blockedByStep1?: boolean;
   silent?: boolean;
 }
@@ -203,6 +205,8 @@ export async function readReminders() {
             heuresRestantes: diffHours,
             feedTaskKey: inst.taskKey,
             feedPlanId: inst.planId,
+            feedDetailTotal: inst.detailTotal,
+            feedDetailParAnimal: inst.detailParAnimal,
             blockedByStep1: inst.blockedByStep1,
             silent: !inst.notificationSonore
           });
