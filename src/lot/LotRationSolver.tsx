@@ -19,6 +19,9 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
   const [heureDebut, setHeureDebut] = useState<string>('07:00');
   const [delaiMin, setDelaiMin] = useState<number>(30);
   const [intervalleH, setIntervalleH] = useState<number>(6);
+  const [ordreAliments, setOrdreAliments] = useState<'fourrage_puis_concentre' | 'concentre_puis_fourrage'>('fourrage_puis_concentre');
+  const [dependanceActive, setDependanceActive] = useState<boolean>(true);
+  const [notificationSonore, setNotificationSonore] = useState<boolean>(true);
 
   useEffect(() => {
     const loadData = async () => {
@@ -41,6 +44,9 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
         setHeureDebut(existingPlan.heure_debut);
         setDelaiMin(existingPlan.delai_min);
         setIntervalleH(existingPlan.intervalle_h);
+        if (existingPlan.ordre_aliments) setOrdreAliments(existingPlan.ordre_aliments);
+        if (existingPlan.dependance_active !== undefined) setDependanceActive(existingPlan.dependance_active);
+        if (existingPlan.notification_sonore !== undefined) setNotificationSonore(existingPlan.notification_sonore);
       }
     };
     loadData();
@@ -71,7 +77,10 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
       nom_formule: formuleChoisie.nom,
       nom_fourrage: calculs.nomFourrage,
       effectif_N: lot.effectif_N,
-      cout_journalier_lot: calculs.coutTotalLot
+      cout_journalier_lot: calculs.coutTotalLot,
+      ordre_aliments: ordreAliments,
+      dependance_active: dependanceActive,
+      notification_sonore: notificationSonore
     };
 
     const existing = await db.feeding_plans.where('lot_id').equals(lot.id!).first();
@@ -208,6 +217,52 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
               <label className="block text-[10px] text-gray-500 font-bold mb-1">{t('solver_dist_interval')}</label>
               <input type="number" value={intervalleH} onChange={e => setIntervalleH(parseInt(e.target.value) || 0)} className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43] text-center" />
             </div>
+          </div>
+
+          {/* Inversion de l'ordre des aliments */}
+          <div className="pt-2 border-t border-gray-100 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-gray-700">
+                {language === 'ar' ? 'ترتيب التوزيع:' : 'Ordre des aliments :'}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setOrdreAliments(prev =>
+                    prev === 'fourrage_puis_concentre'
+                      ? 'concentre_puis_fourrage'
+                      : 'fourrage_puis_concentre'
+                  )
+                }
+                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
+              >
+                {ordreAliments === 'fourrage_puis_concentre'
+                  ? 'Fourrage → Concentré ⇄'
+                  : 'Concentré → Fourrage ⇄'}
+              </button>
+            </div>
+
+            <label className="flex items-start gap-2.5 cursor-pointer text-xs text-gray-700">
+              <input
+                type="checkbox"
+                checked={dependanceActive}
+                onChange={e => setDependanceActive(e.target.checked)}
+                className="mt-0.5 w-4 h-4 text-[#2C5E43] rounded"
+              />
+              <span>
+                <strong>Tâche dépendante :</strong> déclencher le 2ᵉ aliment {delaiMin} min après confirmation effective du 1ᵉʳ (utile en cas de tournée en retard).
+              </span>
+            </label>
+
+            <label className="flex items-center gap-2.5 cursor-pointer text-xs text-gray-700">
+              <input
+                type="checkbox"
+                checked={notificationSonore}
+                onChange={e => setNotificationSonore(e.target.checked)}
+                className="w-4 h-4 text-[#2C5E43] rounded"
+              />
+              <span>Notification sonore activée pour chaque distribution</span>
+            </label>
           </div>
         </div>
 

@@ -115,6 +115,58 @@ export interface FeedingPlan {
   nom_fourrage: string;
   effectif_N?: number;
   cout_journalier_lot?: number;
+  ordre_aliments?: 'fourrage_puis_concentre' | 'concentre_puis_fourrage';
+  dependance_active?: boolean;
+  notification_sonore?: boolean;
+}
+
+export type TaskCategory =
+  | 'alimentation'
+  | 'nettoyage'
+  | 'eau'
+  | 'observation'
+  | 'pesee'
+  | 'materiel'
+  | 'sanitaire'
+  | 'autre';
+
+export type RepetitionType =
+  | 'unique'
+  | 'quotidien'
+  | 'hebdomadaire'
+  | 'mensuel'
+  | 'annuel'
+  | 'intervalle_jours'
+  | 'intervalle_heures'
+  | 'intervalle_mois';
+
+export interface FarmTask {
+  id?: number;
+  titre: string;
+  categorie: TaskCategory;
+  prochaine_echeance: string; // ISO string
+  repetition_type: RepetitionType;
+  repetition_valeur?: number; // ex: 15 pour tous les 15 jours
+  rappel_anticipe_heures?: number; // ex: 24 pour 24h avant
+  notification_sonore: boolean;
+  responsable?: string;
+  notes?: string;
+  actif: boolean;
+  date_creation: string;
+}
+
+export interface TaskLog {
+  id?: number;
+  task_key: string;
+  source: 'feeding' | 'farm_task';
+  source_id: number;
+  titre: string;
+  date_prevue: string;
+  date_action: string;
+  statut: 'fait' | 'reporte' | 'probleme';
+  nouvelle_date?: string;
+  note_probleme?: string;
+  responsable?: string;
 }
 
 export interface ReminderOverride {
@@ -133,6 +185,8 @@ export class DoulaDB extends Dexie {
   feeding_plans!: Table<FeedingPlan>;
   health_records!: Table<HealthRecord>;
   reminder_overrides!: Table<ReminderOverride>;
+  farm_tasks!: Table<FarmTask>;
+  task_logs!: Table<TaskLog>;
 
   constructor() {
     super('DoulaOvinDB');
@@ -165,6 +219,19 @@ export class DoulaDB extends Dexie {
       feeding_plans: '++id, lot_id',
       health_records: '++id, animal_id, type, date_intervention, date_rappel',
       reminder_overrides: 'id, animal_id'
+    });
+    // Version 10 : gestionnaire unifié des tâches de la ferme et historique
+    this.version(10).stores({
+      animals: 'id, origine, statut, id_mere, etat_sante',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id',
+      health_records: '++id, animal_id, type, date_intervention, date_rappel',
+      reminder_overrides: 'id, animal_id',
+      farm_tasks: '++id, categorie, prochaine_echeance, actif',
+      task_logs: '++id, task_key, source, source_id, statut, date_action'
     });
   }
 }

@@ -94,14 +94,16 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         const allFormulas = await db.formulas.toArray();
         setFormulaCount(allFormulas.length || 5);
 
-        // 4. Charger les plannings actifs valides (dont le lot existe toujours) + coût réel
-        const [allPlans, allLots] = await Promise.all([
+        // 4. Charger les plannings actifs valides + tâches périodiques de la ferme + coût réel
+        const [allPlans, allLots, allFarmTasks] = await Promise.all([
           db.feeding_plans.toArray(),
-          db.lots.toArray()
+          db.lots.toArray(),
+          db.farm_tasks.toArray()
         ]);
         const lotMap = new Map(allLots.map(l => [l.id, l]));
         const validPlans = allPlans.filter(p => lotMap.has(p.lot_id));
-        setFeedingPlanCount(validPlans.length);
+        const activeFarmTasks = allFarmTasks.filter(ft => ft.actif);
+        setFeedingPlanCount(validPlans.length + activeFarmTasks.length);
 
         let totalDailyCost = 0;
         let totalFedAnimals = 0;

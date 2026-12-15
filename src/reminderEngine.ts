@@ -1,8 +1,10 @@
-import {db, type ReminderOverride} from './db';
+import { db, type ReminderOverride, type TaskLog } from './db';
+import { buildFeedingInstancesForDate } from './tasks/taskScheduler';
+
 export interface Reminder {
   id: string;
   animal_id: string;
-  type: 'P30' | 'P90' | 'P0' | 'T+35h' | 'VET';
+  type: 'P30' | 'P90' | 'P0' | 'T+35h' | 'VET' | 'FEED' | 'FARM';
   title: string;
   dueDate: string;
   status: 'waiting' | 'urgent' | 'overdue' | 'done';
@@ -10,6 +12,10 @@ export interface Reminder {
   heuresRestantes?: number;
   healthRecordId?: number;
   minVetDate?: string;
+  farmTaskId?: number;
+  isAdvanceReminder?: boolean;
+  feedTaskKey?: string;
+  feedPlanId?: number;
 }
 
 export async function readReminders() {
@@ -17,11 +23,15 @@ export async function readReminders() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const [allAnimals, allPesees, allOverrides, allHealthRecords] = await Promise.all([
+    const [allAnimals, allPesees, allOverrides, allHealthRecords, allPlans, allLots, allFarmTasks, allTaskLogs] = await Promise.all([
       db.animals.where('origine').equals('naissance').toArray(),
       db.pesees.toArray(),
       db.reminder_overrides.toArray(),
-      db.health_records.toArray()
+      db.health_records.toArray(),
+      db.feeding_plans.toArray(),
+      db.lots.toArray(),
+      db.farm_tasks.toArray(),
+      db.task_logs.toArray()
     ]);
 
     const overrideMap = new Map<string, ReminderOverride>();
@@ -140,6 +150,87 @@ export async function readReminders() {
         healthRecordId: rec.id,
         minVetDate: rec.date_intervention
       });
+    }
+
+    // 5. Distributions alimentaires du jour et de demain (moteur unifié)
+    const lotMap = new Map(allLots.filter(l => l.id !== undefined).map(l => [l.id!, l]));
+    const logsByKey = new Map<string, TaskLog[]>();
+    for (const log of allTaskLogs) {
+      const list = logsByKey.get(log.task_key) || [];
+      list.push(log);
+      logsByKey.set(log.task_key, list);
+    }
+    const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
+    for (const plan of allPlans) {
+      const lot = lotMap.get(plan.lot_id);
+      if (!lot || plan.notification_sonore === false) continue;
+
+      for (const dayDate of [today, tomorrow]) {
+        const instances = buildFeedingInstancesForDate(plan, lot, dayDate, logsByKey, now.getTime(), false);
+        for (const inst of instances) {
+          if (inst.status === 'done') continue;
+          const diffHours = Math.round((inst.scheduledAt.getTime() - now.getTime()) / (1000 * 60 * 60));
+          // Pour aujourd'hui on inclut aussi les retards ; pour demain uniquement les futures
+          if (dayDate === tomorrow && inst.scheduledAt.getTime() <= now.getTime()) continue;
+          const labelType = inst.feedType === 'fourrage' ? 'Fourrage' : 'Concentré';
+          tempReminders.push({
+            id: inst.taskKey,
+            animal_id: inst.lotNom,
+            type: 'FEED',
+            title: `${labelType} (${inst.lotNom}) : ${inst.detailTotal}`,
+            dueDate: inst.scheduledAt.toISOString(),
+            status: inst.status === 'overdue' ? 'overdue' : diffHours <= 2 ? 'urgent' : 'waiting',
+            joursRestants: Math.floor((inst.scheduledAt.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+            heuresRestantes: diffHours,
+            feedTaskKey: inst.taskKey,
+            feedPlanId: inst.planId
+          });
+        }
+      }
+    }
+
+    // 6. Tâches périodiques / personnalisées de la ferme (avec rappel anticipé optionnel)
+    for (const task of allFarmTasks) {
+      if (!task.actif || !task.id || !task.prochaine_echeance) continue;
+      const due = new Date(task.prochaine_echeance);
+      if (isNaN(due.getTime())) continue;
+      const diffHours = Math.round((due.getTime() - now.getTime()) / (1000 * 60 * 60));
+      const diffDays = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+      let status: Reminder['status'] = 'waiting';
+      if (due.getTime() < now.getTime()) status = 'overdue';
+      else if (diffHours <= 24) status = 'urgent';
+
+      tempReminders.push({
+        id: `farm-${task.id}`,
+        animal_id: task.responsable || 'Ferme',
+        type: 'FARM',
+        title: task.titre,
+        dueDate: due.toISOString(),
+        status,
+        joursRestants: diffDays,
+        heuresRestantes: diffHours,
+        farmTaskId: task.id
+      });
+
+      // Rappel anticipé (ex: 24h avant) si activé et encore dans le futur
+      if (task.notification_sonore && task.rappel_anticipe_heures && task.rappel_anticipe_heures > 0) {
+        const preTime = new Date(due.getTime() - task.rappel_anticipe_heures * 60 * 60 * 1000);
+        if (preTime.getTime() > now.getTime()) {
+          tempReminders.push({
+            id: `farm-${task.id}-pre`,
+            animal_id: task.responsable || 'Ferme',
+            type: 'FARM',
+            title: `Rappel (${task.rappel_anticipe_heures}h avant) : ${task.titre}`,
+            dueDate: preTime.toISOString(),
+            status: 'waiting',
+            joursRestants: Math.floor((preTime.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+            heuresRestantes: Math.round((preTime.getTime() - now.getTime()) / (1000 * 60 * 60)),
+            farmTaskId: task.id,
+            isAdvanceReminder: true
+          });
+        }
+      }
     }
 
     // Trier par échéance réelle (les plus urgents / en retard d'abord)

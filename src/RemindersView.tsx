@@ -28,7 +28,7 @@ export const RemindersView = () => {
   const openReminder = (reminder: Reminder) => {
     setSelectedReminder(reminder);
     setModalError(null);
-    if (reminder.type === 'T+35h') {
+    if (reminder.type === 'T+35h' || reminder.type === 'FEED' || reminder.type === 'FARM') {
       setEditDate(toLocalDatetimeInput(reminder.dueDate));
     } else if (reminder.type === 'VET') {
       const d = new Date(reminder.dueDate);
@@ -56,8 +56,88 @@ export const RemindersView = () => {
       return;
     }
 
+    if (selectedReminder.type === 'FARM' && selectedReminder.farmTaskId) {
+      const newDue = new Date(editDate);
+      if (isNaN(newDue.getTime())) return;
+      await db.farm_tasks.update(selectedReminder.farmTaskId, {
+        prochaine_echeance: newDue.toISOString()
+      });
+      await db.task_logs.add({
+        task_key: selectedReminder.id,
+        source: 'farm_task',
+        source_id: selectedReminder.farmTaskId,
+        titre: selectedReminder.title,
+        date_prevue: selectedReminder.dueDate,
+        date_action: new Date().toISOString(),
+        statut: 'reporte',
+        nouvelle_date: newDue.toISOString()
+      });
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
+    if (selectedReminder.type === 'FEED' && selectedReminder.feedTaskKey && selectedReminder.feedPlanId) {
+      const newDue = new Date(editDate);
+      if (isNaN(newDue.getTime())) return;
+      await db.task_logs.add({
+        task_key: selectedReminder.feedTaskKey,
+        source: 'feeding',
+        source_id: selectedReminder.feedPlanId,
+        titre: selectedReminder.title,
+        date_prevue: selectedReminder.dueDate,
+        date_action: new Date().toISOString(),
+        statut: 'reporte',
+        nouvelle_date: newDue.toISOString()
+      });
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
     const newDueDate = new Date(editDate);
     if (isNaN(newDueDate.getTime())) return;
+
+    if (selectedReminder.type === 'FEED' && selectedReminder.feedTaskKey && selectedReminder.feedPlanId) {
+      await db.task_logs.add({
+        task_key: selectedReminder.feedTaskKey,
+        source: 'feeding',
+        source_id: selectedReminder.feedPlanId,
+        titre: selectedReminder.title,
+        date_prevue: selectedReminder.dueDate,
+        date_action: new Date().toISOString(),
+        statut: 'fait'
+      });
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
+    if (selectedReminder.type === 'FARM' && selectedReminder.farmTaskId) {
+      const task = await db.farm_tasks.get(selectedReminder.farmTaskId);
+      if (task) {
+        const { computeNextOccurrence } = await import('./tasks/taskScheduler');
+        const nextIso = computeNextOccurrence(task.prochaine_echeance, task.repetition_type, task.repetition_valeur);
+        await db.task_logs.add({
+          task_key: `farm-${task.id}-${task.prochaine_echeance}`,
+          source: 'farm_task',
+          source_id: task.id!,
+          titre: task.titre,
+          date_prevue: task.prochaine_echeance,
+          date_action: new Date().toISOString(),
+          statut: 'fait',
+          responsable: task.responsable
+        });
+        if (nextIso) {
+          await db.farm_tasks.update(task.id!, { prochaine_echeance: nextIso });
+        } else {
+          await db.farm_tasks.update(task.id!, { actif: false });
+        }
+      }
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
 
     await db.reminder_overrides.put({
       id: selectedReminder.id,
@@ -78,6 +158,47 @@ export const RemindersView = () => {
         rappel_clos: true,
         rappel_clos_date: new Date().toISOString().split('T')[0]
       });
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
+    if (selectedReminder.type === 'FEED' && selectedReminder.feedTaskKey && selectedReminder.feedPlanId) {
+      await db.task_logs.add({
+        task_key: selectedReminder.feedTaskKey,
+        source: 'feeding',
+        source_id: selectedReminder.feedPlanId,
+        titre: selectedReminder.title,
+        date_prevue: selectedReminder.dueDate,
+        date_action: new Date().toISOString(),
+        statut: 'fait'
+      });
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
+    if (selectedReminder.type === 'FARM' && selectedReminder.farmTaskId) {
+      const task = await db.farm_tasks.get(selectedReminder.farmTaskId);
+      if (task) {
+        const { computeNextOccurrence } = await import('./tasks/taskScheduler');
+        const nextIso = computeNextOccurrence(task.prochaine_echeance, task.repetition_type, task.repetition_valeur);
+        await db.task_logs.add({
+          task_key: `farm-${task.id}-${task.prochaine_echeance}`,
+          source: 'farm_task',
+          source_id: task.id!,
+          titre: task.titre,
+          date_prevue: task.prochaine_echeance,
+          date_action: new Date().toISOString(),
+          statut: 'fait',
+          responsable: task.responsable
+        });
+        if (nextIso) {
+          await db.farm_tasks.update(task.id!, { prochaine_echeance: nextIso });
+        } else {
+          await db.farm_tasks.update(task.id!, { actif: false });
+        }
+      }
       setSelectedReminder(null);
       await generateReminders();
       return;
@@ -105,10 +226,10 @@ export const RemindersView = () => {
   };
 
   const getStatusText = (r: Reminder) => {
-    if (r.type === 'T+35h' && r.heuresRestantes !== undefined) {
+    if ((r.type === 'T+35h' || r.type === 'FEED' || r.type === 'FARM') && r.heuresRestantes !== undefined && Math.abs(r.heuresRestantes) < 48) {
       if (r.heuresRestantes < 0) return `EN RETARD (${Math.abs(r.heuresRestantes)} h)`;
       if (r.heuresRestantes === 0) return 'Maintenant !';
-      return `Urgent (Dans ${r.heuresRestantes} h)`;
+      return `Dans ${r.heuresRestantes} h`;
     }
     if (r.status === 'overdue') return `EN RETARD (${Math.abs(r.joursRestants)}j)`;
     if (r.joursRestants === 0) return "Aujourd'hui";
@@ -118,7 +239,7 @@ export const RemindersView = () => {
 
   const formatDueDate = (r: Reminder) => {
     const d = new Date(r.dueDate);
-    if (r.type === 'T+35h') {
+    if (r.type === 'T+35h' || r.type === 'FEED' || r.type === 'FARM') {
       const datePart = d.toLocaleDateString('fr-FR');
       const timePart = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       return `${datePart} à ${timePart}`;
@@ -157,10 +278,22 @@ export const RemindersView = () => {
                 </div>
                 <span
                   className={`text-xs font-bold px-2 py-1 rounded flex-shrink-0 ${
-                    r.type === 'VET' ? 'bg-emerald-700 text-white' : 'bg-white/60'
+                    r.type === 'VET'
+                      ? 'bg-emerald-700 text-white'
+                      : r.type === 'FEED'
+                      ? 'bg-amber-600 text-white'
+                      : r.type === 'FARM'
+                      ? 'bg-indigo-700 text-white'
+                      : 'bg-white/60'
                   }`}
                 >
-                  {r.type === 'VET' ? 'Vétérinaire' : r.type}
+                  {r.type === 'VET'
+                    ? 'Vétérinaire'
+                    : r.type === 'FEED'
+                    ? 'Nourrissage'
+                    : r.type === 'FARM'
+                    ? 'Tâche ferme'
+                    : r.type}
                 </span>
               </div>
               <p className="text-xs font-semibold mt-2 opacity-75">
@@ -191,12 +324,12 @@ export const RemindersView = () => {
 
             <div className="mb-4">
               <label className="block text-sm font-bold text-gray-700 mb-2">
-                {selectedReminder.type === 'T+35h'
+                {selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM'
                   ? "Reporter la date et l'heure à :"
                   : "Reporter l'échéance à :"}
               </label>
               <input
-                type={selectedReminder.type === 'T+35h' ? 'datetime-local' : 'date'}
+                type={selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? 'datetime-local' : 'date'}
                 value={editDate}
                 onChange={e => setEditDate(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]"
@@ -217,15 +350,15 @@ export const RemindersView = () => {
                 type="button"
                 onClick={handleDeleteOrCloseReminder}
                 className={`w-full font-bold py-3 rounded-xl transition-colors flex items-center justify-center gap-2 ${
-                  selectedReminder.type === 'VET'
+                  selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM'
                     ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                     : 'bg-red-50 text-red-600 hover:bg-red-100'
                 }`}
               >
-                {selectedReminder.type === 'VET' ? (
+                {selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                    Marquer comme fait (solder le rappel)
+                    Marquer comme fait
                   </>
                 ) : (
                   <>

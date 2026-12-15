@@ -1,0 +1,344 @@
+// src/tasks/taskScheduler.ts
+import type { FeedingPlan, Lot, RepetitionType, TaskCategory, TaskLog } from '../db';
+
+export interface FeedingTaskInstance {
+  taskKey: string;
+  planId: number;
+  lotId: number;
+  lotNom: string;
+  effectif: number;
+  session: 1 | 2;
+  step: 1 | 2;
+  feedType: 'fourrage' | 'concentre';
+  scheduledAt: Date;
+  baseScheduledAt: Date;
+  shiftedByDependency: boolean;
+  shiftedByPostpone: boolean;
+  status: 'pending' | 'overdue' | 'done' | 'problem';
+  problemNote?: string;
+  doneAt?: string;
+  detailTotal: string;
+  detailParAnimal: string;
+  notificationSonore: boolean;
+  plan: FeedingPlan;
+}
+
+export const toDateKey = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+export const computeNextOccurrence = (
+  currentIso: string,
+  repetitionType: RepetitionType,
+  repetitionValeur = 1
+): string | null => {
+  if (repetitionType === 'unique') return null;
+  const base = new Date(currentIso);
+  if (isNaN(base.getTime())) return null;
+
+  const val = Math.max(1, Math.round(repetitionValeur || 1));
+  const next = new Date(base.getTime());
+
+  switch (repetitionType) {
+    case 'quotidien':
+      next.setDate(next.getDate() + 1);
+      break;
+    case 'hebdomadaire':
+      next.setDate(next.getDate() + 7);
+      break;
+    case 'mensuel': {
+      const targetMonth = next.getMonth() + 1;
+      const origDay = next.getDate();
+      next.setDate(1);
+      next.setMonth(targetMonth);
+      const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+      next.setDate(Math.min(origDay, maxDay));
+      break;
+    }
+    case 'annuel': {
+      const origDay = next.getDate();
+      const origMonth = next.getMonth();
+      next.setDate(1);
+      next.setFullYear(next.getFullYear() + 1);
+      next.setMonth(origMonth);
+      const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+      next.setDate(Math.min(origDay, maxDay));
+      break;
+    }
+    case 'intervalle_jours':
+      next.setDate(next.getDate() + val);
+      break;
+    case 'intervalle_heures':
+      next.setTime(next.getTime() + val * 60 * 60 * 1000);
+      break;
+    case 'intervalle_mois': {
+      const targetMonth = next.getMonth() + val;
+      const origDay = next.getDate();
+      next.setDate(1);
+      next.setMonth(targetMonth);
+      const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+      next.setDate(Math.min(origDay, maxDay));
+      break;
+    }
+  }
+
+  return next.toISOString();
+};
+
+export const formatRepetitionLabel = (
+  type: RepetitionType,
+  valeur?: number,
+  isAr = false
+): string => {
+  const v = Math.max(1, valeur || 1);
+  if (isAr) {
+    switch (type) {
+      case 'unique': return 'مرة واحدة';
+      case 'quotidien': return 'يومياً';
+      case 'hebdomadaire': return 'أسبوعياً';
+      case 'mensuel': return 'شهرياً';
+      case 'annuel': return 'سنوياً';
+      case 'intervalle_jours': return `كل ${v} يوم`;
+      case 'intervalle_heures': return `كل ${v} ساعة`;
+      case 'intervalle_mois': return `كل ${v} شهر`;
+    }
+  }
+  switch (type) {
+    case 'unique': return 'Une seule fois';
+    case 'quotidien': return 'Quotidienne';
+    case 'hebdomadaire': return 'Hebdomadaire';
+    case 'mensuel': return 'Chaque mois';
+    case 'annuel': return 'Chaque année';
+    case 'intervalle_jours': return `Tous les ${v} jours`;
+    case 'intervalle_heures': return `Toutes les ${v} heures`;
+    case 'intervalle_mois': return `Tous les ${v} mois`;
+  }
+};
+
+export const formatGramsOrKg = (grams: number, isAr: boolean): string => {
+  if (grams >= 1000) {
+    return isAr ? `${(grams / 1000).toFixed(2)} كغ` : `${(grams / 1000).toFixed(2)} kg`;
+  }
+  return isAr ? `${grams.toFixed(0)} غ` : `${grams.toFixed(0)} g`;
+};
+
+export const buildFeedingInstancesForDate = (
+  plan: FeedingPlan,
+  lot: Lot,
+  targetDate: Date,
+  logsByKey: Map<string, TaskLog[]>,
+  nowMs: number,
+  isAr = false
+): FeedingTaskInstance[] => {
+  if (plan.id === undefined) return [];
+  const dateKey = toDateKey(targetDate);
+  const [h, m] = (plan.heure_debut || '07:00').split(':').map(Number);
+  const base = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), h || 7, m || 0, 0, 0);
+
+  const n = Math.max(1, lot.effectif_N || plan.effectif_N || 1);
+  const totalFoinKg = plan.qte_foin_session_kg * n;
+  const totalConcentreG = plan.qte_concentre_session_g * n;
+
+  const detailFourrage = {
+    total: isAr ? `${totalFoinKg.toFixed(1)} كغ ${plan.nom_fourrage}` : `${totalFoinKg.toFixed(1)} kg ${plan.nom_fourrage}`,
+    perAnimal: isAr ? `${plan.qte_foin_session_kg.toFixed(2)} كغ / رأس × ${n}` : `${plan.qte_foin_session_kg.toFixed(2)} kg / animal × ${n}`
+  };
+  const detailConcentre = {
+    total: isAr ? `${formatGramsOrKg(totalConcentreG, true)} ${plan.nom_formule}` : `${formatGramsOrKg(totalConcentreG, false)} ${plan.nom_formule}`,
+    perAnimal: isAr ? `${plan.qte_concentre_session_g.toFixed(0)} غ / رأس × ${n}` : `${plan.qte_concentre_session_g.toFixed(0)} g / animal × ${n}`
+  };
+
+  const inverted = plan.ordre_aliments === 'concentre_puis_fourrage';
+  const step1Type: 'fourrage' | 'concentre' = inverted ? 'concentre' : 'fourrage';
+  const step2Type: 'fourrage' | 'concentre' = inverted ? 'fourrage' : 'concentre';
+  const delayMs = (plan.delai_min || 0) * 60 * 1000;
+  const intervalMs = (plan.intervalle_h || 6) * 60 * 60 * 1000;
+  const depActive = plan.dependance_active === true;
+
+  const instances: FeedingTaskInstance[] = [];
+
+  for (const session of [1, 2] as const) {
+    const sessionStart = new Date(base.getTime() + (session === 2 ? intervalMs : 0));
+    const key1 = `feed-${plan.id}-${dateKey}-s${session}-1`;
+    const logs1 = logsByKey.get(key1) || [];
+    const latest1 = logs1[logs1.length - 1];
+
+    let sched1 = new Date(sessionStart.getTime());
+    let shiftedPostpone1 = false;
+    let status1: FeedingTaskInstance['status'] = 'pending';
+    let problemNote1: string | undefined;
+    let doneAt1: string | undefined;
+
+    if (latest1?.statut === 'fait') {
+      status1 = 'done';
+      doneAt1 = latest1.date_action;
+    } else if (latest1?.statut === 'reporte' && latest1.nouvelle_date) {
+      sched1 = new Date(latest1.nouvelle_date);
+      shiftedPostpone1 = true;
+      status1 = sched1.getTime() < nowMs ? 'overdue' : 'pending';
+    } else if (latest1?.statut === 'probleme') {
+      status1 = 'problem';
+      problemNote1 = latest1.note_probleme;
+    } else {
+      status1 = sched1.getTime() < nowMs ? 'overdue' : 'pending';
+    }
+
+    const d1 = step1Type === 'fourrage' ? detailFourrage : detailConcentre;
+    instances.push({
+      taskKey: key1,
+      planId: plan.id,
+      lotId: plan.lot_id,
+      lotNom: lot.nom || plan.lot_nom,
+      effectif: n,
+      session,
+      step: 1,
+      feedType: step1Type,
+      scheduledAt: sched1,
+      baseScheduledAt: sessionStart,
+      shiftedByDependency: false,
+      shiftedByPostpone: shiftedPostpone1,
+      status: status1,
+      problemNote: problemNote1,
+      doneAt: doneAt1,
+      detailTotal: d1.total,
+      detailParAnimal: d1.perAnimal,
+      notificationSonore: plan.notification_sonore !== false,
+      plan
+    });
+
+    // Étape 2 : dépendante de la confirmation effective de l'étape 1 si dependance_active === true
+    const key2 = `feed-${plan.id}-${dateKey}-s${session}-2`;
+    const logs2 = logsByKey.get(key2) || [];
+    const latest2 = logs2[logs2.length - 1];
+
+    const baseSched2 = new Date(sessionStart.getTime() + delayMs);
+    let sched2 = new Date(baseSched2.getTime());
+    let shiftedDep2 = false;
+    let shiftedPostpone2 = false;
+
+    if (depActive && doneAt1) {
+      const doneMs = new Date(doneAt1).getTime();
+      if (!isNaN(doneMs)) {
+        sched2 = new Date(doneMs + delayMs);
+        shiftedDep2 = Math.abs(sched2.getTime() - baseSched2.getTime()) >= 60 * 1000;
+      }
+    }
+
+    let status2: FeedingTaskInstance['status'] = 'pending';
+    let problemNote2: string | undefined;
+    let doneAt2: string | undefined;
+
+    if (latest2?.statut === 'fait') {
+      status2 = 'done';
+      doneAt2 = latest2.date_action;
+    } else if (latest2?.statut === 'reporte' && latest2.nouvelle_date) {
+      sched2 = new Date(latest2.nouvelle_date);
+      shiftedPostpone2 = true;
+      status2 = sched2.getTime() < nowMs ? 'overdue' : 'pending';
+    } else if (latest2?.statut === 'probleme') {
+      status2 = 'problem';
+      problemNote2 = latest2.note_probleme;
+    } else {
+      status2 = sched2.getTime() < nowMs ? 'overdue' : 'pending';
+    }
+
+    const d2 = step2Type === 'fourrage' ? detailFourrage : detailConcentre;
+    instances.push({
+      taskKey: key2,
+      planId: plan.id,
+      lotId: plan.lot_id,
+      lotNom: lot.nom || plan.lot_nom,
+      effectif: n,
+      session,
+      step: 2,
+      feedType: step2Type,
+      scheduledAt: sched2,
+      baseScheduledAt: baseSched2,
+      shiftedByDependency: shiftedDep2,
+      shiftedByPostpone: shiftedPostpone2,
+      status: status2,
+      problemNote: problemNote2,
+      doneAt: doneAt2,
+      detailTotal: d2.total,
+      detailParAnimal: d2.perAnimal,
+      notificationSonore: plan.notification_sonore !== false,
+      plan
+    });
+  }
+
+  return instances;
+};
+
+export interface FarmTaskTemplate {
+  titre: string;
+  categorie: TaskCategory;
+  heureDefaut: string;
+  repetition_type: RepetitionType;
+  repetition_valeur?: number;
+  rappel_anticipe_heures: number;
+  responsable: string;
+}
+
+export const FARM_TASK_TEMPLATES: FarmTaskTemplate[] = [
+  {
+    titre: 'Vérification des abreuvoirs',
+    categorie: 'eau',
+    heureDefaut: '08:00',
+    repetition_type: 'quotidien',
+    rappel_anticipe_heures: 0,
+    responsable: 'Exécutant'
+  },
+  {
+    titre: 'Observation du troupeau',
+    categorie: 'observation',
+    heureDefaut: '08:30',
+    repetition_type: 'quotidien',
+    rappel_anticipe_heures: 0,
+    responsable: 'Exécutant'
+  },
+  {
+    titre: 'Nettoyage des mangeoires',
+    categorie: 'nettoyage',
+    heureDefaut: '10:00',
+    repetition_type: 'hebdomadaire',
+    rappel_anticipe_heures: 0,
+    responsable: 'Exécutant'
+  },
+  {
+    titre: 'Nettoyage de la bergerie',
+    categorie: 'nettoyage',
+    heureDefaut: '09:00',
+    repetition_type: 'mensuel',
+    rappel_anticipe_heures: 24,
+    responsable: 'Exécutant'
+  },
+  {
+    titre: 'Désinfection',
+    categorie: 'sanitaire',
+    heureDefaut: '09:00',
+    repetition_type: 'intervalle_jours',
+    repetition_valeur: 30,
+    rappel_anticipe_heures: 24,
+    responsable: 'Exécutant'
+  },
+  {
+    titre: 'Pesée de contrôle',
+    categorie: 'pesee',
+    heureDefaut: '08:00',
+    repetition_type: 'intervalle_jours',
+    repetition_valeur: 15,
+    rappel_anticipe_heures: 24,
+    responsable: 'Éleveur'
+  },
+  {
+    titre: 'Entretien du matériel',
+    categorie: 'materiel',
+    heureDefaut: '14:00',
+    repetition_type: 'mensuel',
+    rappel_anticipe_heures: 24,
+    responsable: 'Exécutant'
+  }
+];
