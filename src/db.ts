@@ -38,6 +38,9 @@ export interface HealthRecord {
   veterinaire?: string;
   cout_dzd?: number;
   date_rappel?: string;
+  delai_rappel_jours?: number;
+  rappel_clos?: boolean;
+  rappel_clos_date?: string;
   notes?: string;
 }
 

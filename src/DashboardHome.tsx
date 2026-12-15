@@ -81,6 +81,12 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
             }
           }
         }
+
+        // Ajouter les rappels vétérinaires ouverts au compteur de rappels
+        const allHealthRecords = await db.health_records.toArray();
+        const openVetReminders = allHealthRecords.filter(r => r.date_rappel && !r.rappel_clos);
+        activeReminders += openVetReminders.length;
+
         setReminderCount(activeReminders);
         setAlertCount(activeAlerts);
 

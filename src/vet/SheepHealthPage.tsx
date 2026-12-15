@@ -13,7 +13,8 @@ import {
   FileText,
   Clock,
   Scale,
-  X
+  X,
+  CheckCircle2
 } from 'lucide-react';
 import {
   db,
@@ -43,12 +44,26 @@ const getAgeLabel = (dateString: string | undefined, language: string): string =
   return `${years} an${years > 1 ? 's' : ''}${rem > 0 ? ` ${rem}m` : ''}`;
 };
 
+// Addition déterministe de jours sur une date YYYY-MM-DD (sans dérive de fuseau horaire)
+const addDaysToIsoDate = (isoDate: string, days: number): string => {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return '';
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const QUICK_DELAYS = [7, 15, 20, 30, 180];
+
 export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   animal,
   onBack,
   onAnimalUpdated
 }) => {
   const { t, language, isRtl } = useLanguage();
+  const isAr = language === 'ar';
 
   const [status, setStatus] = useState<HealthStatus>(animal.etat_sante || 'sain');
   const [notes, setNotes] = useState<string>(animal.notes_sante || '');
@@ -57,8 +72,9 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   const [latestWeight, setLatestWeight] = useState<number>(animal.poids_initial);
   const [loading, setLoading] = useState(true);
 
-  // Add record modal/drawer state
+  // Add record modal state
   const [showAddForm, setShowAddForm] = useState(false);
+  const [closingReminderId, setClosingReminderId] = useState<number | null>(null);
   const [actionType, setActionType] = useState<HealthActionType>('vaccin');
   const [dateIntervention, setDateIntervention] = useState(
     new Date().toISOString().split('T')[0]
@@ -66,10 +82,12 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   const [produit, setProduit] = useState('');
   const [dosage, setDosage] = useState('');
   const [symptomes, setSymptomes] = useState('');
+  const [delaiRappelJours, setDelaiRappelJours] = useState('');
   const [dateRappel, setDateRappel] = useState('');
   const [veterinaire, setVeterinaire] = useState('');
   const [coutDzd, setCoutDzd] = useState('');
   const [recordNotes, setRecordNotes] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -110,31 +128,156 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     setTimeout(() => setNotesSaved(false), 2000);
   };
 
+  const openBlankForm = () => {
+    setClosingReminderId(null);
+    setActionType('vaccin');
+    setDateIntervention(new Date().toISOString().split('T')[0]);
+    setProduit('');
+    setDosage('');
+    setSymptomes('');
+    setDelaiRappelJours('');
+    setDateRappel('');
+    setVeterinaire('');
+    setCoutDzd('');
+    setRecordNotes('');
+    setFormError(null);
+    setShowAddForm(true);
+  };
+
+  const openFollowUpForm = (rec: HealthRecord) => {
+    setClosingReminderId(rec.id ?? null);
+    setActionType(rec.type);
+    setDateIntervention(new Date().toISOString().split('T')[0]);
+    setProduit(rec.produit);
+    setDosage(rec.dosage || '');
+    setSymptomes('');
+    setDelaiRappelJours('');
+    setDateRappel('');
+    setVeterinaire(rec.veterinaire || '');
+    setCoutDzd('');
+    setRecordNotes('');
+    setFormError(null);
+    setShowAddForm(true);
+  };
+
+  const handleDateInterventionChange = (newDate: string) => {
+    setDateIntervention(newDate);
+    setFormError(null);
+    const daysNum = parseInt(delaiRappelJours, 10);
+    if (!isNaN(daysNum) && daysNum > 0 && newDate) {
+      setDateRappel(addDaysToIsoDate(newDate, daysNum));
+    }
+  };
+
+  const handleDelayChange = (val: string) => {
+    setDelaiRappelJours(val);
+    setFormError(null);
+    const daysNum = parseInt(val, 10);
+    if (!isNaN(daysNum) && daysNum > 0 && dateIntervention) {
+      setDateRappel(addDaysToIsoDate(dateIntervention, daysNum));
+    } else if (!val.trim()) {
+      setDateRappel('');
+    }
+  };
+
+  const handleDateRappelChange = (newDue: string) => {
+    setDateRappel(newDue);
+    setFormError(null);
+    if (!newDue) {
+      setDelaiRappelJours('');
+      return;
+    }
+    if (dateIntervention) {
+      const start = new Date(`${dateIntervention}T00:00:00Z`).getTime();
+      const end = new Date(`${newDue}T00:00:00Z`).getTime();
+      const diff = Math.round((end - start) / (1000 * 60 * 60 * 24));
+      setDelaiRappelJours(diff > 0 ? String(diff) : '');
+    }
+  };
+
+  const handleCloseReminderManually = async (recId?: number) => {
+    if (!recId) return;
+    await db.health_records.update(recId, {
+      rappel_clos: true,
+      rappel_clos_date: new Date().toISOString().split('T')[0]
+    });
+    await loadData();
+  };
+
   const handleAddRecord = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!produit.trim()) return;
+    setFormError(null);
+
+    const cleanProduit = produit.trim();
+    if (!cleanProduit) return;
+
+    const cleanDate = dateIntervention || new Date().toISOString().split('T')[0];
+
+    // Validation stricte : le délai doit être > 0 s'il est renseigné
+    if (delaiRappelJours.trim()) {
+      const dNum = parseInt(delaiRappelJours, 10);
+      if (isNaN(dNum) || dNum <= 0) {
+        setFormError(
+          isAr
+            ? 'يجب أن يكون عدد أيام التذكير أكبر من 0.'
+            : 'Le délai de rappel doit être supérieur à 0 jour.'
+        );
+        return;
+      }
+    }
+
+    // Validation stricte : la date de rappel doit être strictement postérieure à la date d'intervention
+    if (dateRappel && dateRappel <= cleanDate) {
+      setFormError(
+        isAr
+          ? 'يجب أن يكون تاريخ التذكير بعد تاريخ التدخل.'
+          : "La date de rappel doit être postérieure à la date d'intervention."
+      );
+      return;
+    }
 
     const newRecord: HealthRecord = {
       animal_id: animal.id,
-      date_intervention: dateIntervention || new Date().toISOString().split('T')[0],
+      date_intervention: cleanDate,
       type: actionType,
-      produit: produit.trim(),
+      produit: cleanProduit,
       dosage: dosage.trim() || undefined,
       symptomes: symptomes.trim() || undefined,
       date_rappel: dateRappel || undefined,
+      delai_rappel_jours: delaiRappelJours ? parseInt(delaiRappelJours, 10) : undefined,
+      rappel_clos: false,
       veterinaire: veterinaire.trim() || undefined,
       cout_dzd: coutDzd ? parseFloat(coutDzd) : undefined,
       notes: recordNotes.trim() || undefined
     };
 
     await db.health_records.add(newRecord);
-    setProduit('');
-    setDosage('');
-    setSymptomes('');
-    setDateRappel('');
-    setVeterinaire('');
-    setCoutDzd('');
-    setRecordNotes('');
+
+    // Clôturer automatiquement le rappel ciblé OU tout rappel ouvert correspondant au même soin/produit
+    const existingForAnimal = await db.health_records
+      .where('animal_id')
+      .equals(animal.id)
+      .toArray();
+
+    const normalizedNewProduct = cleanProduit.toLowerCase();
+    for (const prev of existingForAnimal) {
+      if (!prev.id || !prev.date_rappel || prev.rappel_clos) continue;
+
+      const isExplicitTarget = closingReminderId !== null && prev.id === closingReminderId;
+      const isMatchingFollowUp =
+        prev.type === actionType &&
+        prev.produit.trim().toLowerCase() === normalizedNewProduct &&
+        prev.date_intervention <= cleanDate;
+
+      if (isExplicitTarget || isMatchingFollowUp) {
+        await db.health_records.update(prev.id, {
+          rappel_clos: true,
+          rappel_clos_date: cleanDate
+        });
+      }
+    }
+
+    setClosingReminderId(null);
     setShowAddForm(false);
     await loadData();
   };
@@ -209,9 +352,12 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   };
 
   const todayStr = new Date().toISOString().split('T')[0];
+  // Uniquement les rappels ouverts (non soldés)
   const upcomingReminders = records
-    .filter(r => r.date_rappel)
+    .filter(r => r.date_rappel && !r.rappel_clos)
     .sort((a, b) => (a.date_rappel || '').localeCompare(b.date_rappel || ''));
+
+  const minReminderDate = dateIntervention ? addDaysToIsoDate(dateIntervention, 1) : '';
 
   return (
     <div className="bg-gray-50 min-h-screen pb-24">
@@ -256,8 +402,8 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
           </span>
           <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold">
             {animal.sexe === 'male'
-              ? language === 'ar' ? 'ذكر' : 'Mâle'
-              : language === 'ar' ? 'أنثى' : 'Femelle'}
+              ? isAr ? 'ذكر' : 'Mâle'
+              : isAr ? 'أنثى' : 'Femelle'}
           </span>
           <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1">
             <Scale className="w-3.5 h-3.5" />
@@ -298,7 +444,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
           </div>
         </section>
 
-        {/* 2. Upcoming Reminders for this sheep */}
+        {/* 2. Upcoming OPEN Reminders for this sheep */}
         {upcomingReminders.length > 0 && (
           <section className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-2">
@@ -311,25 +457,47 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                 return (
                   <div
                     key={r.id}
-                    className={`flex items-center justify-between p-2.5 rounded-xl text-xs border ${
+                    className={`p-3 rounded-xl text-xs border space-y-2 ${
                       isOverdue
                         ? 'bg-red-50 border-red-200 text-red-800'
                         : 'bg-white border-amber-100 text-slate-700'
                     }`}
                   >
-                    <div>
-                      <p className="font-bold">{r.produit}</p>
-                      <p className="text-[11px] opacity-75">{getTypeLabel(r.type)}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-sm">{r.produit}</p>
+                        <p className="text-[11px] opacity-75">
+                          {getTypeLabel(r.type)}
+                          {r.delai_rappel_jours ? ` • J+${r.delai_rappel_jours}` : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-mono font-bold px-2 py-1 rounded-lg text-[11px] ${
+                          isOverdue
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {r.date_rappel}
+                      </span>
                     </div>
-                    <span
-                      className={`font-mono font-bold px-2 py-1 rounded-lg text-[11px] ${
-                        isOverdue
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {r.date_rappel}
-                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openFollowUpForm(r)}
+                        className="flex-1 bg-[#2C5E43] text-white font-bold py-2 px-3 rounded-lg text-[11px] hover:bg-[#245035] transition-colors"
+                      >
+                        {isAr ? 'تسجيل الجرعة الثانية' : 'Enregistrer le rappel'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCloseReminderManually(r.id)}
+                        className="bg-white border border-slate-200 text-slate-600 font-bold py-2 px-3 rounded-lg text-[11px] hover:bg-slate-50 transition-colors flex items-center gap-1"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        {isAr ? 'تم' : 'Solder'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -365,7 +533,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
         {/* 4. Add Treatment Button */}
         <button
           type="button"
-          onClick={() => setShowAddForm(true)}
+          onClick={openBlankForm}
           className="w-full bg-[#2C5E43] hover:bg-[#245035] text-white font-bold py-3.5 px-4 rounded-2xl shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm"
         >
           <Plus className="w-5 h-5" />
@@ -439,11 +607,18 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500">
-                    {rec.date_rappel && (
+                    {rec.date_rappel && rec.rappel_clos ? (
+                      <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        {isAr ? 'تم التذكير' : 'Rappel effectué'}
+                        {rec.rappel_clos_date ? ` (${rec.rappel_clos_date})` : ''}
+                      </span>
+                    ) : rec.date_rappel ? (
                       <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-md">
                         {t('vet_reminder_label')}: {rec.date_rappel}
+                        {rec.delai_rappel_jours ? ` (J+${rec.delai_rappel_jours})` : ''}
                       </span>
-                    )}
+                    ) : null}
                     {rec.veterinaire && (
                       <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md">
                         Dr. {rec.veterinaire}
@@ -476,7 +651,9 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                 <Syringe className="w-5 h-5 text-[#2C5E43]" />
-                {t('vet_add_record')}
+                {closingReminderId
+                  ? isAr ? 'تسجيل الجرعة / التذكير' : 'Enregistrer le rappel'
+                  : t('vet_add_record')}
               </h3>
               <button
                 type="button"
@@ -487,8 +664,14 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
               </button>
             </div>
 
+            {formError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold p-3 rounded-xl">
+                {formError}
+              </div>
+            )}
+
             <div className="overflow-y-auto space-y-3 pr-1 flex-1">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">
                     {t('vet_field_type')}
@@ -513,7 +696,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                     type="date"
                     required
                     value={dateIntervention}
-                    onChange={e => setDateIntervention(e.target.value)}
+                    onChange={e => handleDateInterventionChange(e.target.value)}
                     className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
                   />
                 </div>
@@ -533,29 +716,64 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t('vet_field_dosage')}
-                  </label>
-                  <input
-                    type="text"
-                    value={dosage}
-                    onChange={e => setDosage(e.target.value)}
-                    placeholder={t('vet_field_dosage_ph')}
-                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
-                  />
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  {t('vet_field_dosage')}
+                </label>
+                <input
+                  type="text"
+                  value={dosage}
+                  onChange={e => setDosage(e.target.value)}
+                  placeholder={t('vet_field_dosage_ph')}
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
+              </div>
+
+              {/* Bloc Délai prescrit (J+N) + Date de rappel auto-calculée */}
+              <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-amber-900 mb-1">
+                      {isAr ? 'مهلة التذكير (أيام)' : 'Délai de rappel (jours)'}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={delaiRappelJours}
+                      onChange={e => handleDelayChange(e.target.value)}
+                      placeholder="Ex: 20"
+                      className="w-full border border-amber-300 bg-white rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-amber-900 mb-1">
+                      {t('vet_field_reminder')}
+                    </label>
+                    <input
+                      type="date"
+                      min={minReminderDate}
+                      value={dateRappel}
+                      onChange={e => handleDateRappelChange(e.target.value)}
+                      className="w-full border border-amber-300 bg-white rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t('vet_field_reminder')}
-                  </label>
-                  <input
-                    type="date"
-                    value={dateRappel}
-                    onChange={e => setDateRappel(e.target.value)}
-                    className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
-                  />
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_DELAYS.map(d => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => handleDelayChange(String(d))}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-colors ${
+                        delaiRappelJours === String(d)
+                          ? 'bg-[#2C5E43] text-white border-[#2C5E43]'
+                          : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
+                      }`}
+                    >
+                      J+{d}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -572,7 +790,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">
                     {t('vet_field_vet')}
