@@ -6,6 +6,17 @@ import { useLanguage } from '../context/LanguageContext';
 
 const UNKNOWN_MOTHER_VALUE = '__INCONNUE__';
 
+const MIN_BREEDING_AGE_DAYS = 180; // 6 mois minimum pour être parent
+
+const isEligibleParent = (a: Animal): boolean => {
+  const refDateStr = a.date_naissance || (a.origine === 'naissance' ? a.date_arrivee : undefined);
+  if (!refDateStr) return true; // Adulte acheté sans date de naissance renseignée
+  const birth = new Date(refDateStr);
+  if (isNaN(birth.getTime())) return true;
+  const ageDays = (Date.now() - birth.getTime()) / (1000 * 60 * 60 * 24);
+  return ageDays >= MIN_BREEDING_AGE_DAYS;
+};
+
 export const BirthDeclarationForm = () => {
   const { language, isRtl } = useLanguage();
   const isAr = language === 'ar';
@@ -22,8 +33,14 @@ export const BirthDeclarationForm = () => {
   const [chronoAgneau, setChronoAgneau] = useState('00001');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const meresList = useMemo(() => animauxList.filter(a => a.sexe === 'femelle'), [animauxList]);
-  const peresList = useMemo(() => animauxList.filter(a => a.sexe === 'male'), [animauxList]);
+  const meresList = useMemo(
+    () => animauxList.filter(a => a.sexe === 'femelle' && isEligibleParent(a)),
+    [animauxList]
+  );
+  const peresList = useMemo(
+    () => animauxList.filter(a => a.sexe === 'male' && isEligibleParent(a)),
+    [animauxList]
+  );
 
   const colostrumData = useMemo(() => {
     const poids = parseFloat(poidsNaissance);
