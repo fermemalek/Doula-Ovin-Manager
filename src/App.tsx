@@ -1,3 +1,4 @@
+import { useAlarms } from './useAlarms';
 import { useState } from 'react';
 import { NewPurchaseForm } from './purchase/NewPurchaseForm';
 import { BirthDeclarationForm } from './birth/BirthDeclarationForm';
@@ -27,6 +28,7 @@ export default function App() {
 
 function MainApp() {
   const [currentView, setCurrentView] = useState<ViewType>('home');
+  useAlarms(() => setCurrentView("reminders"));
   const { isRtl } = useLanguage();
 
   if (currentView === 'daily-tasks') {
