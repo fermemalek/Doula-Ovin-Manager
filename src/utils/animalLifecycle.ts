@@ -7,11 +7,24 @@ import { db } from '../db';
  * 2. Le retire de tout lot actif en recalculant l'effectif et le poids moyen.
  * 3. Solde tous ses rappels vétérinaires ouverts.
  */
+const getTodayLocalYmd = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export const declareAnimalDeceased = async (
   animalId: string,
   dateDeces: string,
   causeDeces?: string
 ): Promise<void> => {
+  const todayStr = getTodayLocalYmd();
+  if (!dateDeces || dateDeces > todayStr) {
+    throw new Error('La date du décès ne peut pas être dans le futur.');
+  }
+
   await db.transaction('rw', db.animals, db.lots, db.health_records, async () => {
     const animal = await db.animals.get(animalId);
     if (!animal) return;

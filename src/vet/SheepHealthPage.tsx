@@ -80,6 +80,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   const [showDeathModal, setShowDeathModal] = useState(false);
   const [deathDate, setDeathDate] = useState(new Date().toISOString().split('T')[0]);
   const [deathCause, setDeathCause] = useState('');
+  const [deathError, setDeathError] = useState<string | null>(null);
   const [records, setRecords] = useState<HealthRecord[]>([]);
   const [latestWeight, setLatestWeight] = useState<number>(animal.poids_initial);
   const [loading, setLoading] = useState(true);
@@ -183,8 +184,20 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
 
   const handleConfirmDeath = async (e: React.FormEvent) => {
     e.preventDefault();
-    const d = deathDate || new Date().toISOString().split('T')[0];
-    await declareAnimalDeceased(animal.id, d, deathCause);
+    setDeathError(null);
+    const now = new Date();
+    const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const d = deathDate || localToday;
+    if (d > localToday) {
+      setDeathError('La date du décès ne peut pas être dans le futur.');
+      return;
+    }
+    try {
+      await declareAnimalDeceased(animal.id, d, deathCause);
+    } catch (err: any) {
+      setDeathError(err?.message || 'Date de décès invalide.');
+      return;
+    }
     onAnimalUpdated({
       ...animal,
       statut: 'decede',
@@ -847,13 +860,22 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             <p className="text-xs text-slate-500 text-center">
               L'animal sera retiré du cheptel vivant, de son lot et tous ses rappels (P30/P90, vétérinaire, gestation) seront clôturés.
             </p>
+            {deathError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold p-3 rounded-xl">
+                {deathError}
+              </div>
+            )}
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-1">Date du décès *</label>
               <input
                 type="date"
                 required
+                max={todayStr}
                 value={deathDate}
-                onChange={e => setDeathDate(e.target.value)}
+                onChange={e => {
+                  setDeathDate(e.target.value);
+                  setDeathError(null);
+                }}
                 className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold"
               />
             </div>

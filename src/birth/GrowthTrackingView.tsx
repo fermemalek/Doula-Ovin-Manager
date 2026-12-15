@@ -81,7 +81,7 @@ export const GrowthTrackingView = () => {
   };
 
   const handleSavePesees = async () => {
-    if (!selectedAgneau) return;
+    if (!selectedAgneau || selectedAgneau.statut === 'decede') return;
     setErrorMsg(null);
 
     const trimmedP0 = editP0.trim();
@@ -307,7 +307,48 @@ export const GrowthTrackingView = () => {
           <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
 
-            {!routingResult ? (
+            {selectedAgneau.statut === 'decede' ? (
+              /* MODE LECTURE SEULE POUR UN AGNEAU DÉCÉDÉ */
+              <>
+                <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
+                  Historique des Pesées (Lecture seule)
+                </h2>
+                <p className="text-center text-sm text-gray-500 mb-4">
+                  {selectedAgneau.id} • <span className="font-bold text-slate-700">Décédé</span>
+                  {selectedAgneau.date_deces ? ` le ${selectedAgneau.date_deces}` : ''}
+                </p>
+
+                {selectedAgneau.cause_deces && (
+                  <div className="bg-slate-100 text-slate-700 text-xs font-medium p-3 rounded-xl mb-4 text-center">
+                    Cause : {selectedAgneau.cause_deces}
+                  </div>
+                )}
+
+                <div className="bg-gray-50 p-4 rounded-xl mb-5 space-y-2 text-sm">
+                  {selectedAgneau.pesees.length === 0 ? (
+                    <p className="text-center text-xs text-gray-400">Aucune pesée enregistrée.</p>
+                  ) : (
+                    selectedAgneau.pesees.map((p, idx) => (
+                      <div key={p.id ?? idx} className="flex justify-between items-center py-1 border-b border-gray-200/60 last:border-0">
+                        <span className="font-bold text-gray-700">{p.type_pesee}</span>
+                        <span className="text-xs text-gray-400">
+                          {new Date(p.date_pesee).toLocaleDateString('fr-FR')}
+                        </span>
+                        <span className="font-extrabold text-slate-800">{p.poids} kg</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closeAndRefresh}
+                  className="w-full bg-slate-800 text-white font-bold py-3.5 rounded-xl"
+                >
+                  Fermer
+                </button>
+              </>
+            ) : !routingResult ? (
               <>
                 <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
                   Gestion des Pesées
