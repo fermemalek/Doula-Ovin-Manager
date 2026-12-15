@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { readReminders, type Reminder } from './reminderEngine';
 import { AlarmControls } from './AlarmControls';
 import { db } from './db';
-import { computeNextOccurrence } from './tasks/taskScheduler';
+import { completeFarmTaskAtomic, completeFeedingTaskAtomic } from './tasks/taskScheduler';
 
 const toLocalDatetimeInput = (iso: string): string => {
   const d = new Date(iso);
@@ -99,86 +99,6 @@ export const RemindersView = () => {
     const newDueDate = new Date(editDate);
     if (isNaN(newDueDate.getTime())) return;
 
-    if (selectedReminder.type === 'FEED' && selectedReminder.feedTaskKey && selectedReminder.feedPlanId) {
-      if (selectedReminder.blockedByStep1) {
-        setModalError("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
-        return;
-      }
-      const alreadyDone = await db.task_logs
-        .where('task_key')
-        .equals(selectedReminder.feedTaskKey)
-        .filter(l => l.statut === 'fait')
-        .first();
-      if (!alreadyDone) {
-        await db.task_logs.add({
-          task_key: selectedReminder.feedTaskKey,
-          source: 'feeding',
-          source_id: selectedReminder.feedPlanId,
-          titre: selectedReminder.title,
-          date_prevue: selectedReminder.dueDate,
-          date_action: new Date().toISOString(),
-          statut: 'fait'
-        });
-      }
-      setSelectedReminder(null);
-      await generateReminders();
-      return;
-    }
-
-    // Pré-rappel anticipé : acquitter UNIQUEMENT le pré-rappel, SANS clôturer la vraie tâche !
-    if (selectedReminder.type === 'FARM' && selectedReminder.isAdvanceReminder) {
-      await db.reminder_overrides.put({
-        id: selectedReminder.id,
-        animal_id: selectedReminder.animal_id,
-        deleted: true
-      });
-      setSelectedReminder(null);
-      await generateReminders();
-      return;
-    }
-
-    if (selectedReminder.type === 'FARM' && selectedReminder.farmTaskId) {
-      const task = await db.farm_tasks.get(selectedReminder.farmTaskId);
-      if (task && task.actif) {
-        const taskKey = `farm-${task.id}-${task.prochaine_echeance}`;
-        const alreadyDone = await db.task_logs
-          .where('task_key')
-          .equals(taskKey)
-          .filter(l => l.statut === 'fait')
-          .first();
-        if (!alreadyDone) {
-          const anchor = task.jour_ancrage || new Date(task.prochaine_echeance).getDate();
-          const nextIso = computeNextOccurrence(
-            task.prochaine_echeance,
-            task.repetition_type,
-            task.repetition_valeur,
-            anchor
-          );
-          await db.task_logs.add({
-            task_key: taskKey,
-            source: 'farm_task',
-            source_id: task.id!,
-            titre: task.titre,
-            date_prevue: task.prochaine_echeance,
-            date_action: new Date().toISOString(),
-            statut: 'fait',
-            responsable: task.responsable
-          });
-          if (nextIso) {
-            await db.farm_tasks.update(task.id!, {
-              prochaine_echeance: nextIso,
-              jour_ancrage: anchor
-            });
-          } else {
-            await db.farm_tasks.update(task.id!, { actif: false });
-          }
-        }
-      }
-      setSelectedReminder(null);
-      await generateReminders();
-      return;
-    }
-
     await db.reminder_overrides.put({
       id: selectedReminder.id,
       animal_id: selectedReminder.animal_id,
@@ -208,22 +128,13 @@ export const RemindersView = () => {
         setModalError("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
         return;
       }
-      const alreadyDone = await db.task_logs
-        .where('task_key')
-        .equals(selectedReminder.feedTaskKey)
-        .filter(l => l.statut === 'fait')
-        .first();
-      if (!alreadyDone) {
-        await db.task_logs.add({
-          task_key: selectedReminder.feedTaskKey,
-          source: 'feeding',
-          source_id: selectedReminder.feedPlanId,
-          titre: selectedReminder.title,
-          date_prevue: selectedReminder.dueDate,
-          date_action: new Date().toISOString(),
-          statut: 'fait'
-        });
-      }
+      await completeFeedingTaskAtomic(
+        selectedReminder.feedTaskKey,
+        selectedReminder.feedPlanId,
+        selectedReminder.title,
+        selectedReminder.dueDate,
+        false
+      );
       setSelectedReminder(null);
       await generateReminders();
       return;
@@ -242,42 +153,7 @@ export const RemindersView = () => {
     }
 
     if (selectedReminder.type === 'FARM' && selectedReminder.farmTaskId) {
-      const task = await db.farm_tasks.get(selectedReminder.farmTaskId);
-      if (task && task.actif) {
-        const taskKey = `farm-${task.id}-${task.prochaine_echeance}`;
-        const alreadyDone = await db.task_logs
-          .where('task_key')
-          .equals(taskKey)
-          .filter(l => l.statut === 'fait')
-          .first();
-        if (!alreadyDone) {
-          const anchor = task.jour_ancrage || new Date(task.prochaine_echeance).getDate();
-          const nextIso = computeNextOccurrence(
-            task.prochaine_echeance,
-            task.repetition_type,
-            task.repetition_valeur,
-            anchor
-          );
-          await db.task_logs.add({
-            task_key: taskKey,
-            source: 'farm_task',
-            source_id: task.id!,
-            titre: task.titre,
-            date_prevue: task.prochaine_echeance,
-            date_action: new Date().toISOString(),
-            statut: 'fait',
-            responsable: task.responsable
-          });
-          if (nextIso) {
-            await db.farm_tasks.update(task.id!, {
-              prochaine_echeance: nextIso,
-              jour_ancrage: anchor
-            });
-          } else {
-            await db.farm_tasks.update(task.id!, { actif: false });
-          }
-        }
-      }
+      await completeFarmTaskAtomic(selectedReminder.farmTaskId, selectedReminder.dueDate);
       setSelectedReminder(null);
       await generateReminders();
       return;

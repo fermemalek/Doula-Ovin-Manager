@@ -4,7 +4,7 @@ export function plan(rows: Reminder[], now: number) {
   const groups = new Map<number, { titles: string[]; allSilent: boolean }>();
   for (const row of rows) {
     const at = Date.parse(row.dueDate);
-    if (!(at > now) || row.status === 'done') continue;
+    if (!(at > now) || row.status === 'done' || row.blockedByStep1) continue;
     const entry = groups.get(at) || { titles: [], allSilent: true };
     entry.titles.push(row.title);
     if (!row.silent) entry.allSilent = false;

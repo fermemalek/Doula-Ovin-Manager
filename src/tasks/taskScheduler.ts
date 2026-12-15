@@ -1,5 +1,5 @@
 // src/tasks/taskScheduler.ts
-import type { FeedingPlan, Lot, RepetitionType, TaskCategory, TaskLog } from '../db';
+import { db, type FeedingPlan, type Lot, type RepetitionType, type TaskCategory, type TaskLog } from '../db';
 
 export interface FeedingTaskInstance {
   taskKey: string;
@@ -136,6 +136,123 @@ const parseHourMinute = (heureStr?: string): [number, number] => {
   ];
 };
 
+const getLogsForFeedStep = (
+  logsByKey: Map<string, TaskLog[]>,
+  planId: number,
+  dateKey: string,
+  session: 1 | 2,
+  step: 1 | 2,
+  feedType: 'fourrage' | 'concentre'
+): TaskLog[] => {
+  const newKey = `feed-${planId}-${dateKey}-s${session}-${feedType}`;
+  const combined: TaskLog[] = [...(logsByKey.get(newKey) || [])];
+
+  // Reprise transparente des journaux enregistrés avec l'ancien format (-1 / -2), sans les supprimer
+  const matchesFeedTitle = (titre: string) => {
+    const low = (titre || '').toLowerCase();
+    if (feedType === 'fourrage') return low.startsWith('fourrage');
+    return low.startsWith('concentr');
+  };
+
+  for (const legacyPos of [1, 2] as const) {
+    const legacyKey = `feed-${planId}-${dateKey}-s${session}-${legacyPos}`;
+    const legacyLogs = logsByKey.get(legacyKey);
+    if (!legacyLogs || legacyLogs.length === 0) continue;
+    for (const log of legacyLogs) {
+      const low = (log.titre || '').toLowerCase();
+      const hasKnownPrefix = low.startsWith('fourrage') || low.startsWith('concentr');
+      if (hasKnownPrefix ? matchesFeedTitle(log.titre) : legacyPos === step) {
+        combined.push(log);
+      }
+    }
+  }
+
+  combined.sort((a, b) => a.date_action.localeCompare(b.date_action));
+  return combined;
+};
+
+export const completeFeedingTaskAtomic = async (
+  taskKey: string,
+  planId: number,
+  titre: string,
+  scheduledAtIso: string,
+  blockedByStep1: boolean
+): Promise<boolean> => {
+  if (blockedByStep1) return false;
+  return db.transaction('rw', db.task_logs, async () => {
+    const alreadyDone = await db.task_logs
+      .where('task_key')
+      .equals(taskKey)
+      .filter(l => l.statut === 'fait')
+      .first();
+    if (alreadyDone) return false;
+
+    await db.task_logs.add({
+      task_key: taskKey,
+      source: 'feeding',
+      source_id: planId,
+      titre,
+      date_prevue: scheduledAtIso,
+      date_action: new Date().toISOString(),
+      statut: 'fait'
+    });
+    return true;
+  });
+};
+
+export const completeFarmTaskAtomic = async (
+  taskId: number,
+  expectedDueDateIso: string
+): Promise<boolean> => {
+  return db.transaction('rw', db.farm_tasks, db.task_logs, async () => {
+    const freshTask = await db.farm_tasks.get(taskId);
+    if (!freshTask || !freshTask.actif) return false;
+    // Vérification stricte : si l'échéance a déjà changé (autre onglet / double-clic), ne rien valider !
+    const freshMs = new Date(freshTask.prochaine_echeance).getTime();
+    const expectedMs = new Date(expectedDueDateIso).getTime();
+    if (isNaN(freshMs) || isNaN(expectedMs) || freshMs !== expectedMs) return false;
+
+    const canonicalDue = freshTask.prochaine_echeance;
+    const taskKey = `farm-${freshTask.id}-${canonicalDue}`;
+    const alreadyDone = await db.task_logs
+      .where('task_key')
+      .equals(taskKey)
+      .filter(l => l.statut === 'fait')
+      .first();
+    if (alreadyDone) return false;
+
+    const nowIso = new Date().toISOString();
+    const anchor = freshTask.jour_ancrage || new Date(expectedDueDateIso).getDate();
+    const nextIso = computeNextOccurrence(
+      expectedDueDateIso,
+      freshTask.repetition_type,
+      freshTask.repetition_valeur,
+      anchor
+    );
+
+    await db.task_logs.add({
+      task_key: taskKey,
+      source: 'farm_task',
+      source_id: freshTask.id!,
+      titre: freshTask.titre,
+      date_prevue: expectedDueDateIso,
+      date_action: nowIso,
+      statut: 'fait',
+      responsable: freshTask.responsable
+    });
+
+    if (nextIso) {
+      await db.farm_tasks.update(freshTask.id!, {
+        prochaine_echeance: nextIso,
+        jour_ancrage: anchor
+      });
+    } else {
+      await db.farm_tasks.update(freshTask.id!, { actif: false });
+    }
+    return true;
+  });
+};
+
 export const buildFeedingInstancesForDate = (
   plan: FeedingPlan,
   lot: Lot,
@@ -183,10 +300,9 @@ export const buildFeedingInstancesForDate = (
   for (const session of [1, 2] as const) {
     const sessionStart = new Date(base.getTime() + (session === 2 ? intervalMs : 0));
 
-    // Clé indexée sur le TYPE D'ALIMENT (fourrage / concentre), et non sur la position 1/2 :
-    // inverser l'ordre après une confirmation ne fausse jamais ce qui a été distribué !
+    // Clé indexée sur le TYPE D'ALIMENT + reprise transparente des anciens journaux (-1 / -2)
     const key1 = `feed-${plan.id}-${dateKey}-s${session}-${step1Type}`;
-    const logs1 = logsByKey.get(key1) || [];
+    const logs1 = getLogsForFeedStep(logsByKey, plan.id, dateKey, session, 1, step1Type);
     const latest1 = logs1[logs1.length - 1];
     const doneLog1 = logs1.find(l => l.statut === 'fait');
 
@@ -235,9 +351,9 @@ export const buildFeedingInstancesForDate = (
       plan
     });
 
-    // Étape 2 : indexée par son type d'aliment + verrouillée si dependance_active && étape 1 non faite
+    // Étape 2 : indexée par son type d'aliment + reprise transparente + verrouillage si étape 1 non faite
     const key2 = `feed-${plan.id}-${dateKey}-s${session}-${step2Type}`;
-    const logs2 = logsByKey.get(key2) || [];
+    const logs2 = getLogsForFeedStep(logsByKey, plan.id, dateKey, session, 2, step2Type);
     const latest2 = logs2[logs2.length - 1];
     const doneLog2 = logs2.find(l => l.statut === 'fait');
 

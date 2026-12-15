@@ -16,7 +16,8 @@ import { db, type FeedingPlan, type Lot, type FarmTask, type TaskLog } from './d
 import { useLanguage } from './context/LanguageContext';
 import {
   buildFeedingInstancesForDate,
-  computeNextOccurrence,
+  completeFarmTaskAtomic,
+  completeFeedingTaskAtomic,
   formatRepetitionLabel,
   FARM_TASK_TEMPLATES,
   type FeedingTaskInstance,
@@ -158,78 +159,25 @@ export const DailyTasksView = () => {
     [todayItems]
   );
 
-  // 🟢 ACTION : FAIT (avec contrôle d'ordre dépendant + anti-doublon multi-onglets)
+  // 🟢 ACTION : FAIT (transaction atomique Dexie + contrôle d'ordre + anti-doublon multi-onglets)
   const handleMarkDone = async (item: UnifiedTodayItem) => {
-    const nowIso = new Date().toISOString();
     if (item.kind === 'feeding') {
       const inst = item.data;
       if (inst.blockedByStep1) {
         alert("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
         return;
       }
-      // Anti-doublon multi-onglets
-      const alreadyDone = await db.task_logs
-        .where('task_key')
-        .equals(inst.taskKey)
-        .filter(l => l.statut === 'fait')
-        .first();
-      if (alreadyDone) {
-        await loadAll();
-        return;
-      }
-      await db.task_logs.add({
-        task_key: inst.taskKey,
-        source: 'feeding',
-        source_id: inst.planId,
-        titre: `${inst.feedType === 'fourrage' ? 'Fourrage' : 'Concentré'} (${inst.lotNom}) : ${inst.detailTotal}`,
-        date_prevue: inst.scheduledAt.toISOString(),
-        date_action: nowIso,
-        statut: 'fait'
-      });
+      await completeFeedingTaskAtomic(
+        inst.taskKey,
+        inst.planId,
+        `${inst.feedType === 'fourrage' ? 'Fourrage' : 'Concentré'} (${inst.lotNom}) : ${inst.detailTotal}`,
+        inst.scheduledAt.toISOString(),
+        inst.blockedByStep1
+      );
     } else {
       const task = item.data;
       if (!task.id) return;
-      const freshTask = await db.farm_tasks.get(task.id);
-      if (!freshTask || !freshTask.actif) {
-        await loadAll();
-        return;
-      }
-      const taskKey = `farm-${freshTask.id}-${freshTask.prochaine_echeance}`;
-      // Anti-doublon multi-onglets
-      const alreadyDone = await db.task_logs
-        .where('task_key')
-        .equals(taskKey)
-        .filter(l => l.statut === 'fait')
-        .first();
-      if (alreadyDone) {
-        await loadAll();
-        return;
-      }
-      await db.task_logs.add({
-        task_key: taskKey,
-        source: 'farm_task',
-        source_id: freshTask.id!,
-        titre: freshTask.titre,
-        date_prevue: freshTask.prochaine_echeance,
-        date_action: nowIso,
-        statut: 'fait',
-        responsable: freshTask.responsable
-      });
-      const anchor = freshTask.jour_ancrage || new Date(freshTask.prochaine_echeance).getDate();
-      const nextIso = computeNextOccurrence(
-        freshTask.prochaine_echeance,
-        freshTask.repetition_type,
-        freshTask.repetition_valeur,
-        anchor
-      );
-      if (nextIso) {
-        await db.farm_tasks.update(freshTask.id!, {
-          prochaine_echeance: nextIso,
-          jour_ancrage: anchor
-        });
-      } else {
-        await db.farm_tasks.update(freshTask.id!, { actif: false });
-      }
+      await completeFarmTaskAtomic(task.id, task.prochaine_echeance);
     }
     await loadAll();
   };
