@@ -87,10 +87,16 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           }
         }
 
-        // Ajouter les rappels vétérinaires ouverts au compteur de rappels
-        const allHealthRecords = await db.health_records.toArray();
+        // Ajouter les rappels vétérinaires ouverts et les brebis gestantes au compteur de rappels
+        const [allHealthRecords, everyAnimalForCount] = await Promise.all([
+          db.health_records.toArray(),
+          db.animals.toArray()
+        ]);
         const openVetReminders = allHealthRecords.filter(r => r.date_rappel && !r.rappel_clos);
-        activeReminders += openVetReminders.length;
+        const pregnantEwes = everyAnimalForCount.filter(
+          a => a.sexe === 'femelle' && a.est_gestante && a.date_agnelage_prevue
+        );
+        activeReminders += openVetReminders.length + pregnantEwes.length;
 
         setReminderCount(activeReminders);
         setAlertCount(activeAlerts);

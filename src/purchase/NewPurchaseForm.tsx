@@ -4,6 +4,7 @@ import { db } from '../db';
 import { calculateAnimalNeeds } from './inraEngine';
 import { genererChronoAutomatique } from '../utils/chrono';
 import { useLanguage } from '../context/LanguageContext';
+import { computeExpectedLambingDate } from '../utils/gestation';
 
 export const NewPurchaseForm = () => {
   const { language, isRtl } = useLanguage();
@@ -23,6 +24,8 @@ export const NewPurchaseForm = () => {
   const [signes, setSignes] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [dateNaissance, setDateNaissance] = useState('');
+  const [estGestante, setEstGestante] = useState(false);
+  const [moisGestation, setMoisGestation] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const besoins = useMemo(() => {
@@ -108,6 +111,25 @@ export const NewPurchaseForm = () => {
       return;
     }
 
+    let moisGestNum: number | undefined;
+    let dateConstat: string | undefined;
+    let dateAgnelagePrevue: string | undefined;
+
+    if (sexe === 'femelle' && estGestante) {
+      const m = parseFloat(moisGestation);
+      if (isNaN(m) || m < 0 || m > 6) {
+        setErrorMsg(
+          isAr
+            ? 'يرجى إدخال عدد أشهر الحمل بين 0 و 6 أشهر.'
+            : 'Veuillez saisir un nombre de mois de gestation entre 0 et 6 mois.'
+        );
+        return;
+      }
+      moisGestNum = m;
+      dateConstat = new Date().toISOString().split('T')[0];
+      dateAgnelagePrevue = computeExpectedLambingDate(m, dateConstat);
+    }
+
     try {
       await db.animals.add({
         id: idBoucleFinal,
@@ -127,6 +149,10 @@ export const NewPurchaseForm = () => {
         photo: photo || undefined,
         statut: 'stock',
         etat_sante: 'sain',
+        est_gestante: sexe === 'femelle' ? estGestante : false,
+        mois_gestation: moisGestNum,
+        date_constat_gestation: dateConstat,
+        date_agnelage_prevue: dateAgnelagePrevue,
         date_creation: new Date().toISOString()
       });
 
@@ -149,6 +175,8 @@ export const NewPurchaseForm = () => {
       setPhoto(null);
       setSexe('');
       setDateNaissance('');
+      setEstGestante(false);
+      setMoisGestation('');
     } catch (error) {
       console.error('Erreur de sauvegarde :', error);
       setErrorMsg(
@@ -318,6 +346,51 @@ export const NewPurchaseForm = () => {
               </label>
             </div>
           </div>
+
+          {sexe === 'femelle' && (
+            <div className="bg-pink-50/70 border border-pink-200 rounded-xl p-3.5 space-y-3">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={estGestante}
+                  onChange={e => setEstGestante(e.target.checked)}
+                  className="w-4 h-4 text-[#2C5E43] rounded"
+                />
+                <span className="text-sm font-bold text-pink-900">
+                  {isAr ? 'النعجة حامل (مدة الحمل 6 أشهر)' : 'Brebis gestante (gestation 6 mois)'}
+                </span>
+              </label>
+
+              {estGestante && (
+                <div className="space-y-2">
+                  <div>
+                    <label className="block text-xs font-bold text-pink-800 mb-1">
+                      {isAr ? 'كم شهر من الحمل؟ (0 إلى 6) *' : 'Combien de mois de gestation ? (0 à 6) *'}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="6"
+                      required={estGestante}
+                      value={moisGestation}
+                      onChange={e => setMoisGestation(e.target.value)}
+                      placeholder="Ex: 3"
+                      className="w-full border border-pink-300 bg-white rounded-lg p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                    />
+                  </div>
+                  {moisGestation !== '' && !isNaN(parseFloat(moisGestation)) && parseFloat(moisGestation) >= 0 && parseFloat(moisGestation) <= 6 && (
+                    <p className="text-xs font-semibold text-pink-900 bg-white/80 rounded-lg px-2.5 py-1.5 border border-pink-100">
+                      📅 {isAr ? 'تاريخ الولادة المتوقع (تذكير تلقائي): ' : "Agnelage prévu (rappel auto) : "}
+                      <strong>
+                        {new Date(`${computeExpectedLambingDate(parseFloat(moisGestation))}T00:00:00`).toLocaleDateString('fr-FR')}
+                      </strong>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-4">

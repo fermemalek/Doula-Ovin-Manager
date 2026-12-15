@@ -4,7 +4,7 @@ import { buildFeedingInstancesForDate } from './tasks/taskScheduler';
 export interface Reminder {
   id: string;
   animal_id: string;
-  type: 'P30' | 'P90' | 'P0' | 'T+35h' | 'VET' | 'FEED' | 'FARM';
+  type: 'P30' | 'P90' | 'P0' | 'T+35h' | 'VET' | 'FEED' | 'FARM' | 'GESTATION';
   title: string;
   dueDate: string;
   status: 'waiting' | 'urgent' | 'overdue' | 'done';
@@ -27,8 +27,8 @@ export async function readReminders() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const [allAnimals, allPesees, allOverrides, allHealthRecords, allPlans, allLots, allFarmTasks, allTaskLogs] = await Promise.all([
-      db.animals.where('origine').equals('naissance').toArray(),
+    const [everyAnimal, allPesees, allOverrides, allHealthRecords, allPlans, allLots, allFarmTasks, allTaskLogs] = await Promise.all([
+      db.animals.toArray(),
       db.pesees.toArray(),
       db.reminder_overrides.toArray(),
       db.health_records.toArray(),
@@ -37,6 +37,8 @@ export async function readReminders() {
       db.farm_tasks.toArray(),
       db.task_logs.toArray()
     ]);
+
+    const allAnimals = everyAnimal.filter(a => a.origine === 'naissance');
 
     const overrideMap = new Map<string, ReminderOverride>();
     for (const ov of allOverrides) {
@@ -260,6 +262,47 @@ export async function readReminders() {
               silent: !task.notification_sonore
             });
           }
+        }
+      }
+    }
+
+    // 7. Rappels de gestation des brebis (terme à 6 mois + pré-rappel J-7)
+    for (const ewe of everyAnimal) {
+      if (ewe.sexe !== 'femelle' || !ewe.est_gestante || !ewe.date_agnelage_prevue) continue;
+      const due = new Date(`${ewe.date_agnelage_prevue}T08:30:00`);
+      if (isNaN(due.getTime())) continue;
+      const diffDays = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+      let status: Reminder['status'] = 'waiting';
+      if (diffDays < 0) status = 'overdue';
+      else if (diffDays <= 7) status = 'urgent';
+
+      tempReminders.push({
+        id: `gestation-${ewe.id}`,
+        animal_id: ewe.id,
+        type: 'GESTATION',
+        title: `Agnelage prévu (6 mois) — ${ewe.id}`,
+        dueDate: due.toISOString(),
+        status,
+        joursRestants: diffDays
+      });
+
+      // Pré-rappel de préparation 7 jours avant l'agnelage
+      const preId = `gestation-${ewe.id}-pre-${ewe.date_agnelage_prevue}`;
+      if (!overrideMap.get(preId)?.deleted) {
+        const preDue = new Date(due.getTime() - 7 * 24 * 60 * 60 * 1000);
+        if (preDue.getTime() > now.getTime() || (preDue.getTime() <= now.getTime() && due.getTime() > now.getTime())) {
+          const preDays = Math.floor((preDue.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          tempReminders.push({
+            id: preId,
+            animal_id: ewe.id,
+            type: 'GESTATION',
+            title: `Préparation agnelage (J-7) — ${ewe.id}`,
+            dueDate: preDue.toISOString(),
+            status: preDue.getTime() <= now.getTime() ? 'urgent' : 'waiting',
+            joursRestants: preDays,
+            isAdvanceReminder: true
+          });
         }
       }
     }

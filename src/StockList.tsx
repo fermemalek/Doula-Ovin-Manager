@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { db, type Animal } from './db';
 import { useLanguage } from './context/LanguageContext';
 import { AnimalObservationsSection } from './vet/AnimalObservationsSection';
+import { computeExpectedLambingDate, getCurrentGestationMonths } from './utils/gestation';
 
 const getAgeText = (dateString: string | undefined, language: string): string => {
   if (!dateString) return language === 'ar' ? "العمر غير محدد" : "Âge N/C";
@@ -41,6 +42,8 @@ export const StockList = () => {
   const [editDateNaissance, setEditDateNaissance] = useState('');
   const [ageEnMois, setAgeEnMois] = useState('');
   const [editStatut, setEditStatut] = useState<'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race'>('stock');
+  const [editEstGestante, setEditEstGestante] = useState(false);
+  const [editMoisGestation, setEditMoisGestation] = useState('');
 
   useEffect(() => {
     const loadStock = async () => {
@@ -77,6 +80,9 @@ export const StockList = () => {
       setAgeEnMois('');
     }
     setEditStatut(animal.statut);
+    setEditEstGestante(Boolean(animal.est_gestante));
+    const currentMonths = getCurrentGestationMonths(animal);
+    setEditMoisGestation(currentMonths !== null ? String(currentMonths) : '');
   };
 
   const handleDelete = async () => {
@@ -124,6 +130,20 @@ export const StockList = () => {
       return;
     }
 
+    let moisGestNum: number | undefined;
+    let dateConstat: string | undefined;
+    let dateAgnelagePrevue: string | undefined;
+    if (editSexe === 'femelle' && editEstGestante) {
+      const m = parseFloat(editMoisGestation);
+      if (isNaN(m) || m < 0 || m > 6) {
+        alert('Veuillez saisir un nombre de mois de gestation entre 0 et 6.');
+        return;
+      }
+      moisGestNum = m;
+      dateConstat = new Date().toISOString().split('T')[0];
+      dateAgnelagePrevue = computeExpectedLambingDate(m, dateConstat);
+    }
+
     try {
       // Données à enregistrer
       const updatedData: Partial<Animal> = {
@@ -145,6 +165,10 @@ export const StockList = () => {
         id_pere: editIdPere || undefined,
         date_naissance: editDateNaissance || undefined,
         statut: editStatut,
+        est_gestante: editSexe === 'femelle' ? editEstGestante : false,
+        mois_gestation: moisGestNum,
+        date_constat_gestation: dateConstat,
+        date_agnelage_prevue: dateAgnelagePrevue,
       };
 
       if (editId !== selectedAnimal.id) {
@@ -207,6 +231,11 @@ export const StockList = () => {
                   )}
                   {a.sexe === 'femelle' && (
                     <span className="text-xs bg-pink-100 text-pink-700 px-1.5 py-0.5 rounded font-bold">Femelle</span>
+                  )}
+                  {a.sexe === 'femelle' && a.est_gestante && (
+                    <span className="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-extrabold">
+                      Gestante ({getCurrentGestationMonths(a) ?? a.mois_gestation ?? 0} mois)
+                    </span>
                   )}
                   {!a.sexe && (
                     <span className="text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">Non défini</span>
@@ -386,6 +415,48 @@ export const StockList = () => {
                 <label className="block text-xs font-bold text-gray-500 mb-1">Signes Particuliers</label>
                 <textarea value={editSignes} onChange={e => setEditSignes(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Signes distinctifs, santé, observations..." />
               </div>
+
+              {/* Suivi Gestation (Brebis uniquement) */}
+              {editSexe === 'femelle' && (
+                <div className="bg-pink-50/70 border border-pink-200 rounded-xl p-3 space-y-2.5">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editEstGestante}
+                      onChange={e => setEditEstGestante(e.target.checked)}
+                      className="w-4 h-4 text-[#2C5E43] rounded"
+                    />
+                    <span className="text-xs font-extrabold text-pink-900">
+                      Brebis gestante (gestation 6 mois)
+                    </span>
+                  </label>
+                  {editEstGestante && (
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-pink-800">
+                        Nombre de mois de gestation (0 à 6) :
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max="6"
+                        value={editMoisGestation}
+                        onChange={e => setEditMoisGestation(e.target.value)}
+                        placeholder="Ex: 3"
+                        className="w-full border border-pink-300 bg-white rounded-lg p-2 text-sm font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                      />
+                      {editMoisGestation !== '' && !isNaN(parseFloat(editMoisGestation)) && parseFloat(editMoisGestation) >= 0 && parseFloat(editMoisGestation) <= 6 && (
+                        <p className="text-[11px] font-semibold text-pink-900">
+                          📅 Agnelage prévu (rappel auto) :{' '}
+                          <strong>
+                            {new Date(`${computeExpectedLambingDate(parseFloat(editMoisGestation))}T00:00:00`).toLocaleDateString('fr-FR')}
+                          </strong>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Remarques & Photos pour le Vétérinaire */}
               <AnimalObservationsSection animalId={selectedAnimal.id} />

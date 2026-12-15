@@ -25,6 +25,7 @@ import {
 } from '../db';
 import { useLanguage } from '../context/LanguageContext';
 import { AnimalObservationsSection } from './AnimalObservationsSection';
+import { computeExpectedLambingDate, getCurrentGestationMonths, getDaysUntilLambing } from '../utils/gestation';
 
 interface SheepHealthPageProps {
   animal: Animal;
@@ -69,6 +70,12 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   const [status, setStatus] = useState<HealthStatus>(animal.etat_sante || 'sain');
   const [notes, setNotes] = useState<string>(animal.notes_sante || '');
   const [notesSaved, setNotesSaved] = useState(false);
+  const [estGestante, setEstGestante] = useState<boolean>(Boolean(animal.est_gestante));
+  const [moisGestation, setMoisGestation] = useState<string>(() => {
+    const m = getCurrentGestationMonths(animal);
+    return m !== null ? String(m) : '';
+  });
+  const [gestationSaved, setGestationSaved] = useState(false);
   const [records, setRecords] = useState<HealthRecord[]>([]);
   const [latestWeight, setLatestWeight] = useState<number>(animal.poids_initial);
   const [loading, setLoading] = useState(true);
@@ -127,6 +134,47 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     onAnimalUpdated({ ...animal, etat_sante: status, notes_sante: notes });
     setNotesSaved(true);
     setTimeout(() => setNotesSaved(false), 2000);
+  };
+
+  const handleSaveGestation = async () => {
+    if (!estGestante) {
+      await db.animals.update(animal.id, {
+        est_gestante: false,
+        mois_gestation: undefined,
+        date_constat_gestation: undefined,
+        date_agnelage_prevue: undefined
+      });
+      onAnimalUpdated({
+        ...animal,
+        est_gestante: false,
+        mois_gestation: undefined,
+        date_constat_gestation: undefined,
+        date_agnelage_prevue: undefined
+      });
+    } else {
+      const m = parseFloat(moisGestation);
+      if (isNaN(m) || m < 0 || m > 6) {
+        alert('Veuillez saisir un nombre de mois de gestation entre 0 et 6.');
+        return;
+      }
+      const today = new Date().toISOString().split('T')[0];
+      const expected = computeExpectedLambingDate(m, today);
+      await db.animals.update(animal.id, {
+        est_gestante: true,
+        mois_gestation: m,
+        date_constat_gestation: today,
+        date_agnelage_prevue: expected
+      });
+      onAnimalUpdated({
+        ...animal,
+        est_gestante: true,
+        mois_gestation: m,
+        date_constat_gestation: today,
+        date_agnelage_prevue: expected
+      });
+    }
+    setGestationSaved(true);
+    setTimeout(() => setGestationSaved(false), 2000);
   };
 
   const openBlankForm = () => {
@@ -464,6 +512,71 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             })}
           </div>
         </section>
+
+        {/* 1b. Suivi Gestation (Brebis uniquement, 6 mois) */}
+        {animal.sexe === 'femelle' && (
+          <section className="bg-pink-50/70 border border-pink-200 rounded-2xl p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={estGestante}
+                  onChange={e => setEstGestante(e.target.checked)}
+                  className="w-4 h-4 text-[#2C5E43] rounded"
+                />
+                <span className="text-xs font-extrabold uppercase tracking-wider text-pink-900">
+                  Brebis gestante (6 mois)
+                </span>
+              </label>
+              <button
+                type="button"
+                onClick={handleSaveGestation}
+                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-[#2C5E43] text-white hover:bg-[#245035] active:scale-95 transition-all flex items-center gap-1"
+              >
+                <Check className="w-3.5 h-3.5" />
+                {gestationSaved ? 'Enregistré' : 'Enregistrer'}
+              </button>
+            </div>
+
+            {estGestante && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <label className="text-xs font-bold text-pink-900 flex-shrink-0">
+                    Mois de gestation (0–6) :
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="6"
+                    value={moisGestation}
+                    onChange={e => setMoisGestation(e.target.value)}
+                    placeholder="Ex: 3"
+                    className="w-24 border border-pink-300 bg-white rounded-xl p-2 text-center text-sm font-extrabold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                  <span className="text-xs font-semibold text-pink-800">/ 6 mois</span>
+                </div>
+                {moisGestation !== '' && !isNaN(parseFloat(moisGestation)) && parseFloat(moisGestation) >= 0 && parseFloat(moisGestation) <= 6 && (
+                  (() => {
+                    const dueIso = computeExpectedLambingDate(parseFloat(moisGestation));
+                    const daysLeft = getDaysUntilLambing(dueIso);
+                    return (
+                      <p className="text-xs font-semibold text-pink-900 bg-white/80 border border-pink-100 rounded-xl px-3 py-2">
+                        📅 Agnelage prévu :{' '}
+                        <strong>{new Date(`${dueIso}T00:00:00`).toLocaleDateString('fr-FR')}</strong>
+                        {daysLeft !== null && (
+                          <span className="ml-1 text-pink-700">
+                            ({daysLeft > 0 ? `dans ${daysLeft} j` : daysLeft === 0 ? "aujourd'hui" : `retard ${Math.abs(daysLeft)} j`})
+                          </span>
+                        )}
+                      </p>
+                    );
+                  })()
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* 2. Upcoming OPEN Reminders for this sheep */}
         {upcomingReminders.length > 0 && (

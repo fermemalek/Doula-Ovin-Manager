@@ -31,7 +31,7 @@ export const RemindersView = () => {
     setModalError(null);
     if (reminder.type === 'T+35h' || reminder.type === 'FEED' || reminder.type === 'FARM') {
       setEditDate(toLocalDatetimeInput(reminder.dueDate));
-    } else if (reminder.type === 'VET') {
+    } else if (reminder.type === 'VET' || reminder.type === 'GESTATION') {
       const d = new Date(reminder.dueDate);
       const pad = (n: number) => String(n).padStart(2, '0');
       setEditDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
@@ -96,6 +96,15 @@ export const RemindersView = () => {
       return;
     }
 
+    if (selectedReminder.type === 'GESTATION' && !selectedReminder.isAdvanceReminder) {
+      await db.animals.update(selectedReminder.animal_id, {
+        date_agnelage_prevue: editDate
+      });
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
     const newDueDate = new Date(editDate);
     if (isNaN(newDueDate.getTime())) return;
 
@@ -143,12 +152,24 @@ export const RemindersView = () => {
       return;
     }
 
-    // Pré-rappel anticipé : acquitter UNIQUEMENT le pré-rappel, SANS clôturer la vraie tâche !
-    if (selectedReminder.type === 'FARM' && selectedReminder.isAdvanceReminder) {
+    // Pré-rappel anticipé (Tâche ferme ou Gestation J-7) : acquitter UNIQUEMENT le pré-rappel !
+    if ((selectedReminder.type === 'FARM' || selectedReminder.type === 'GESTATION') && selectedReminder.isAdvanceReminder) {
       await db.reminder_overrides.put({
         id: selectedReminder.id,
         animal_id: selectedReminder.animal_id,
         deleted: true
+      });
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
+    if (selectedReminder.type === 'GESTATION') {
+      await db.animals.update(selectedReminder.animal_id, {
+        est_gestante: false,
+        mois_gestation: undefined,
+        date_constat_gestation: undefined,
+        date_agnelage_prevue: undefined
       });
       setSelectedReminder(null);
       await generateReminders();
@@ -240,6 +261,8 @@ export const RemindersView = () => {
                       ? 'bg-emerald-700 text-white'
                       : r.type === 'FEED'
                       ? 'bg-amber-600 text-white'
+                      : r.type === 'GESTATION'
+                      ? 'bg-pink-600 text-white'
                       : r.type === 'FARM'
                       ? 'bg-indigo-700 text-white'
                       : 'bg-white/60'
@@ -249,6 +272,10 @@ export const RemindersView = () => {
                     ? 'Vétérinaire'
                     : r.type === 'FEED'
                     ? 'Nourrissage'
+                    : r.type === 'GESTATION'
+                    ? r.isAdvanceReminder
+                      ? 'Pré-rappel'
+                      : 'Gestation'
                     : r.type === 'FARM'
                     ? r.isAdvanceReminder
                       ? 'Pré-rappel'
@@ -315,7 +342,7 @@ export const RemindersView = () => {
                 disabled={selectedReminder.blockedByStep1 === true}
                 onClick={handleDeleteOrCloseReminder}
                 className={`w-full font-bold py-3 rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 ${
-                  selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM'
+                  selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' || selectedReminder.type === 'GESTATION'
                     ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                     : 'bg-red-50 text-red-600 hover:bg-red-100'
                 }`}
@@ -323,7 +350,12 @@ export const RemindersView = () => {
                 {selectedReminder.isAdvanceReminder ? (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                    Acquitter le pré-rappel (garder la tâche ouverte)
+                    Acquitter le pré-rappel (garder l'échéance ouverte)
+                  </>
+                ) : selectedReminder.type === 'GESTATION' ? (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                    Marquer agnelage effectué (clôturer gestation)
                   </>
                 ) : selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? (
                   <>
