@@ -179,13 +179,52 @@ export const completeFeedingTaskAtomic = async (
   blockedByStep1: boolean
 ): Promise<boolean> => {
   if (blockedByStep1) return false;
-  return db.transaction('rw', db.task_logs, async () => {
-    const alreadyDone = await db.task_logs
-      .where('task_key')
-      .equals(taskKey)
-      .filter(l => l.statut === 'fait')
-      .first();
-    if (alreadyDone) return false;
+  return db.transaction('rw', db.feeding_plans, db.task_logs, async () => {
+    // 1. Relire le planning EN VIGUEUR en base (ne jamais se fier à un onglet obsolète !)
+    const freshPlan = await db.feeding_plans.get(planId);
+    if (!freshPlan) return false;
+
+    const match = /^feed-\d+-(\d{4}-\d{2}-\d{2})-s([12])-(fourrage|concentre)$/.exec(taskKey);
+    if (match) {
+      const dateKey = match[1];
+      const session = Number(match[2]) as 1 | 2;
+      const feedType = match[3] as 'fourrage' | 'concentre';
+
+      // Construire la map des journaux de ce plan dans la transaction
+      const planLogs = await db.task_logs.where('source_id').equals(planId).toArray();
+      const logsByKey = new Map<string, TaskLog[]>();
+      for (const l of planLogs) {
+        const arr = logsByKey.get(l.task_key) || [];
+        arr.push(l);
+        logsByKey.set(l.task_key, arr);
+      }
+
+      const inverted = freshPlan.ordre_aliments === 'concentre_puis_fourrage';
+      const liveStep1Type: 'fourrage' | 'concentre' = inverted ? 'concentre' : 'fourrage';
+      const liveStep: 1 | 2 = feedType === liveStep1Type ? 1 : 2;
+
+      // Vérifier l'ordre en vigueur si la dépendance est active
+      if (freshPlan.dependance_active === true && liveStep === 2) {
+        const step1Logs = getLogsForFeedStep(logsByKey, planId, dateKey, session, 1, liveStep1Type);
+        const step1Done = step1Logs.some(l => l.statut === 'fait');
+        if (!step1Done) {
+          return false;
+        }
+      }
+
+      // Vérifier anti-doublon (nouveau + ancien format)
+      const currentLogs = getLogsForFeedStep(logsByKey, planId, dateKey, session, liveStep, feedType);
+      if (currentLogs.some(l => l.statut === 'fait')) {
+        return false;
+      }
+    } else {
+      const alreadyDone = await db.task_logs
+        .where('task_key')
+        .equals(taskKey)
+        .filter(l => l.statut === 'fait')
+        .first();
+      if (alreadyDone) return false;
+    }
 
     await db.task_logs.add({
       task_key: taskKey,
