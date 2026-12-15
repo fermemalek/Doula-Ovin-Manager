@@ -422,7 +422,8 @@ export const buildFeedingInstancesForDate = (
       doneAt: doneAt1,
       detailTotal: doneLog1 ? frozenTotal1 || d1.total : d1.total,
       detailParAnimal: doneLog1
-        ? doneLog1.detail_par_animal_snapshot || d1.perAnimal
+        ? doneLog1.detail_par_animal_snapshot ||
+          (isAr ? 'الكمية للرأس غير مسجلة' : 'Quantité par animal non enregistrée')
         : d1.perAnimal,
       notificationSonore: plan.notification_sonore !== false,
       plan
@@ -494,7 +495,8 @@ export const buildFeedingInstancesForDate = (
       doneAt: doneAt2,
       detailTotal: doneLog2 ? frozenTotal2 || d2.total : d2.total,
       detailParAnimal: doneLog2
-        ? doneLog2.detail_par_animal_snapshot || d2.perAnimal
+        ? doneLog2.detail_par_animal_snapshot ||
+          (isAr ? 'الكمية للرأس غير مسجلة' : 'Quantité par animal non enregistrée')
         : d2.perAnimal,
       notificationSonore: plan.notification_sonore !== false,
       plan
