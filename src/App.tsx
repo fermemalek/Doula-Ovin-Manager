@@ -1,5 +1,6 @@
 import { useAlarms } from './useAlarms';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { initCloudSync } from './cloud/cloudSync';
 import { NewPurchaseForm } from './purchase/NewPurchaseForm';
 import { BirthDeclarationForm } from './birth/BirthDeclarationForm';
 import { DashboardHome } from './DashboardHome';
@@ -30,6 +31,9 @@ export default function App() {
 function MainApp() {
   const [currentView, setCurrentView] = useState<ViewType>('home');
   useAlarms(() => setCurrentView("reminders"));
+  useEffect(() => {
+    initCloudSync();
+  }, []);
   const { isRtl } = useLanguage();
 
   if (currentView === 'daily-tasks') {

@@ -1,7 +1,10 @@
 // src/DashboardHome.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Cloud, CloudOff } from 'lucide-react';
 import { db } from './db';
 import { useLanguage } from './context/LanguageContext';
+import { getCloudSyncState, type CloudSyncSnapshot } from './cloud/cloudSync';
+import { CloudSyncModal } from './cloud/CloudSyncModal';
 
 interface DashboardHomeProps {
   onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations') => void;
@@ -26,9 +29,10 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
   const [vetAlertCount, setVetAlertCount] = useState<number>(0);
   const [avgDailyCost, setAvgDailyCost] = useState<number | null>(null);
   const [pendingObsCount, setPendingObsCount] = useState<number>(0);
+  const [cloudState, setCloudState] = useState<CloudSyncSnapshot>(getCloudSyncState());
+  const [showCloudModal, setShowCloudModal] = useState(false);
 
-  useEffect(() => {
-    const fetchCounts = async () => {
+  const fetchCounts = useCallback(async () => {
       try {
         // 1. Calculer le nombre d'animaux en Réserve (statut 'stock')
         const stockAnimals = await db.animals.where('statut').equals('stock').toArray();
@@ -130,10 +134,21 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
       } catch (error) {
         console.error("Erreur lors de la récupération des statistiques :", error);
       }
-    };
-
-    fetchCounts();
   }, []);
+
+  useEffect(() => {
+    fetchCounts();
+    const onCloudState = () => setCloudState(getCloudSyncState());
+    const onCloudData = () => {
+      void fetchCounts();
+    };
+    window.addEventListener('doula-cloud-state', onCloudState);
+    window.addEventListener('doula-cloud-sync', onCloudData);
+    return () => {
+      window.removeEventListener('doula-cloud-state', onCloudState);
+      window.removeEventListener('doula-cloud-sync', onCloudData);
+    };
+  }, [fetchCounts]);
 
   const { t, language, setLanguage } = useLanguage();
 
@@ -144,7 +159,37 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
       <div className="bg-[#2C5E43] text-white p-4 pt-6 sticky top-0 z-20 shadow-md">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-lg font-extrabold tracking-wide">{t('app_title')}</h1>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {/* Bouton Synchronisation Cloud Téléphone <-> PC */}
+            <button
+              type="button"
+              onClick={() => setShowCloudModal(true)}
+              className={`text-xs font-extrabold px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 ${
+                cloudState.status === 'synced'
+                  ? 'bg-emerald-400/25 text-emerald-100 border border-emerald-300/40'
+                  : cloudState.status === 'offline'
+                  ? 'bg-amber-400/30 text-amber-100 border border-amber-300/40'
+                  : cloudState.status === 'error'
+                  ? 'bg-red-500/80 text-white'
+                  : 'bg-white/20 hover:bg-white/30 text-white'
+              }`}
+              title="Synchronisation Cloud Téléphone ↔ PC"
+            >
+              {cloudState.status === 'offline' ? (
+                <CloudOff className="w-4 h-4" />
+              ) : (
+                <Cloud className="w-4 h-4" />
+              )}
+              <span>
+                {cloudState.status === 'synced'
+                  ? 'Sync'
+                  : cloudState.status === 'syncing'
+                  ? '...'
+                  : cloudState.status === 'offline'
+                  ? 'Hors ligne'
+                  : 'Cloud'}
+              </span>
+            </button>
             {/* Bouton bascule de langue */}
             <button
               onClick={() => setLanguage(language === 'ar' ? 'fr' : 'ar')}
@@ -250,6 +295,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           </div>
         )}
       </div>
+      {showCloudModal && <CloudSyncModal onClose={() => setShowCloudModal(false)} />}
     </div>
   );
 };

@@ -1,0 +1,151 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Doula Ovin-Manager
+// ===============================================================
+//
+// Collection: /users/{userId}/tables/{tableName}/rows/{rowId}
+// Document ID: {rowId} (string, 1..256 chars; Dexie primary key)
+// Allowed {tableName} values (11 synced Dexie tables):
+//   - animals
+//   - pesees
+//   - lots
+//   - ingredients
+//   - formulas
+//   - feeding_plans
+//   - health_records
+//   - reminder_overrides
+//   - farm_tasks
+//   - task_logs
+//   - vet_observations
+//
+// Fields (strict schema — no extraneous top-level keys allowed):
+//   - data: map (required when deleted == false; optional or null when
+//     deleted == true; max 64 top-level keys; may contain compressed
+//     base64 photo strings for animals and vet_observations, bounded by
+//     Firestore's 1 MiB document size limit)
+//   - updatedAt: int or float (required, epoch milliseconds, > 0 and
+//     <= 4102444800000 [2100-01-01T00:00:00Z])
+//   - deleted: bool (required; tombstone flag for offline-first sync)
+//   - deviceId: string (required, 1..128 chars; originating device ID)
+//
+// Access Pattern:
+//   - Strictly single-owner isolation: each authenticated farm user can
+//     read (get, list) and write (create, update, delete) only their own
+//     rows under allowed tableName values.
+//   - All other paths are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target userId path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the tableName is one of the 11 synced Dexie tables
+    function isAllowedTable(tableName) {
+      return tableName in [
+        'animals',
+        'pesees',
+        'lots',
+        'ingredients',
+        'formulas',
+        'feeding_plans',
+        'health_records',
+        'reminder_overrides',
+        'farm_tasks',
+        'task_logs',
+        'vet_observations'
+      ];
+    }
+
+    // Validate rowId document ID length
+    function isValidRowId(rowId) {
+      return rowId is string && rowId.size() >= 1 && rowId.size() <= 256;
+    }
+
+    // Validate that the document contains only allowed top-level fields
+    function hasOnlyAllowedFields(doc, fields) {
+      return doc.keys().hasOnly(fields);
+    }
+
+    // Validate that all required top-level fields are present
+    function hasRequiredFields(doc, fields) {
+      return doc.keys().hasAll(fields);
+    }
+
+    // Validate string length within inclusive bounds
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate epoch milliseconds timestamp (positive int or float)
+    function isValidEpochMs(val) {
+      return (val is int || val is float) &&
+             val > 0 &&
+             val <= 4102444800000;
+    }
+
+    // ===============================================================
+    // Domain Validators (called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidSyncRow(doc) {
+      return hasOnlyAllowedFields(doc, ['data', 'updatedAt', 'deleted', 'deviceId']) &&
+             hasRequiredFields(doc, ['updatedAt', 'deleted', 'deviceId']) &&
+             isValidEpochMs(doc.updatedAt) &&
+             doc.deleted is bool &&
+             isValidString(doc.deviceId, 1, 128) &&
+             (
+               (doc.deleted == false &&
+                'data' in doc &&
+                doc.data is map &&
+                doc.data.keys().size() <= 64) ||
+               (doc.deleted == true &&
+                (!('data' in doc) ||
+                 doc.data == null ||
+                 (doc.data is map && doc.data.keys().size() <= 64)))
+             );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId}/tables/{tableName}/rows/{rowId} {
+      allow read: if isOwner(userId) && isAllowedTable(tableName);
+
+      allow create: if isOwner(userId) &&
+                       isAllowedTable(tableName) &&
+                       isValidRowId(rowId) &&
+                       isValidSyncRow(request.resource.data);
+
+      allow update: if isOwner(userId) &&
+                       isAllowedTable(tableName) &&
+                       isValidRowId(rowId) &&
+                       isValidSyncRow(request.resource.data);
+
+      allow delete: if isOwner(userId) && isAllowedTable(tableName);
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
