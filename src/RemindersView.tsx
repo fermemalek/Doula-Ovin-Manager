@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { readReminders, type Reminder } from './reminderEngine';
 import { AlarmControls } from './AlarmControls';
 import { db } from './db';
+import { computeNextOccurrence } from './tasks/taskScheduler';
 
 const toLocalDatetimeInput = (iso: string): string => {
   const d = new Date(iso);
@@ -99,14 +100,37 @@ export const RemindersView = () => {
     if (isNaN(newDueDate.getTime())) return;
 
     if (selectedReminder.type === 'FEED' && selectedReminder.feedTaskKey && selectedReminder.feedPlanId) {
-      await db.task_logs.add({
-        task_key: selectedReminder.feedTaskKey,
-        source: 'feeding',
-        source_id: selectedReminder.feedPlanId,
-        titre: selectedReminder.title,
-        date_prevue: selectedReminder.dueDate,
-        date_action: new Date().toISOString(),
-        statut: 'fait'
+      if (selectedReminder.blockedByStep1) {
+        setModalError("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
+        return;
+      }
+      const alreadyDone = await db.task_logs
+        .where('task_key')
+        .equals(selectedReminder.feedTaskKey)
+        .filter(l => l.statut === 'fait')
+        .first();
+      if (!alreadyDone) {
+        await db.task_logs.add({
+          task_key: selectedReminder.feedTaskKey,
+          source: 'feeding',
+          source_id: selectedReminder.feedPlanId,
+          titre: selectedReminder.title,
+          date_prevue: selectedReminder.dueDate,
+          date_action: new Date().toISOString(),
+          statut: 'fait'
+        });
+      }
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
+    // Pré-rappel anticipé : acquitter UNIQUEMENT le pré-rappel, SANS clôturer la vraie tâche !
+    if (selectedReminder.type === 'FARM' && selectedReminder.isAdvanceReminder) {
+      await db.reminder_overrides.put({
+        id: selectedReminder.id,
+        animal_id: selectedReminder.animal_id,
+        deleted: true
       });
       setSelectedReminder(null);
       await generateReminders();
@@ -115,23 +139,39 @@ export const RemindersView = () => {
 
     if (selectedReminder.type === 'FARM' && selectedReminder.farmTaskId) {
       const task = await db.farm_tasks.get(selectedReminder.farmTaskId);
-      if (task) {
-        const { computeNextOccurrence } = await import('./tasks/taskScheduler');
-        const nextIso = computeNextOccurrence(task.prochaine_echeance, task.repetition_type, task.repetition_valeur);
-        await db.task_logs.add({
-          task_key: `farm-${task.id}-${task.prochaine_echeance}`,
-          source: 'farm_task',
-          source_id: task.id!,
-          titre: task.titre,
-          date_prevue: task.prochaine_echeance,
-          date_action: new Date().toISOString(),
-          statut: 'fait',
-          responsable: task.responsable
-        });
-        if (nextIso) {
-          await db.farm_tasks.update(task.id!, { prochaine_echeance: nextIso });
-        } else {
-          await db.farm_tasks.update(task.id!, { actif: false });
+      if (task && task.actif) {
+        const taskKey = `farm-${task.id}-${task.prochaine_echeance}`;
+        const alreadyDone = await db.task_logs
+          .where('task_key')
+          .equals(taskKey)
+          .filter(l => l.statut === 'fait')
+          .first();
+        if (!alreadyDone) {
+          const anchor = task.jour_ancrage || new Date(task.prochaine_echeance).getDate();
+          const nextIso = computeNextOccurrence(
+            task.prochaine_echeance,
+            task.repetition_type,
+            task.repetition_valeur,
+            anchor
+          );
+          await db.task_logs.add({
+            task_key: taskKey,
+            source: 'farm_task',
+            source_id: task.id!,
+            titre: task.titre,
+            date_prevue: task.prochaine_echeance,
+            date_action: new Date().toISOString(),
+            statut: 'fait',
+            responsable: task.responsable
+          });
+          if (nextIso) {
+            await db.farm_tasks.update(task.id!, {
+              prochaine_echeance: nextIso,
+              jour_ancrage: anchor
+            });
+          } else {
+            await db.farm_tasks.update(task.id!, { actif: false });
+          }
         }
       }
       setSelectedReminder(null);
@@ -164,14 +204,37 @@ export const RemindersView = () => {
     }
 
     if (selectedReminder.type === 'FEED' && selectedReminder.feedTaskKey && selectedReminder.feedPlanId) {
-      await db.task_logs.add({
-        task_key: selectedReminder.feedTaskKey,
-        source: 'feeding',
-        source_id: selectedReminder.feedPlanId,
-        titre: selectedReminder.title,
-        date_prevue: selectedReminder.dueDate,
-        date_action: new Date().toISOString(),
-        statut: 'fait'
+      if (selectedReminder.blockedByStep1) {
+        setModalError("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
+        return;
+      }
+      const alreadyDone = await db.task_logs
+        .where('task_key')
+        .equals(selectedReminder.feedTaskKey)
+        .filter(l => l.statut === 'fait')
+        .first();
+      if (!alreadyDone) {
+        await db.task_logs.add({
+          task_key: selectedReminder.feedTaskKey,
+          source: 'feeding',
+          source_id: selectedReminder.feedPlanId,
+          titre: selectedReminder.title,
+          date_prevue: selectedReminder.dueDate,
+          date_action: new Date().toISOString(),
+          statut: 'fait'
+        });
+      }
+      setSelectedReminder(null);
+      await generateReminders();
+      return;
+    }
+
+    // Pré-rappel anticipé : acquitter UNIQUEMENT le pré-rappel, SANS clôturer la vraie tâche !
+    if (selectedReminder.type === 'FARM' && selectedReminder.isAdvanceReminder) {
+      await db.reminder_overrides.put({
+        id: selectedReminder.id,
+        animal_id: selectedReminder.animal_id,
+        deleted: true
       });
       setSelectedReminder(null);
       await generateReminders();
@@ -180,23 +243,39 @@ export const RemindersView = () => {
 
     if (selectedReminder.type === 'FARM' && selectedReminder.farmTaskId) {
       const task = await db.farm_tasks.get(selectedReminder.farmTaskId);
-      if (task) {
-        const { computeNextOccurrence } = await import('./tasks/taskScheduler');
-        const nextIso = computeNextOccurrence(task.prochaine_echeance, task.repetition_type, task.repetition_valeur);
-        await db.task_logs.add({
-          task_key: `farm-${task.id}-${task.prochaine_echeance}`,
-          source: 'farm_task',
-          source_id: task.id!,
-          titre: task.titre,
-          date_prevue: task.prochaine_echeance,
-          date_action: new Date().toISOString(),
-          statut: 'fait',
-          responsable: task.responsable
-        });
-        if (nextIso) {
-          await db.farm_tasks.update(task.id!, { prochaine_echeance: nextIso });
-        } else {
-          await db.farm_tasks.update(task.id!, { actif: false });
+      if (task && task.actif) {
+        const taskKey = `farm-${task.id}-${task.prochaine_echeance}`;
+        const alreadyDone = await db.task_logs
+          .where('task_key')
+          .equals(taskKey)
+          .filter(l => l.statut === 'fait')
+          .first();
+        if (!alreadyDone) {
+          const anchor = task.jour_ancrage || new Date(task.prochaine_echeance).getDate();
+          const nextIso = computeNextOccurrence(
+            task.prochaine_echeance,
+            task.repetition_type,
+            task.repetition_valeur,
+            anchor
+          );
+          await db.task_logs.add({
+            task_key: taskKey,
+            source: 'farm_task',
+            source_id: task.id!,
+            titre: task.titre,
+            date_prevue: task.prochaine_echeance,
+            date_action: new Date().toISOString(),
+            statut: 'fait',
+            responsable: task.responsable
+          });
+          if (nextIso) {
+            await db.farm_tasks.update(task.id!, {
+              prochaine_echeance: nextIso,
+              jour_ancrage: anchor
+            });
+          } else {
+            await db.farm_tasks.update(task.id!, { actif: false });
+          }
         }
       }
       setSelectedReminder(null);
@@ -292,7 +371,9 @@ export const RemindersView = () => {
                     : r.type === 'FEED'
                     ? 'Nourrissage'
                     : r.type === 'FARM'
-                    ? 'Tâche ferme'
+                    ? r.isAdvanceReminder
+                      ? 'Pré-rappel'
+                      : 'Tâche ferme'
                     : r.type}
                 </span>
               </div>
@@ -322,40 +403,50 @@ export const RemindersView = () => {
               </div>
             )}
 
-            <div className="mb-4">
-              <label className="block text-sm font-bold text-gray-700 mb-2">
-                {selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM'
-                  ? "Reporter la date et l'heure à :"
-                  : "Reporter l'échéance à :"}
-              </label>
-              <input
-                type={selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? 'datetime-local' : 'date'}
-                value={editDate}
-                onChange={e => setEditDate(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]"
-              />
-            </div>
+            {!selectedReminder.isAdvanceReminder && (
+              <div className="mb-4">
+                <label className="block text-sm font-bold text-gray-700 mb-2">
+                  {selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM'
+                    ? "Reporter la date et l'heure à :"
+                    : "Reporter l'échéance à :"}
+                </label>
+                <input
+                  type={selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? 'datetime-local' : 'date'}
+                  value={editDate}
+                  onChange={e => setEditDate(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
+              </div>
+            )}
 
             <div className="space-y-2">
-              <button
-                type="button"
-                onClick={handleModifyReminder}
-                className="w-full bg-[#2C5E43] text-white font-bold py-3 rounded-xl hover:bg-[#245035] transition-colors flex items-center justify-center gap-2"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
-                Valider le report
-              </button>
+              {!selectedReminder.isAdvanceReminder && (
+                <button
+                  type="button"
+                  onClick={handleModifyReminder}
+                  className="w-full bg-[#2C5E43] text-white font-bold py-3 rounded-xl hover:bg-[#245035] transition-colors flex items-center justify-center gap-2"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
+                  Valider le report
+                </button>
+              )}
 
               <button
                 type="button"
+                disabled={selectedReminder.blockedByStep1 === true}
                 onClick={handleDeleteOrCloseReminder}
-                className={`w-full font-bold py-3 rounded-xl transition-colors flex items-center justify-center gap-2 ${
+                className={`w-full font-bold py-3 rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 ${
                   selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM'
                     ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                     : 'bg-red-50 text-red-600 hover:bg-red-100'
                 }`}
               >
-                {selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? (
+                {selectedReminder.isAdvanceReminder ? (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                    Acquitter le pré-rappel (garder la tâche ouverte)
+                  </>
+                ) : selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                     Marquer comme fait

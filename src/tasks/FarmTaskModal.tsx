@@ -56,7 +56,8 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
     const nextIso = computeNextOccurrence(
       base.toISOString(),
       repetitionType,
-      parseInt(repetitionValeur, 10) || 1
+      parseInt(repetitionValeur, 10) || 1,
+      base.getDate()
     );
     if (!nextIso) return null;
     const nd = new Date(nextIso);
@@ -77,6 +78,7 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
         titre: titre.trim(),
         categorie,
         prochaine_echeance: due.toISOString(),
+        jour_ancrage: due.getDate(),
         repetition_type: repetitionType,
         repetition_valeur: needsCustomValue
           ? Math.max(1, parseInt(repetitionValeur, 10) || 1)

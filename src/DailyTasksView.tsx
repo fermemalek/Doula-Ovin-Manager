@@ -102,17 +102,29 @@ export const DailyTasksView = () => {
     return map;
   }, [taskLogs]);
 
-  // Liste chronologique unifiée pour Aujourd'hui & En retard
+  // Liste chronologique unifiée pour Aujourd'hui & En retard (inclut les tâches d'hier non faites !)
   const todayItems = useMemo<UnifiedTodayItem[]>(() => {
     const now = new Date();
     const nowMs = now.getTime();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
 
     const items: UnifiedTodayItem[] = [];
 
     for (const { plan, lot } of plans) {
-      const instances = buildFeedingInstancesForDate(plan, lot, now, logsByKey, nowMs, isAr);
-      for (const inst of instances) {
+      const planCreatedMs = plan.date_creation ? new Date(plan.date_creation).getTime() : 0;
+
+      // 1. Tâches d'hier NON faites (ne disparaissent plus à minuit !)
+      const yestInstances = buildFeedingInstancesForDate(plan, lot, yesterday, logsByKey, nowMs, isAr, true);
+      for (const inst of yestInstances) {
+        if (inst.status === 'done') continue;
+        if (planCreatedMs > 0 && inst.baseScheduledAt.getTime() < planCreatedMs) continue;
+        items.push({ kind: 'feeding', sortMs: inst.scheduledAt.getTime(), data: inst });
+      }
+
+      // 2. Tâches d'aujourd'hui
+      const todayInstances = buildFeedingInstancesForDate(plan, lot, now, logsByKey, nowMs, isAr, false);
+      for (const inst of todayInstances) {
         items.push({ kind: 'feeding', sortMs: inst.scheduledAt.getTime(), data: inst });
       }
     }
@@ -121,7 +133,6 @@ export const DailyTasksView = () => {
       if (!task.actif) continue;
       const dueMs = new Date(task.prochaine_echeance).getTime();
       if (isNaN(dueMs)) continue;
-      // Afficher les tâches en retard ou prévues aujourd'hui
       if (dueMs <= endOfToday) {
         items.push({ kind: 'farm', sortMs: dueMs, data: task, isOverdue: dueMs < nowMs });
       }
@@ -147,11 +158,25 @@ export const DailyTasksView = () => {
     [todayItems]
   );
 
-  // 🟢 ACTION : FAIT
+  // 🟢 ACTION : FAIT (avec contrôle d'ordre dépendant + anti-doublon multi-onglets)
   const handleMarkDone = async (item: UnifiedTodayItem) => {
     const nowIso = new Date().toISOString();
     if (item.kind === 'feeding') {
       const inst = item.data;
+      if (inst.blockedByStep1) {
+        alert("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
+        return;
+      }
+      // Anti-doublon multi-onglets
+      const alreadyDone = await db.task_logs
+        .where('task_key')
+        .equals(inst.taskKey)
+        .filter(l => l.statut === 'fait')
+        .first();
+      if (alreadyDone) {
+        await loadAll();
+        return;
+      }
       await db.task_logs.add({
         task_key: inst.taskKey,
         source: 'feeding',
@@ -164,25 +189,46 @@ export const DailyTasksView = () => {
     } else {
       const task = item.data;
       if (!task.id) return;
+      const freshTask = await db.farm_tasks.get(task.id);
+      if (!freshTask || !freshTask.actif) {
+        await loadAll();
+        return;
+      }
+      const taskKey = `farm-${freshTask.id}-${freshTask.prochaine_echeance}`;
+      // Anti-doublon multi-onglets
+      const alreadyDone = await db.task_logs
+        .where('task_key')
+        .equals(taskKey)
+        .filter(l => l.statut === 'fait')
+        .first();
+      if (alreadyDone) {
+        await loadAll();
+        return;
+      }
       await db.task_logs.add({
-        task_key: `farm-${task.id}-${task.prochaine_echeance}`,
+        task_key: taskKey,
         source: 'farm_task',
-        source_id: task.id,
-        titre: task.titre,
-        date_prevue: task.prochaine_echeance,
+        source_id: freshTask.id!,
+        titre: freshTask.titre,
+        date_prevue: freshTask.prochaine_echeance,
         date_action: nowIso,
         statut: 'fait',
-        responsable: task.responsable
+        responsable: freshTask.responsable
       });
+      const anchor = freshTask.jour_ancrage || new Date(freshTask.prochaine_echeance).getDate();
       const nextIso = computeNextOccurrence(
-        task.prochaine_echeance,
-        task.repetition_type,
-        task.repetition_valeur
+        freshTask.prochaine_echeance,
+        freshTask.repetition_type,
+        freshTask.repetition_valeur,
+        anchor
       );
       if (nextIso) {
-        await db.farm_tasks.update(task.id, { prochaine_echeance: nextIso });
+        await db.farm_tasks.update(freshTask.id!, {
+          prochaine_echeance: nextIso,
+          jour_ancrage: anchor
+        });
       } else {
-        await db.farm_tasks.update(task.id, { actif: false });
+        await db.farm_tasks.update(freshTask.id!, { actif: false });
       }
     }
     await loadAll();
@@ -453,8 +499,8 @@ export const DailyTasksView = () => {
                               {fmtTime(inst.scheduledAt)}
                             </p>
                             {isOverdue && (
-                              <span className="text-[9px] font-black uppercase bg-red-600 text-white px-1.5 py-0.5 rounded">
-                                Retard
+                              <span className="text-[9px] font-black uppercase bg-red-600 text-white px-1.5 py-0.5 rounded block mt-0.5">
+                                {inst.isFromYesterday ? 'Hier' : 'Retard'}
                               </span>
                             )}
                             {isDone && (
@@ -492,6 +538,11 @@ export const DailyTasksView = () => {
                             </p>
                             <p className="text-xs text-slate-500">({inst.detailParAnimal})</p>
 
+                            {inst.blockedByStep1 && (
+                              <p className="text-[11px] font-semibold text-slate-600 bg-slate-100 rounded-lg px-2 py-1 mt-1">
+                                🔒 Confirmez d'abord le 1ᵉʳ aliment avant de valider celui-ci.
+                              </p>
+                            )}
                             {inst.shiftedByDependency && (
                               <p className="text-[11px] font-semibold text-indigo-700 mt-1">
                                 ↳ Décalé automatiquement (+{inst.plan.delai_min} min après confirmation du 1ᵉʳ aliment)
@@ -515,8 +566,9 @@ export const DailyTasksView = () => {
                           <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-black/5 text-[11px] font-bold">
                             <button
                               type="button"
+                              disabled={inst.blockedByStep1}
                               onClick={() => handleMarkDone(item)}
-                              className="py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition-all"
+                              className="py-2 rounded-xl bg-emerald-600 disabled:bg-slate-300 disabled:text-slate-500 text-white hover:bg-emerald-700 active:scale-95 transition-all"
                             >
                               🟢 Fait
                             </button>

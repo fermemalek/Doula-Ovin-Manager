@@ -7,6 +7,7 @@ import { plan } from './alarmPlan';
 
 export const android = Capacitor.getPlatform()==='android';
 const channelId='doula-ovin-v1';
+const silentChannelId='doula-ovin-silent-v1';
 const key='doula-notifications-enabled';
 export const enabled=()=>localStorage.getItem(key)==='yes';
 let queue=Promise.resolve();
@@ -16,16 +17,17 @@ export const status=()=>info;
 function report(s:string){info=s;window.dispatchEvent(new Event('doula-status'))}
 async function channel(){
   await N.createChannel({id:channelId,name:'Suivi du troupeau',importance:5,vibration:true});
+  await N.createChannel({id:silentChannelId,name:'Rappels silencieux',importance:3,vibration:false});
 }
 function deliver(a:ReturnType<typeof plan>[number]){
   if(window.Notification?.permission==='granted'){
     try{
-      const n=new Notification(a.title,{body:a.body,tag:String(a.id)});
+      const n=new Notification(a.title,{body:a.body,tag:String(a.id),silent:a.silent});
       n.onclick=()=>{window.focus();window.dispatchEvent(new Event('doula-open'))};
       return;
     }catch{ /* fallback for mobile browsers */ }
   }
-  window.alert(a.title+' — '+a.body);
+  if(!a.silent) window.alert(a.title+' — '+a.body);
 }
 async function reconcile(){
   const wanted=enabled()?plan(await readReminders(),Date.now()):[];
@@ -38,8 +40,8 @@ async function reconcile(){
   if((await N.checkPermissions()).display!=='granted'){report('Autorisez les notifications Android.');return}
   await channel();
   const existing=new Set(pending.map(n=>n.id));
-  const notifications=wanted.filter(a=>!existing.has(a.id)&&a.at>Date.now()).map(({id,title,body,at})=>({
-    id,title,body,channelId,schedule:{at:new Date(at),allowWhileIdle:true}
+  const notifications=wanted.filter(a=>!existing.has(a.id)&&a.at>Date.now()).map(({id,title,body,at,silent})=>({
+    id,title,body,channelId:silent?silentChannelId:channelId,schedule:{at:new Date(at),allowWhileIdle:true}
   }));
   if(notifications.length)await N.schedule({notifications});
   const exact=(await N.checkExactNotificationSetting()).exact_alarm==='granted';
@@ -62,7 +64,7 @@ export async function test(){
   if(android){
     await channel();
     await N.schedule({notifications:[{...a,channelId,schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true}}]});
-  }else setTimeout(()=>deliver({...a,at:Date.now()}),5000);
+  }else setTimeout(()=>deliver({...a,at:Date.now(),silent:false}),5000);
   report('Test demandé dans 5 secondes');
 }
 export async function exact(){await N.changeExactNotificationSetting();await sync()}

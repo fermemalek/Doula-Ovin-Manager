@@ -16,6 +16,8 @@ export interface Reminder {
   isAdvanceReminder?: boolean;
   feedTaskKey?: string;
   feedPlanId?: number;
+  blockedByStep1?: boolean;
+  silent?: boolean;
 }
 
 export async function readReminders() {
@@ -152,26 +154,43 @@ export async function readReminders() {
       });
     }
 
-    // 5. Distributions alimentaires du jour et de demain (moteur unifié)
+    // 5. Distributions alimentaires d'hier (non faites), d'aujourd'hui et de demain (moteur unifié)
     const lotMap = new Map(allLots.filter(l => l.id !== undefined).map(l => [l.id!, l]));
     const logsByKey = new Map<string, TaskLog[]>();
-    for (const log of allTaskLogs) {
+    const ascLogs = [...allTaskLogs].sort((a, b) => a.date_action.localeCompare(b.date_action));
+    for (const log of ascLogs) {
       const list = logsByKey.get(log.task_key) || [];
       list.push(log);
       logsByKey.set(log.task_key, list);
     }
+    const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
     const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
     for (const plan of allPlans) {
       const lot = lotMap.get(plan.lot_id);
-      if (!lot || plan.notification_sonore === false) continue;
+      if (!lot) continue;
+      const planCreatedMs = plan.date_creation ? new Date(plan.date_creation).getTime() : 0;
 
-      for (const dayDate of [today, tomorrow]) {
-        const instances = buildFeedingInstancesForDate(plan, lot, dayDate, logsByKey, now.getTime(), false);
+      for (const [dayDate, isYesterday] of [
+        [yesterday, true],
+        [today, false],
+        [tomorrow, false]
+      ] as [Date, boolean][]) {
+        const instances = buildFeedingInstancesForDate(
+          plan,
+          lot,
+          dayDate,
+          logsByKey,
+          now.getTime(),
+          false,
+          isYesterday
+        );
         for (const inst of instances) {
           if (inst.status === 'done') continue;
-          const diffHours = Math.round((inst.scheduledAt.getTime() - now.getTime()) / (1000 * 60 * 60));
-          // Pour aujourd'hui on inclut aussi les retards ; pour demain uniquement les futures
+          // Ne pas remonter une tâche d'hier antérieure à la création du planning
+          if (isYesterday && planCreatedMs > 0 && inst.baseScheduledAt.getTime() < planCreatedMs) continue;
+          // Pour demain, uniquement les futures
           if (dayDate === tomorrow && inst.scheduledAt.getTime() <= now.getTime()) continue;
+          const diffHours = Math.round((inst.scheduledAt.getTime() - now.getTime()) / (1000 * 60 * 60));
           const labelType = inst.feedType === 'fourrage' ? 'Fourrage' : 'Concentré';
           tempReminders.push({
             id: inst.taskKey,
@@ -183,13 +202,15 @@ export async function readReminders() {
             joursRestants: Math.floor((inst.scheduledAt.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
             heuresRestantes: diffHours,
             feedTaskKey: inst.taskKey,
-            feedPlanId: inst.planId
+            feedPlanId: inst.planId,
+            blockedByStep1: inst.blockedByStep1,
+            silent: !inst.notificationSonore
           });
         }
       }
     }
 
-    // 6. Tâches périodiques / personnalisées de la ferme (avec rappel anticipé optionnel)
+    // 6. Tâches périodiques / personnalisées de la ferme (avec pré-rappel séparé)
     for (const task of allFarmTasks) {
       if (!task.actif || !task.id || !task.prochaine_echeance) continue;
       const due = new Date(task.prochaine_echeance);
@@ -210,25 +231,31 @@ export async function readReminders() {
         status,
         joursRestants: diffDays,
         heuresRestantes: diffHours,
-        farmTaskId: task.id
+        farmTaskId: task.id,
+        silent: !task.notification_sonore
       });
 
-      // Rappel anticipé (ex: 24h avant) si activé et encore dans le futur
-      if (task.notification_sonore && task.rappel_anticipe_heures && task.rappel_anticipe_heures > 0) {
-        const preTime = new Date(due.getTime() - task.rappel_anticipe_heures * 60 * 60 * 1000);
-        if (preTime.getTime() > now.getTime()) {
-          tempReminders.push({
-            id: `farm-${task.id}-pre`,
-            animal_id: task.responsable || 'Ferme',
-            type: 'FARM',
-            title: `Rappel (${task.rappel_anticipe_heures}h avant) : ${task.titre}`,
-            dueDate: preTime.toISOString(),
-            status: 'waiting',
-            joursRestants: Math.floor((preTime.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
-            heuresRestantes: Math.round((preTime.getTime() - now.getTime()) / (1000 * 60 * 60)),
-            farmTaskId: task.id,
-            isAdvanceReminder: true
-          });
+      // Pré-rappel anticipé (ex: 24h avant) : identifié par l'échéance courante,
+      // acquittable séparément sans jamais clôturer la vraie tâche !
+      if (task.rappel_anticipe_heures && task.rappel_anticipe_heures > 0) {
+        const preId = `farm-${task.id}-pre-${task.prochaine_echeance}`;
+        if (!overrideMap.get(preId)?.deleted) {
+          const preTime = new Date(due.getTime() - task.rappel_anticipe_heures * 60 * 60 * 1000);
+          if (preTime.getTime() > now.getTime() || (preTime.getTime() <= now.getTime() && due.getTime() > now.getTime())) {
+            tempReminders.push({
+              id: preId,
+              animal_id: task.responsable || 'Ferme',
+              type: 'FARM',
+              title: `Pré-rappel (${task.rappel_anticipe_heures}h avant) : ${task.titre}`,
+              dueDate: preTime.toISOString(),
+              status: preTime.getTime() <= now.getTime() ? 'urgent' : 'waiting',
+              joursRestants: Math.floor((preTime.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+              heuresRestantes: Math.round((preTime.getTime() - now.getTime()) / (1000 * 60 * 60)),
+              farmTaskId: task.id,
+              isAdvanceReminder: true,
+              silent: !task.notification_sonore
+            });
+          }
         }
       }
     }

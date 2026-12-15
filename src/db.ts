@@ -145,6 +145,7 @@ export interface FarmTask {
   titre: string;
   categorie: TaskCategory;
   prochaine_echeance: string; // ISO string
+  jour_ancrage?: number; // Jour du mois d'origine (ex: 31 pour préserver 31/01 -> 28/02 -> 31/03)
   repetition_type: RepetitionType;
   repetition_valeur?: number; // ex: 15 pour tous les 15 jours
   rappel_anticipe_heures?: number; // ex: 24 pour 24h avant

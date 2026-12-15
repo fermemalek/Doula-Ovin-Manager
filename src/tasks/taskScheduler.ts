@@ -14,6 +14,8 @@ export interface FeedingTaskInstance {
   baseScheduledAt: Date;
   shiftedByDependency: boolean;
   shiftedByPostpone: boolean;
+  blockedByStep1: boolean;
+  isFromYesterday: boolean;
   status: 'pending' | 'overdue' | 'done' | 'problem';
   problemNote?: string;
   doneAt?: string;
@@ -33,7 +35,8 @@ export const toDateKey = (d: Date): string => {
 export const computeNextOccurrence = (
   currentIso: string,
   repetitionType: RepetitionType,
-  repetitionValeur = 1
+  repetitionValeur = 1,
+  anchorDay?: number
 ): string | null => {
   if (repetitionType === 'unique') return null;
   const base = new Date(currentIso);
@@ -41,6 +44,7 @@ export const computeNextOccurrence = (
 
   const val = Math.max(1, Math.round(repetitionValeur || 1));
   const next = new Date(base.getTime());
+  const targetDay = anchorDay && anchorDay >= 1 && anchorDay <= 31 ? anchorDay : base.getDate();
 
   switch (repetitionType) {
     case 'quotidien':
@@ -51,21 +55,19 @@ export const computeNextOccurrence = (
       break;
     case 'mensuel': {
       const targetMonth = next.getMonth() + 1;
-      const origDay = next.getDate();
       next.setDate(1);
       next.setMonth(targetMonth);
       const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
-      next.setDate(Math.min(origDay, maxDay));
+      next.setDate(Math.min(targetDay, maxDay));
       break;
     }
     case 'annuel': {
-      const origDay = next.getDate();
       const origMonth = next.getMonth();
       next.setDate(1);
       next.setFullYear(next.getFullYear() + 1);
       next.setMonth(origMonth);
       const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
-      next.setDate(Math.min(origDay, maxDay));
+      next.setDate(Math.min(targetDay, maxDay));
       break;
     }
     case 'intervalle_jours':
@@ -76,11 +78,10 @@ export const computeNextOccurrence = (
       break;
     case 'intervalle_mois': {
       const targetMonth = next.getMonth() + val;
-      const origDay = next.getDate();
       next.setDate(1);
       next.setMonth(targetMonth);
       const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
-      next.setDate(Math.min(origDay, maxDay));
+      next.setDate(Math.min(targetDay, maxDay));
       break;
     }
   }
@@ -125,18 +126,37 @@ export const formatGramsOrKg = (grams: number, isAr: boolean): string => {
   return isAr ? `${grams.toFixed(0)} غ` : `${grams.toFixed(0)} g`;
 };
 
+const parseHourMinute = (heureStr?: string): [number, number] => {
+  const parts = (heureStr || '07:00').split(':');
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  return [
+    Number.isFinite(h) && h >= 0 && h <= 23 ? h : 7,
+    Number.isFinite(m) && m >= 0 && m <= 59 ? m : 0
+  ];
+};
+
 export const buildFeedingInstancesForDate = (
   plan: FeedingPlan,
   lot: Lot,
   targetDate: Date,
   logsByKey: Map<string, TaskLog[]>,
   nowMs: number,
-  isAr = false
+  isAr = false,
+  isFromYesterday = false
 ): FeedingTaskInstance[] => {
   if (plan.id === undefined) return [];
   const dateKey = toDateKey(targetDate);
-  const [h, m] = (plan.heure_debut || '07:00').split(':').map(Number);
-  const base = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), h || 7, m || 0, 0, 0);
+  const [h, m] = parseHourMinute(plan.heure_debut);
+  const base = new Date(
+    targetDate.getFullYear(),
+    targetDate.getMonth(),
+    targetDate.getDate(),
+    h,
+    m,
+    0,
+    0
+  );
 
   const n = Math.max(1, lot.effectif_N || plan.effectif_N || 1);
   const totalFoinKg = plan.qte_foin_session_kg * n;
@@ -154,17 +174,21 @@ export const buildFeedingInstancesForDate = (
   const inverted = plan.ordre_aliments === 'concentre_puis_fourrage';
   const step1Type: 'fourrage' | 'concentre' = inverted ? 'concentre' : 'fourrage';
   const step2Type: 'fourrage' | 'concentre' = inverted ? 'fourrage' : 'concentre';
-  const delayMs = (plan.delai_min || 0) * 60 * 1000;
-  const intervalMs = (plan.intervalle_h || 6) * 60 * 60 * 1000;
+  const delayMs = Math.max(0, plan.delai_min ?? 0) * 60 * 1000;
+  const intervalMs = Math.max(1, plan.intervalle_h ?? 6) * 60 * 60 * 1000;
   const depActive = plan.dependance_active === true;
 
   const instances: FeedingTaskInstance[] = [];
 
   for (const session of [1, 2] as const) {
     const sessionStart = new Date(base.getTime() + (session === 2 ? intervalMs : 0));
-    const key1 = `feed-${plan.id}-${dateKey}-s${session}-1`;
+
+    // Clé indexée sur le TYPE D'ALIMENT (fourrage / concentre), et non sur la position 1/2 :
+    // inverser l'ordre après une confirmation ne fausse jamais ce qui a été distribué !
+    const key1 = `feed-${plan.id}-${dateKey}-s${session}-${step1Type}`;
     const logs1 = logsByKey.get(key1) || [];
     const latest1 = logs1[logs1.length - 1];
+    const doneLog1 = logs1.find(l => l.statut === 'fait');
 
     let sched1 = new Date(sessionStart.getTime());
     let shiftedPostpone1 = false;
@@ -172,9 +196,9 @@ export const buildFeedingInstancesForDate = (
     let problemNote1: string | undefined;
     let doneAt1: string | undefined;
 
-    if (latest1?.statut === 'fait') {
+    if (doneLog1) {
       status1 = 'done';
-      doneAt1 = latest1.date_action;
+      doneAt1 = doneLog1.date_action;
     } else if (latest1?.statut === 'reporte' && latest1.nouvelle_date) {
       sched1 = new Date(latest1.nouvelle_date);
       shiftedPostpone1 = true;
@@ -200,6 +224,8 @@ export const buildFeedingInstancesForDate = (
       baseScheduledAt: sessionStart,
       shiftedByDependency: false,
       shiftedByPostpone: shiftedPostpone1,
+      blockedByStep1: false,
+      isFromYesterday,
       status: status1,
       problemNote: problemNote1,
       doneAt: doneAt1,
@@ -209,10 +235,11 @@ export const buildFeedingInstancesForDate = (
       plan
     });
 
-    // Étape 2 : dépendante de la confirmation effective de l'étape 1 si dependance_active === true
-    const key2 = `feed-${plan.id}-${dateKey}-s${session}-2`;
+    // Étape 2 : indexée par son type d'aliment + verrouillée si dependance_active && étape 1 non faite
+    const key2 = `feed-${plan.id}-${dateKey}-s${session}-${step2Type}`;
     const logs2 = logsByKey.get(key2) || [];
     const latest2 = logs2[logs2.length - 1];
+    const doneLog2 = logs2.find(l => l.statut === 'fait');
 
     const baseSched2 = new Date(sessionStart.getTime() + delayMs);
     let sched2 = new Date(baseSched2.getTime());
@@ -231,9 +258,9 @@ export const buildFeedingInstancesForDate = (
     let problemNote2: string | undefined;
     let doneAt2: string | undefined;
 
-    if (latest2?.statut === 'fait') {
+    if (doneLog2) {
       status2 = 'done';
-      doneAt2 = latest2.date_action;
+      doneAt2 = doneLog2.date_action;
     } else if (latest2?.statut === 'reporte' && latest2.nouvelle_date) {
       sched2 = new Date(latest2.nouvelle_date);
       shiftedPostpone2 = true;
@@ -244,6 +271,8 @@ export const buildFeedingInstancesForDate = (
     } else {
       status2 = sched2.getTime() < nowMs ? 'overdue' : 'pending';
     }
+
+    const blockedByStep1 = depActive && status1 !== 'done' && status2 !== 'done';
 
     const d2 = step2Type === 'fourrage' ? detailFourrage : detailConcentre;
     instances.push({
@@ -259,6 +288,8 @@ export const buildFeedingInstancesForDate = (
       baseScheduledAt: baseSched2,
       shiftedByDependency: shiftedDep2,
       shiftedByPostpone: shiftedPostpone2,
+      blockedByStep1,
+      isFromYesterday,
       status: status2,
       problemNote: problemNote2,
       doneAt: doneAt2,
