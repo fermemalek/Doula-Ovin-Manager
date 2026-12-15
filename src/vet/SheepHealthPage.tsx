@@ -245,6 +245,21 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
       return;
     }
 
+    // Validation stricte : dans le parcours « Enregistrer le rappel »,
+    // la date du rappel effectué ne peut pas précéder la première injection
+    let targetReminder: HealthRecord | undefined;
+    if (closingReminderId !== null) {
+      targetReminder = await db.health_records.get(closingReminderId);
+      if (targetReminder && cleanDate < targetReminder.date_intervention) {
+        setFormError(
+          isAr
+            ? 'لا يمكن أن يسبق تاريخ الجرعة الثانية تاريخ الحقنة الأولى.'
+            : 'La date du rappel effectué ne peut pas précéder la première injection.'
+        );
+        return;
+      }
+    }
+
     const newRecord: HealthRecord = {
       animal_id: animal.id,
       date_intervention: cleanDate,
@@ -263,24 +278,23 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     const createdId = await db.health_records.add(newRecord);
 
     // Clôture automatique réservée uniquement au bouton « Enregistrer le rappel »,
-    // avec vérification stricte du type de soin et du produit.
+    // avec vérification stricte du type de soin, du produit et de la date.
     // L'ajout classique enregistre simplement le soin sans solder aucun rappel.
-    if (closingReminderId !== null && closingReminderId !== createdId) {
-      const target = await db.health_records.get(closingReminderId);
-      if (
-        target &&
-        target.id &&
-        target.animal_id === animal.id &&
-        target.date_rappel &&
-        !target.rappel_clos &&
-        target.type === actionType &&
-        target.produit.trim().toLowerCase() === cleanProduit.toLowerCase()
-      ) {
-        await db.health_records.update(target.id, {
-          rappel_clos: true,
-          rappel_clos_date: cleanDate
-        });
-      }
+    if (
+      targetReminder &&
+      targetReminder.id &&
+      targetReminder.id !== createdId &&
+      targetReminder.animal_id === animal.id &&
+      targetReminder.date_rappel &&
+      !targetReminder.rappel_clos &&
+      targetReminder.type === actionType &&
+      targetReminder.produit.trim().toLowerCase() === cleanProduit.toLowerCase() &&
+      cleanDate >= targetReminder.date_intervention
+    ) {
+      await db.health_records.update(targetReminder.id, {
+        rappel_clos: true,
+        rappel_clos_date: cleanDate
+      });
     }
 
     setClosingReminderId(null);
