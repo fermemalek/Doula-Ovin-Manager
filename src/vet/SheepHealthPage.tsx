@@ -204,6 +204,15 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     await loadData();
   };
 
+  const handleReopenReminder = async (recId?: number) => {
+    if (!recId) return;
+    await db.health_records.update(recId, {
+      rappel_clos: false,
+      rappel_clos_date: undefined
+    });
+    await loadData();
+  };
+
   const handleAddRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -251,9 +260,9 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
       notes: recordNotes.trim() || undefined
     };
 
-    await db.health_records.add(newRecord);
+    const createdId = await db.health_records.add(newRecord);
 
-    // Clôturer automatiquement le rappel ciblé OU tout rappel ouvert correspondant au même soin/produit
+    // Clôturer uniquement le rappel précédent concerné (JAMAIS l'intervention qu'on vient de créer)
     const existingForAnimal = await db.health_records
       .where('animal_id')
       .equals(animal.id)
@@ -261,15 +270,24 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
 
     const normalizedNewProduct = cleanProduit.toLowerCase();
     for (const prev of existingForAnimal) {
-      if (!prev.id || !prev.date_rappel || prev.rappel_clos) continue;
+      if (!prev.id || prev.id === createdId || !prev.date_rappel || prev.rappel_clos) continue;
 
-      const isExplicitTarget = closingReminderId !== null && prev.id === closingReminderId;
+      if (closingReminderId !== null) {
+        if (prev.id === closingReminderId) {
+          await db.health_records.update(prev.id, {
+            rappel_clos: true,
+            rappel_clos_date: cleanDate
+          });
+        }
+        continue;
+      }
+
       const isMatchingFollowUp =
         prev.type === actionType &&
         prev.produit.trim().toLowerCase() === normalizedNewProduct &&
         prev.date_intervention <= cleanDate;
 
-      if (isExplicitTarget || isMatchingFollowUp) {
+      if (isMatchingFollowUp) {
         await db.health_records.update(prev.id, {
           rappel_clos: true,
           rappel_clos_date: cleanDate
@@ -608,10 +626,19 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
 
                   <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500">
                     {rec.date_rappel && rec.rappel_clos ? (
-                      <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        {isAr ? 'تم التذكير' : 'Rappel effectué'}
-                        {rec.rappel_clos_date ? ` (${rec.rappel_clos_date})` : ''}
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {isAr ? 'تم التذكير' : 'Rappel effectué'}
+                          {rec.rappel_clos_date ? ` (${rec.rappel_clos_date})` : ''}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleReopenReminder(rec.id)}
+                          className="text-[10px] font-bold text-amber-700 hover:text-amber-900 underline"
+                        >
+                          {isAr ? 'إعادة فتح' : 'Rouvrir'}
+                        </button>
                       </span>
                     ) : rec.date_rappel ? (
                       <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-md">
