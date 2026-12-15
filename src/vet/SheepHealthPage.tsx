@@ -262,33 +262,21 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
 
     const createdId = await db.health_records.add(newRecord);
 
-    // Clôturer uniquement le rappel précédent concerné (JAMAIS l'intervention qu'on vient de créer)
-    const existingForAnimal = await db.health_records
-      .where('animal_id')
-      .equals(animal.id)
-      .toArray();
-
-    const normalizedNewProduct = cleanProduit.toLowerCase();
-    for (const prev of existingForAnimal) {
-      if (!prev.id || prev.id === createdId || !prev.date_rappel || prev.rappel_clos) continue;
-
-      if (closingReminderId !== null) {
-        if (prev.id === closingReminderId) {
-          await db.health_records.update(prev.id, {
-            rappel_clos: true,
-            rappel_clos_date: cleanDate
-          });
-        }
-        continue;
-      }
-
-      const isMatchingFollowUp =
-        prev.type === actionType &&
-        prev.produit.trim().toLowerCase() === normalizedNewProduct &&
-        prev.date_intervention <= cleanDate;
-
-      if (isMatchingFollowUp) {
-        await db.health_records.update(prev.id, {
+    // Clôture automatique réservée uniquement au bouton « Enregistrer le rappel »,
+    // avec vérification stricte du type de soin et du produit.
+    // L'ajout classique enregistre simplement le soin sans solder aucun rappel.
+    if (closingReminderId !== null && closingReminderId !== createdId) {
+      const target = await db.health_records.get(closingReminderId);
+      if (
+        target &&
+        target.id &&
+        target.animal_id === animal.id &&
+        target.date_rappel &&
+        !target.rappel_clos &&
+        target.type === actionType &&
+        target.produit.trim().toLowerCase() === cleanProduit.toLowerCase()
+      ) {
+        await db.health_records.update(target.id, {
           rappel_clos: true,
           rappel_clos_date: cleanDate
         });
