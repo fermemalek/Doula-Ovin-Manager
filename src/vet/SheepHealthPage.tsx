@@ -58,6 +58,14 @@ const addDaysToIsoDate = (isoDate: string, days: number): string => {
   return `${y}-${m}-${day}`;
 };
 
+const getLocalTodayYmd = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 const QUICK_DELAYS = [7, 15, 20, 30, 180];
 
 export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
@@ -78,7 +86,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   });
   const [gestationSaved, setGestationSaved] = useState(false);
   const [showDeathModal, setShowDeathModal] = useState(false);
-  const [deathDate, setDeathDate] = useState(new Date().toISOString().split('T')[0]);
+  const [deathDate, setDeathDate] = useState(() => getLocalTodayYmd());
   const [deathCause, setDeathCause] = useState('');
   const [deathError, setDeathError] = useState<string | null>(null);
   const [records, setRecords] = useState<HealthRecord[]>([]);
@@ -455,7 +463,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     }
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalTodayYmd();
   // Uniquement les rappels ouverts (non soldés)
   const upcomingReminders = records
     .filter(r => r.date_rappel && !r.rappel_clos)

@@ -144,35 +144,55 @@ export const GrowthTrackingView = () => {
       return;
     }
 
-    // 4. Sauvegarde ciblée de P0, P30, P90 uniquement (sans toucher aux pesées de type 'controle')
-    const upsertOrDeletePesee = async (
-      existing: Pesee | undefined,
-      type: 'P0' | 'P30' | 'P90',
-      poids: number | null,
-      datePesee: string
-    ) => {
-      if (poids !== null) {
-        if (existing?.id !== undefined) {
-          await db.pesees.update(existing.id, { poids, date_pesee: datePesee });
-        } else {
-          await db.pesees.add({
-            animal_id: selectedAgneau.id,
-            date_pesee: datePesee,
-            poids,
-            type_pesee: type
-          });
-        }
-      } else if (existing?.id !== undefined) {
-        await db.pesees.delete(existing.id);
+    // 4. Sauvegarde atomique ciblée de P0, P30, P90 uniquement, après relecture du statut EN VIGUEUR
+    let blockedByDeath = false;
+    await db.transaction('rw', db.animals, db.pesees, async () => {
+      const freshAnimal = await db.animals.get(selectedAgneau.id);
+      if (!freshAnimal || freshAnimal.statut === 'decede') {
+        blockedByDeath = true;
+        return;
       }
-    };
 
-    await upsertOrDeletePesee(existingP0, 'P0', p0Val, dateP0);
-    await upsertOrDeletePesee(existingP30, 'P30', p30Val, dateP30);
-    await upsertOrDeletePesee(existingP90, 'P90', p90Val, dateP90);
+      const freshPesees = await db.pesees.where('animal_id').equals(selectedAgneau.id).toArray();
+      const liveP0 = freshPesees.find(p => p.type_pesee === 'P0');
+      const liveP30 = freshPesees.find(p => p.type_pesee === 'P30');
+      const liveP90 = freshPesees.find(p => p.type_pesee === 'P90');
 
-    if (p0Val !== null) {
-      await db.animals.update(selectedAgneau.id, { poids_initial: p0Val });
+      const upsertOrDeletePesee = async (
+        existing: Pesee | undefined,
+        type: 'P0' | 'P30' | 'P90',
+        poids: number | null,
+        datePesee: string
+      ) => {
+        if (poids !== null) {
+          if (existing?.id !== undefined) {
+            await db.pesees.update(existing.id, { poids, date_pesee: datePesee });
+          } else {
+            await db.pesees.add({
+              animal_id: selectedAgneau.id,
+              date_pesee: datePesee,
+              poids,
+              type_pesee: type
+            });
+          }
+        } else if (existing?.id !== undefined) {
+          await db.pesees.delete(existing.id);
+        }
+      };
+
+      await upsertOrDeletePesee(liveP0, 'P0', p0Val, dateP0);
+      await upsertOrDeletePesee(liveP30, 'P30', p30Val, dateP30);
+      await upsertOrDeletePesee(liveP90, 'P90', p90Val, dateP90);
+
+      if (p0Val !== null) {
+        await db.animals.update(selectedAgneau.id, { poids_initial: p0Val });
+      }
+    });
+
+    if (blockedByDeath) {
+      alert("Action refusée : cet animal a été déclaré décédé.");
+      closeAndRefresh();
+      return;
     }
 
     // 5. Si P0 + P30 + P90 complets : calculer la recommandation SANS modifier le statut automatiquement
@@ -193,7 +213,18 @@ export const GrowthTrackingView = () => {
 
   const handleConfirmRouting = async () => {
     if (!selectedAgneau || !routingResult) return;
-    await db.animals.update(selectedAgneau.id, { statut: routingResult.route });
+    let blockedByDeath = false;
+    await db.transaction('rw', db.animals, async () => {
+      const freshAnimal = await db.animals.get(selectedAgneau.id);
+      if (!freshAnimal || freshAnimal.statut === 'decede') {
+        blockedByDeath = true;
+        return;
+      }
+      await db.animals.update(selectedAgneau.id, { statut: routingResult.route });
+    });
+    if (blockedByDeath) {
+      alert("Classement refusé : cet animal a été déclaré décédé.");
+    }
     closeAndRefresh();
   };
 
