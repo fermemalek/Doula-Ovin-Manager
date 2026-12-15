@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { db, type Animal } from './db';
 import { useLanguage } from './context/LanguageContext';
+import { AnimalObservationsSection } from './vet/AnimalObservationsSection';
 
 const getAgeText = (dateString: string | undefined, language: string): string => {
   if (!dateString) return language === 'ar' ? "العمر غير محدد" : "Âge N/C";
@@ -385,6 +386,9 @@ export const StockList = () => {
                 <label className="block text-xs font-bold text-gray-500 mb-1">Signes Particuliers</label>
                 <textarea value={editSignes} onChange={e => setEditSignes(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Signes distinctifs, santé, observations..." />
               </div>
+
+              {/* Remarques & Photos pour le Vétérinaire */}
+              <AnimalObservationsSection animalId={selectedAnimal.id} />
 
             </div>
 

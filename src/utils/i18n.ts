@@ -24,6 +24,7 @@ export const translations = {
     card_reminders: "التذكيرات",
     card_tasks: "المهام اليومية",
     card_stats: "الإحصائيات",
+    card_observations: "الملاحظات",
 
     // Main Buttons
     btn_purchase: "شراء جديد",
@@ -152,6 +153,7 @@ export const translations = {
     card_reminders: "Rappels",
     card_tasks: "Tâches",
     card_stats: "Statistiques",
+    card_observations: "Observations",
 
     // Main Buttons
     btn_purchase: "Nouvel Achat",

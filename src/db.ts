@@ -169,6 +169,16 @@ export interface TaskLog {
   responsable?: string;
 }
 
+export interface VetObservation {
+  id?: number;
+  animal_id: string;
+  date_observation: string;
+  remarque: string;
+  photo?: string;
+  transmis_vet: boolean;
+  date_transmission?: string;
+}
+
 export interface ReminderOverride {
   id: string; // `${animal_id}-35h` | `${animal_id}-P30` | `${animal_id}-P90`
   animal_id: string;
@@ -187,6 +197,7 @@ export class DoulaDB extends Dexie {
   reminder_overrides!: Table<ReminderOverride>;
   farm_tasks!: Table<FarmTask>;
   task_logs!: Table<TaskLog>;
+  vet_observations!: Table<VetObservation>;
 
   constructor() {
     super('DoulaOvinDB');
@@ -232,6 +243,20 @@ export class DoulaDB extends Dexie {
       reminder_overrides: 'id, animal_id',
       farm_tasks: '++id, categorie, prochaine_echeance, actif',
       task_logs: '++id, task_key, source, source_id, statut, date_action'
+    });
+    // Version 11 : remarques et photos d'observation pour le vétérinaire
+    this.version(11).stores({
+      animals: 'id, origine, statut, id_mere, etat_sante',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id',
+      health_records: '++id, animal_id, type, date_intervention, date_rappel',
+      reminder_overrides: 'id, animal_id',
+      farm_tasks: '++id, categorie, prochaine_echeance, actif',
+      task_logs: '++id, task_key, source, source_id, statut, date_action',
+      vet_observations: '++id, animal_id, date_observation, transmis_vet'
     });
   }
 }

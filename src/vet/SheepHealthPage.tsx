@@ -24,6 +24,7 @@ import {
   type HealthActionType
 } from '../db';
 import { useLanguage } from '../context/LanguageContext';
+import { AnimalObservationsSection } from './AnimalObservationsSection';
 
 interface SheepHealthPageProps {
   animal: Animal;
@@ -549,6 +550,9 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             className="w-full border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-[#2C5E43] bg-slate-50/50"
           />
         </section>
+
+        {/* 3b. Remarques & Photos pour la visite du vétérinaire */}
+        <AnimalObservationsSection animalId={animal.id} />
 
         {/* 4. Add Treatment Button */}
         <button

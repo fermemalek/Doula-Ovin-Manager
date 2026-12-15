@@ -13,10 +13,11 @@ import { FormulaFactory } from './nutrition/FormulaFactory';
 import { DailyTasksView } from './DailyTasksView';
 import { VetSpaceView } from './vet/VetSpaceView';
 import { StatsView } from './StatsView';
+import { ObservationsView } from './vet/ObservationsView';
 
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 
-type ViewType = 'home' | 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats';
+type ViewType = 'home' | 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations';
 
 export default function App() {
   return (
@@ -145,6 +146,10 @@ function MainApp() {
 
   if (currentView === 'stats') {
     return <StatsView onBack={() => setCurrentView('home')} />;
+  }
+
+  if (currentView === 'observations') {
+    return <ObservationsView onBack={() => setCurrentView('home')} />;
   }
 
   // Vue par défaut : l'Accueil
