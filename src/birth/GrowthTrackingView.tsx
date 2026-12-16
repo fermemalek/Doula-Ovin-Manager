@@ -1,36 +1,60 @@
 // src/birth/GrowthTrackingView.tsx
-import { useState, useEffect } from 'react';
-import { db, type Animal, type Pesee } from '../db';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { db, type Animal, type Lot, type Pesee } from '../db';
 import { calculateGrowthAndRoute, type GrowthResult } from '../utils/growthEngine';
+import {
+  confirmGrowthReclassificationAtomic,
+  findAnimalCurrentLot,
+  isLotCompatibleWithRoute
+} from '../utils/growthRouting';
+import { getAnimalDisplayTag } from '../utils/earTag';
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const MIN_DAYS_FOR_P30 = 15;
 const MIN_DAYS_FOR_P90 = 60;
 const MIN_DAYS_BETWEEN_P30_P90 = 30;
 
-export const GrowthTrackingView = () => {
+interface GrowthTrackingViewProps {
+  initialAnimalId?: string;
+  initialFocusPesee?: 'P30' | 'P90';
+  onConsumeInitialTarget?: () => void;
+}
+
+export const GrowthTrackingView = ({
+  initialAnimalId,
+  initialFocusPesee,
+  onConsumeInitialTarget
+}: GrowthTrackingViewProps) => {
   const [agneaux, setAgneaux] = useState<(Animal & { pesees: Pesee[] })[]>([]);
   const [selectedAgneau, setSelectedAgneau] = useState<(Animal & { pesees: Pesee[] }) | null>(null);
+  const [focusedPesee, setFocusedPesee] = useState<'P30' | 'P90' | null>(null);
+  const [missingAnimalNotice, setMissingAnimalNotice] = useState<string | null>(null);
   const [editP0, setEditP0] = useState('');
   const [editP30, setEditP30] = useState('');
   const [editP90, setEditP90] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [routingResult, setRoutingResult] = useState<GrowthResult | null>(null);
+  const [currentLotSnapshot, setCurrentLotSnapshot] = useState<Lot | null>(null);
+  const [expectedStatutSnapshot, setExpectedStatutSnapshot] = useState<Animal['statut']>('stock');
 
-  const handleSelectAgneau = (a: Animal & { pesees: Pesee[] }) => {
-    setSelectedAgneau(a);
-    setEditP0(a.pesees.find(p => p.type_pesee === 'P0')?.poids?.toString() || '');
-    setEditP30(a.pesees.find(p => p.type_pesee === 'P30')?.poids?.toString() || '');
-    setEditP90(a.pesees.find(p => p.type_pesee === 'P90')?.poids?.toString() || '');
-    setErrorMsg(null);
-    setRoutingResult(null);
-  };
+  const p30InputRef = useRef<HTMLInputElement | null>(null);
+  const p90InputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const openAgneauSheet = useCallback(
+    (a: Animal & { pesees: Pesee[] }, focusTarget: 'P30' | 'P90' | null = null) => {
+      setSelectedAgneau(a);
+      setFocusedPesee(focusTarget);
+      setEditP0(a.pesees.find(p => p.type_pesee === 'P0')?.poids?.toString() || '');
+      setEditP30(a.pesees.find(p => p.type_pesee === 'P30')?.poids?.toString() || '');
+      setEditP90(a.pesees.find(p => p.type_pesee === 'P90')?.poids?.toString() || '');
+      setErrorMsg(null);
+      setRoutingResult(null);
+      setCurrentLotSnapshot(null);
+    },
+    []
+  );
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const [allAgneaux, allPesees] = await Promise.all([
       db.animals.where('origine').equals('naissance').toArray(),
       db.pesees.toArray()
@@ -44,7 +68,48 @@ export const GrowthTrackingView = () => {
     }));
 
     setAgneaux(agneauxWithPesees);
-  };
+    return agneauxWithPesees;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      const list = await loadData();
+      if (!active || !initialAnimalId) return;
+
+      const found = list.find(a => a.id === initialAnimalId);
+      if (found) {
+        setMissingAnimalNotice(null);
+        openAgneauSheet(found, initialFocusPesee || null);
+      } else {
+        // Vérifier si l'animal existe encore en base (ex. origine différente ou supprimé)
+        const raw = await db.animals.get(initialAnimalId);
+        if (!raw) {
+          setMissingAnimalNotice(
+            `Animal introuvable (${initialAnimalId}) : cette fiche a peut-être été supprimée du troupeau.`
+          );
+        } else {
+          const pesees = await db.pesees.where('animal_id').equals(raw.id).toArray();
+          openAgneauSheet({ ...raw, pesees }, initialFocusPesee || null);
+        }
+      }
+      onConsumeInitialTarget?.();
+    };
+    init();
+    return () => {
+      active = false;
+    };
+  }, [initialAnimalId, initialFocusPesee, loadData, openAgneauSheet, onConsumeInitialTarget]);
+
+  // Auto-focus sur P30 ou P90 quand la fiche s'ouvre depuis un rappel
+  useEffect(() => {
+    if (!selectedAgneau || selectedAgneau.statut === 'decede' || routingResult) return;
+    const timer = window.setTimeout(() => {
+      if (focusedPesee === 'P30') p30InputRef.current?.focus();
+      if (focusedPesee === 'P90') p90InputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [selectedAgneau, focusedPesee, routingResult]);
 
   const getDaysSinceBirth = (dateString: string) => {
     const birth = new Date(dateString);
@@ -92,7 +157,6 @@ export const GrowthTrackingView = () => {
     const p30Val = trimmedP30 ? parseFloat(trimmedP30) : null;
     const p90Val = trimmedP90 ? parseFloat(trimmedP90) : null;
 
-    // 1. Validation des poids (refuser 0 ou négatifs)
     if (p0Val !== null && (isNaN(p0Val) || p0Val <= 0)) {
       setErrorMsg('Le poids P0 (naissance) doit être strictement supérieur à 0 kg.');
       return;
@@ -106,7 +170,6 @@ export const GrowthTrackingView = () => {
       return;
     }
 
-    // 2. Ordre logique des pesées
     if (p30Val !== null && p0Val === null) {
       setErrorMsg('Veuillez enregistrer le poids P0 (naissance) avant P30.');
       return;
@@ -116,7 +179,6 @@ export const GrowthTrackingView = () => {
       return;
     }
 
-    // 3. Validation des dates réelles et de l'âge minimal
     const nowIso = new Date().toISOString();
     const existingP0 = selectedAgneau.pesees.find(p => p.type_pesee === 'P0');
     const existingP30 = selectedAgneau.pesees.find(p => p.type_pesee === 'P30');
@@ -144,14 +206,16 @@ export const GrowthTrackingView = () => {
       return;
     }
 
-    // 4. Sauvegarde atomique ciblée de P0, P30, P90 uniquement, après relecture du statut EN VIGUEUR
+    // Sauvegarde atomique ciblée de P0, P30, P90 uniquement (indépendante du reclassement !)
     let blockedByDeath = false;
+    let freshStatut: Animal['statut'] = selectedAgneau.statut;
     await db.transaction('rw', db.animals, db.pesees, async () => {
       const freshAnimal = await db.animals.get(selectedAgneau.id);
       if (!freshAnimal || freshAnimal.statut === 'decede') {
         blockedByDeath = true;
         return;
       }
+      freshStatut = freshAnimal.statut;
 
       const freshPesees = await db.pesees.where('animal_id').equals(selectedAgneau.id).toArray();
       const liveP0 = freshPesees.find(p => p.type_pesee === 'P0');
@@ -190,12 +254,12 @@ export const GrowthTrackingView = () => {
     });
 
     if (blockedByDeath) {
-      alert("Action refusée : cet animal a été déclaré décédé.");
+      alert('Action refusée : cet animal a été déclaré décédé.');
       closeAndRefresh();
       return;
     }
 
-    // 5. Si P0 + P30 + P90 complets : calculer la recommandation SANS modifier le statut automatiquement
+    // Si P0 + P30 + P90 complets : calculer la recommandation et vérifier la compatibilité du lot actuel
     if (p0Val !== null && p30Val !== null && p90Val !== null) {
       const result = calculateGrowthAndRoute(
         p0Val,
@@ -204,6 +268,9 @@ export const GrowthTrackingView = () => {
         selectedAgneau.sexe as 'male' | 'femelle' | '',
         { dateP0, dateP30, dateP90 }
       );
+      const lot = await findAnimalCurrentLot(selectedAgneau.id);
+      setCurrentLotSnapshot(lot);
+      setExpectedStatutSnapshot(freshStatut);
       setRoutingResult(result);
     } else {
       alert('Pesées enregistrées avec succès !');
@@ -213,24 +280,38 @@ export const GrowthTrackingView = () => {
 
   const handleConfirmRouting = async () => {
     if (!selectedAgneau || !routingResult) return;
-    let blockedByDeath = false;
-    await db.transaction('rw', db.animals, async () => {
-      const freshAnimal = await db.animals.get(selectedAgneau.id);
-      if (!freshAnimal || freshAnimal.statut === 'decede') {
-        blockedByDeath = true;
-        return;
-      }
-      await db.animals.update(selectedAgneau.id, { statut: routingResult.route });
+    setErrorMsg(null);
+
+    const outcome = await confirmGrowthReclassificationAtomic({
+      animalId: selectedAgneau.id,
+      targetRoute: routingResult.route,
+      expectedCurrentStatut: expectedStatutSnapshot,
+      expectedLotId: currentLotSnapshot?.id ?? null,
+      expectedLotEffectif: currentLotSnapshot?.effectif_N ?? null
     });
-    if (blockedByDeath) {
-      alert("Classement refusé : cet animal a été déclaré décédé.");
+
+    if (!outcome.ok) {
+      if (outcome.reason === 'deceased') {
+        alert('Classement refusé : cet animal a été déclaré décédé.');
+      } else if (outcome.reason === 'stale') {
+        alert(
+          "Classement bloqué : le statut ou le lot de cet animal a été modifié depuis l'affichage. L'écran va se rafraîchir."
+        );
+      } else {
+        alert('Animal introuvable.');
+      }
+      closeAndRefresh();
+      return;
     }
+
     closeAndRefresh();
   };
 
   const closeAndRefresh = () => {
     setSelectedAgneau(null);
+    setFocusedPesee(null);
     setRoutingResult(null);
+    setCurrentLotSnapshot(null);
     setErrorMsg(null);
     loadData();
   };
@@ -256,6 +337,10 @@ export const GrowthTrackingView = () => {
     ? getDaysSinceBirth(selectedAgneau.date_naissance || selectedAgneau.date_arrivee)
     : 0;
 
+  const isLotIncompatible =
+    Boolean(currentLotSnapshot && routingResult) &&
+    !isLotCompatibleWithRoute(currentLotSnapshot!.type, routingResult!.route);
+
   return (
     <div className="bg-gray-50 min-h-screen pb-8 relative">
       <header className="bg-[#2C5E43] text-white p-4 pl-14 sticky top-0 z-10 shadow-md">
@@ -264,6 +349,19 @@ export const GrowthTrackingView = () => {
       </header>
 
       <div className="p-4 space-y-3">
+        {missingAnimalNotice && (
+          <div className="bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold p-3.5 rounded-xl flex items-start justify-between gap-2">
+            <span>{missingAnimalNotice}</span>
+            <button
+              type="button"
+              onClick={() => setMissingAnimalNotice(null)}
+              className="font-black text-amber-700 px-1"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {agneaux.length === 0 ? (
           <p className="text-center text-gray-500 pt-10">Aucun agneau né sur l'exploitation.</p>
         ) : (
@@ -292,13 +390,13 @@ export const GrowthTrackingView = () => {
             return (
               <div
                 key={a.id}
-                onClick={() => handleSelectAgneau(a)}
+                onClick={() => openAgneauSheet(a)}
                 className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-gray-200 cursor-pointer active:bg-gray-50"
               >
                 <div className="flex justify-between items-start gap-2 mb-2">
                   <div className="min-w-0">
                     <p className="font-extrabold text-slate-800">
-                      {a.id}{' '}
+                      {getAnimalDisplayTag(a)}{' '}
                       <span className="text-xs text-gray-400 font-normal">
                         ({a.sexe === 'male' ? 'Mâle' : 'Femelle'})
                       </span>
@@ -335,7 +433,7 @@ export const GrowthTrackingView = () => {
       {selectedAgneau && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end">
           <div className="absolute inset-0 bg-black/40" onClick={closeAndRefresh}></div>
-          <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl max-h-[88vh] overflow-y-auto">
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
 
             {selectedAgneau.statut === 'decede' ? (
@@ -344,16 +442,15 @@ export const GrowthTrackingView = () => {
                 <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
                   Historique des Pesées (Lecture seule)
                 </h2>
-                <p className="text-center text-sm text-gray-500 mb-4">
-                  {selectedAgneau.id} • <span className="font-bold text-slate-700">Décédé</span>
+                <p className="text-center text-sm text-gray-500 mb-3">
+                  {getAnimalDisplayTag(selectedAgneau)} • <span className="font-bold text-slate-700">Décédé</span>
                   {selectedAgneau.date_deces ? ` le ${selectedAgneau.date_deces}` : ''}
                 </p>
 
-                {selectedAgneau.cause_deces && (
-                  <div className="bg-slate-100 text-slate-700 text-xs font-medium p-3 rounded-xl mb-4 text-center">
-                    Cause : {selectedAgneau.cause_deces}
-                  </div>
-                )}
+                <div className="bg-slate-100 text-slate-700 text-xs font-medium p-3 rounded-xl mb-4 text-center">
+                  Cet animal a été déclaré décédé : aucune nouvelle pesée ne peut être enregistrée.
+                  {selectedAgneau.cause_deces ? ` (Cause : ${selectedAgneau.cause_deces})` : ''}
+                </div>
 
                 <div className="bg-gray-50 p-4 rounded-xl mb-5 space-y-2 text-sm">
                   {selectedAgneau.pesees.length === 0 ? (
@@ -382,10 +479,10 @@ export const GrowthTrackingView = () => {
             ) : !routingResult ? (
               <>
                 <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
-                  Gestion des Pesées
+                  Gestion des Pesées{focusedPesee ? ` — ${focusedPesee}` : ''}
                 </h2>
                 <p className="text-center text-sm text-gray-500 mb-4">
-                  {selectedAgneau.id} • Âge : J+{selectedAgeDays}
+                  {getAnimalDisplayTag(selectedAgneau)} • Âge : J+{selectedAgeDays}
                 </p>
 
                 {errorMsg && (
@@ -411,30 +508,48 @@ export const GrowthTrackingView = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-gray-500 mb-1 text-center">
+                      <label
+                        className={`block text-[10px] font-bold mb-1 text-center ${
+                          focusedPesee === 'P30' ? 'text-[#2C5E43]' : 'text-gray-500'
+                        }`}
+                      >
                         P30 (≥ J+15)
                       </label>
                       <input
+                        ref={p30InputRef}
                         type="number"
                         step="0.1"
                         min="0.1"
                         value={editP30}
                         onChange={e => setEditP30(e.target.value)}
-                        className="w-full border border-gray-300 rounded-lg p-2.5 text-center text-sm font-bold bg-white focus:ring-2 focus:ring-[#2C5E43] outline-none"
+                        className={`w-full rounded-lg p-2.5 text-center text-sm font-bold bg-white focus:ring-2 focus:ring-[#2C5E43] outline-none ${
+                          focusedPesee === 'P30'
+                            ? 'border-2 border-[#2C5E43] ring-2 ring-emerald-200'
+                            : 'border border-gray-300'
+                        }`}
                         placeholder="--"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-gray-500 mb-1 text-center">
+                      <label
+                        className={`block text-[10px] font-bold mb-1 text-center ${
+                          focusedPesee === 'P90' ? 'text-[#2C5E43]' : 'text-gray-500'
+                        }`}
+                      >
                         P90 (≥ J+60)
                       </label>
                       <input
+                        ref={p90InputRef}
                         type="number"
                         step="0.1"
                         min="0.1"
                         value={editP90}
                         onChange={e => setEditP90(e.target.value)}
-                        className="w-full border border-gray-300 rounded-lg p-2.5 text-center text-sm font-bold bg-white focus:ring-2 focus:ring-[#2C5E43] outline-none"
+                        className={`w-full rounded-lg p-2.5 text-center text-sm font-bold bg-white focus:ring-2 focus:ring-[#2C5E43] outline-none ${
+                          focusedPesee === 'P90'
+                            ? 'border-2 border-[#2C5E43] ring-2 ring-emerald-200'
+                            : 'border border-gray-300'
+                        }`}
                         placeholder="--"
                       />
                     </div>
@@ -450,13 +565,13 @@ export const GrowthTrackingView = () => {
                 </button>
               </>
             ) : (
-              /* PROPOSITION DE CLASSEMENT AVEC VALIDATION MANUELLE */
+              /* PROPOSITION DE CLASSEMENT AVEC VÉRIFICATION DE COMPATIBILITÉ DU LOT */
               <>
                 <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
-                  Analyse de Croissance (Recommandation)
+                  Analyse de Croissance (P90 enregistrée)
                 </h2>
                 <p className="text-center text-xs text-gray-500 mb-4">
-                  Statut actuel conservé : <strong>{getStatutLabel(selectedAgneau.statut)}</strong>
+                  Statut actuel conservé : <strong>{getStatutLabel(expectedStatutSnapshot)}</strong>
                 </p>
 
                 <div className={`text-center p-5 rounded-2xl mb-4 ${routingResult.routeColor}`}>
@@ -464,7 +579,7 @@ export const GrowthTrackingView = () => {
                   <p className="text-xs opacity-90">{routingResult.routeDetails}</p>
                 </div>
 
-                <div className="bg-gray-50 p-4 rounded-xl space-y-2 mb-5 text-sm">
+                <div className="bg-gray-50 p-4 rounded-xl space-y-2 mb-4 text-sm">
                   <div className="flex justify-between">
                     <span>GMQ P0 → P30 ({routingResult.days1 ?? 30} j) :</span>
                     <b>{routingResult.gmq1} g/j</b>
@@ -481,13 +596,44 @@ export const GrowthTrackingView = () => {
                   </div>
                 </div>
 
+                {/* Information sur l'impact sur le lot actuel */}
+                {currentLotSnapshot && isLotIncompatible && (
+                  <div className="bg-amber-50 border border-amber-300 text-amber-900 p-3.5 rounded-xl mb-4 text-xs space-y-1">
+                    <p className="font-extrabold">
+                      ⚠️ Lot actuel incompatible : « {currentLotSnapshot.nom} » ({currentLotSnapshot.type})
+                    </p>
+                    <p>
+                      Si vous confirmez ce reclassement, l'animal sera retiré de ce lot : effectif{' '}
+                      <strong>
+                        {currentLotSnapshot.effectif_N} → {Math.max(0, currentLotSnapshot.effectif_N - 1)} tête(s)
+                      </strong>
+                      .
+                    </p>
+                    <p className="opacity-80">
+                      Il ne sera pas déplacé automatiquement vers un autre lot.
+                    </p>
+                  </div>
+                )}
+
+                {currentLotSnapshot && !isLotIncompatible && (
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-xl mb-4 text-xs font-semibold">
+                    ✓ Compatible avec le lot actuel « {currentLotSnapshot.nom} » : l'animal y restera affecté.
+                  </div>
+                )}
+
                 <div className="space-y-2.5">
                   <button
                     type="button"
                     onClick={handleConfirmRouting}
-                    className="w-full bg-[#2C5E43] hover:bg-[#245035] text-white font-bold py-3.5 rounded-xl shadow-md transition-colors"
+                    className={`w-full text-white font-bold py-3.5 rounded-xl shadow-md transition-colors ${
+                      isLotIncompatible
+                        ? 'bg-amber-600 hover:bg-amber-700'
+                        : 'bg-[#2C5E43] hover:bg-[#245035]'
+                    }`}
                   >
-                    Valider le classement : {getStatutLabel(routingResult.route)}
+                    {isLotIncompatible
+                      ? `Confirmer le classement (${getStatutLabel(routingResult.route)}) et retirer du lot`
+                      : `Valider le classement : ${getStatutLabel(routingResult.route)}`}
                   </button>
                   <button
                     type="button"

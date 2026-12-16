@@ -30,6 +30,7 @@ export default function App() {
 
 function MainApp() {
   const [currentView, setCurrentView] = useState<ViewType>('home');
+  const [growthTarget, setGrowthTarget] = useState<{ animalId: string; targetPesee: 'P30' | 'P90' } | null>(null);
   useAlarms(() => setCurrentView("reminders"));
   useEffect(() => {
     initCloudSync();
@@ -126,10 +127,14 @@ function MainApp() {
   if (currentView === 'growth') {
     return (
       <div className="relative">
-        <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
+        <button onClick={() => { setGrowthTarget(null); setCurrentView('home'); }} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <GrowthTrackingView />
+        <GrowthTrackingView
+          initialAnimalId={growthTarget?.animalId}
+          initialFocusPesee={growthTarget?.targetPesee}
+          onConsumeInitialTarget={() => setGrowthTarget(null)}
+        />
       </div>
     );
   }
@@ -139,7 +144,12 @@ function MainApp() {
         <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" style={{ transform: isRtl ? 'scaleX(-1)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <RemindersView />
+        <RemindersView
+          onOpenGrowthForAnimal={(animalId, targetPesee) => {
+            setGrowthTarget({ animalId, targetPesee });
+            setCurrentView('growth');
+          }}
+        />
       </div>
     );
   }

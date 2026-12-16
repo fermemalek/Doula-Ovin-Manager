@@ -12,7 +12,11 @@ const toLocalDatetimeInput = (iso: string): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-export const RemindersView = () => {
+interface RemindersViewProps {
+  onOpenGrowthForAnimal?: (animalId: string, targetPesee: 'P30' | 'P90') => void;
+}
+
+export const RemindersView = ({ onOpenGrowthForAnimal }: RemindersViewProps) => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -283,9 +287,23 @@ export const RemindersView = () => {
                     : r.type}
                 </span>
               </div>
-              <p className="text-xs font-semibold mt-2 opacity-75">
-                Échéance : {formatDueDate(r)}
-              </p>
+              <div className="flex items-center justify-between gap-2 mt-2">
+                <p className="text-xs font-semibold opacity-75">
+                  Échéance : {formatDueDate(r)}
+                </p>
+                {(r.type === 'P30' || r.type === 'P90') && onOpenGrowthForAnimal && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onOpenGrowthForAnimal(r.animal_id, r.type as 'P30' | 'P90');
+                    }}
+                    className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm hover:bg-[#245035] active:scale-95 transition-all flex-shrink-0"
+                  >
+                    Saisir la pesée
+                  </button>
+                )}
+              </div>
             </div>
           ))
         )}
@@ -326,6 +344,21 @@ export const RemindersView = () => {
             )}
 
             <div className="space-y-2">
+              {(selectedReminder.type === 'P30' || selectedReminder.type === 'P90') && onOpenGrowthForAnimal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = selectedReminder.animal_id;
+                    const targetType = selectedReminder.type as 'P30' | 'P90';
+                    setSelectedReminder(null);
+                    onOpenGrowthForAnimal(targetId, targetType);
+                  }}
+                  className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl hover:bg-emerald-800 transition-colors flex items-center justify-center gap-2"
+                >
+                  Saisir la pesée ({selectedReminder.type})
+                </button>
+              )}
+
               {!selectedReminder.isAdvanceReminder && (
                 <button
                   type="button"
