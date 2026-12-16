@@ -27,6 +27,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { AnimalObservationsSection } from './AnimalObservationsSection';
 import { computeExpectedLambingDate, getCurrentGestationMonths, getDaysUntilLambing } from '../utils/gestation';
 import { declareAnimalDeceased } from '../utils/animalLifecycle';
+import { getAnimalDisplayTag } from '../utils/earTag';
 
 interface SheepHealthPageProps {
   animal: Animal;
@@ -490,7 +491,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             <p className="text-[11px] uppercase tracking-wider text-green-100 font-bold">
               {t('vet_sheet_title')}
             </p>
-            <h1 className="text-lg font-extrabold truncate">{animal.id}</h1>
+            <h1 className="text-lg font-extrabold truncate">{getAnimalDisplayTag(animal)}</h1>
           </div>
           <span
             className={`text-xs font-extrabold px-2.5 py-1 rounded-full ${
@@ -863,7 +864,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             className="relative bg-white rounded-t-3xl p-5 shadow-2xl space-y-4"
           >
             <h3 className="text-base font-extrabold text-slate-800 text-center">
-              Déclarer le décès — {animal.id}
+              Déclarer le décès — {getAnimalDisplayTag(animal)}
             </h3>
             <p className="text-xs text-slate-500 text-center">
               L'animal sera retiré du cheptel vivant, de son lot et tous ses rappels (P30/P90, vétérinaire, gestation) seront clôturés.

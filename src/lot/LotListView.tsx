@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { db, type Lot, type Animal } from '../db';
 import { LotRationSolver } from './LotRationSolver';
+import { getAnimalDisplayTag } from '../utils/earTag';
 
 export const LotListView = () => {
   const [lots, setLots] = useState<Lot[]>([]);
@@ -199,7 +200,7 @@ export const LotListView = () => {
               {animauxDuLot.map(a => (
                 <div key={a.id} className="flex justify-between items-center bg-white border border-gray-100 p-2 rounded-lg">
                   <div>
-                    <p className="font-bold text-sm text-slate-800">{a.id}</p>
+                    <p className="font-bold text-sm text-slate-800">{getAnimalDisplayTag(a)}</p>
                     <p className="text-[10px] text-gray-500">{a.race} • {a.poids_initial} kg</p>
                   </div>
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.sexe === 'male' ? 'bg-blue-100 text-blue-700' : a.sexe === 'femelle' ? 'bg-pink-100 text-pink-700' : 'bg-gray-100 text-gray-500'}`}>

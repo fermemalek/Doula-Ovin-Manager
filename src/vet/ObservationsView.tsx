@@ -15,6 +15,7 @@ import {
 import { db, type Animal, type VetObservation } from '../db';
 import { useLanguage } from '../context/LanguageContext';
 import { readAndCompressImage } from '../utils/imageHelper';
+import { getAnimalDisplayTag } from '../utils/earTag';
 
 interface ObservationsViewProps {
   onBack: () => void;
@@ -73,7 +74,10 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
     if (filter === 'sent' && !o.transmis_vet) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
+      const animal = animalMap.get(o.animal_id);
+      const displayTag = animal ? getAnimalDisplayTag(animal).toLowerCase() : '';
       return (
+        displayTag.includes(q) ||
         o.animal_id.toLowerCase().includes(q) ||
         o.remarque.toLowerCase().includes(q)
       );
@@ -303,7 +307,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-extrabold text-sm text-slate-900">
-                          {obs.animal_id}
+                          {animal ? getAnimalDisplayTag(animal) : obs.animal_id}
                         </span>
                         {animal && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
@@ -420,7 +424,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                   <option value="">Sélectionner un animal</option>
                   {animals.map(a => (
                     <option key={a.id} value={a.id}>
-                      {a.id} ({a.sexe === 'femelle' ? 'Brebis' : 'Mâle'} • {a.race || 'Race N/C'})
+                      {getAnimalDisplayTag(a)} ({a.sexe === 'femelle' ? 'Brebis' : 'Mâle'} • {a.race || 'Race N/C'})
                     </option>
                   ))}
                 </select>

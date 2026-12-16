@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { db, type Animal } from '../db';
 import { calculateAnimalNeeds } from '../purchase/inraEngine';
+import { getAnimalDisplayTag } from '../utils/earTag';
 
 const calculateAgeInMonths = (dateString: string | undefined): number => {
   if (!dateString) return 0;
@@ -241,7 +242,7 @@ export const CreateLotForm = () => {
                       />
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-800 text-sm">{a.id}</span>
+                          <span className="font-bold text-slate-800 text-sm">{getAnimalDisplayTag(a)}</span>
                           {a.sexe === 'male' && <span className="text-[10px] bg-blue-100 text-blue-700 px-1 py-0.2 rounded font-bold">Mâle</span>}
                           {a.sexe === 'femelle' && <span className="text-[10px] bg-pink-100 text-pink-700 px-1 py-0.2 rounded font-bold">Femelle</span>}
                           {!a.sexe && <span className="text-[10px] bg-gray-100 text-gray-700 px-1 py-0.2 rounded font-bold">Non défini</span>}

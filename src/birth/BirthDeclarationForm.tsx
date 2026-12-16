@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { db, type Animal } from '../db';
 import { genererChronoAutomatique } from '../utils/chrono';
 import { useLanguage } from '../context/LanguageContext';
+import { findAnimalByEarTag, getAnimalDisplayTag, normalizeEarTag } from '../utils/earTag';
 
 const UNKNOWN_MOTHER_VALUE = '__INCONNUE__';
 
@@ -142,13 +143,13 @@ export const BirthDeclarationForm = () => {
       return;
     }
 
-    const idAgneau = `${anneeAgneau.trim()}-${wilayaAgneau.trim()}-${cleanChrono}`;
-    const existant = await db.animals.get(idAgneau);
+    const idAgneau = normalizeEarTag(`${anneeAgneau.trim()}-${wilayaAgneau.trim()}-${cleanChrono}`);
+    const existant = await findAnimalByEarTag(idAgneau);
     if (existant) {
       setErrorMsg(
         isAr
           ? `الرقم التسلسلي ${idAgneau} موجود بالفعل في القطيع.`
-          : `Le matricule ${idAgneau} existe déjà dans le troupeau.`
+          : `Le numéro de boucle ${idAgneau} existe déjà dans le troupeau.`
       );
       return;
     }
@@ -253,7 +254,7 @@ export const BirthDeclarationForm = () => {
                 <option value={UNKNOWN_MOTHER_VALUE}>Mère inconnue</option>
                 {meresList.map(a => (
                   <option key={a.id} value={a.id}>
-                    {a.id} ({a.race || 'Race N/C'})
+                    {getAnimalDisplayTag(a)} ({a.race || 'Race N/C'})
                   </option>
                 ))}
               </select>
@@ -268,7 +269,7 @@ export const BirthDeclarationForm = () => {
                 <option value="">Sélectionner le père (optionnel)</option>
                 {peresList.map(a => (
                   <option key={a.id} value={a.id}>
-                    {a.id} ({a.race || 'Race N/C'})
+                    {getAnimalDisplayTag(a)} ({a.race || 'Race N/C'})
                   </option>
                 ))}
               </select>

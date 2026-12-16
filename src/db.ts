@@ -3,7 +3,8 @@ import Dexie, { type Table } from 'dexie';
 
 // Interface pour un Animal (Achat ou Naissance)
 export interface Animal {
-  id: string; // Le matricule AA-WW-CCCCC
+  id: string; // Identifiant interne immuable (clé primaire)
+  numero_boucle?: string; // Numéro de boucle modifiable (si différent de l'id d'origine)
   origine: 'achat' | 'naissance';
   id_mere?: string;
   id_pere?: string;

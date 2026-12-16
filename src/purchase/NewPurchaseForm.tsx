@@ -5,6 +5,7 @@ import { calculateAnimalNeeds } from './inraEngine';
 import { genererChronoAutomatique } from '../utils/chrono';
 import { useLanguage } from '../context/LanguageContext';
 import { computeExpectedLambingDate } from '../utils/gestation';
+import { findAnimalByEarTag, normalizeEarTag } from '../utils/earTag';
 
 export const NewPurchaseForm = () => {
   const { language, isRtl } = useLanguage();
@@ -99,14 +100,14 @@ export const NewPurchaseForm = () => {
       return;
     }
 
-    const idBoucleFinal = `${anneeMatricule.trim()}-${wilayaMatricule.trim()}-${cleanChrono}`;
+    const idBoucleFinal = normalizeEarTag(`${anneeMatricule.trim()}-${wilayaMatricule.trim()}-${cleanChrono}`);
 
-    const existant = await db.animals.get(idBoucleFinal);
+    const existant = await findAnimalByEarTag(idBoucleFinal);
     if (existant) {
       setErrorMsg(
         isAr
           ? `الرقم التسلسلي ${idBoucleFinal} موجود بالفعل في القطيع.`
-          : `Le matricule ${idBoucleFinal} existe déjà dans le troupeau.`
+          : `Le numéro de boucle ${idBoucleFinal} existe déjà dans le troupeau.`
       );
       return;
     }

@@ -1,5 +1,6 @@
 import { db, type ReminderOverride, type TaskLog } from './db';
 import { buildFeedingInstancesForDate } from './tasks/taskScheduler';
+import { getAnimalDisplayTag } from './utils/earTag';
 
 export interface Reminder {
   id: string;
@@ -40,6 +41,7 @@ export async function readReminders() {
 
     const livingAnimals = everyAnimal.filter(a => a.statut !== 'decede');
     const livingIds = new Set(livingAnimals.map(a => a.id));
+    const animalTagMap = new Map(everyAnimal.map(a => [a.id, getAnimalDisplayTag(a)]));
     const allAnimals = livingAnimals.filter(a => a.origine === 'naissance');
 
     const overrideMap = new Map<string, ReminderOverride>();
@@ -56,6 +58,8 @@ export async function readReminders() {
       const hasP30 = pesees.some(p => p.type_pesee === 'P30');
       const hasP90 = pesees.some(p => p.type_pesee === 'P90');
 
+      const animalTag = getAnimalDisplayTag(animal);
+
       // 1. Règle des 35 heures (Alerte Néonatale avec heure exacte)
       if (hasP0) {
         const id35h = `${animal.id}-35h`;
@@ -71,7 +75,7 @@ export async function readReminders() {
               id: id35h,
               animal_id: animal.id,
               type: 'T+35h',
-              title: `Contrôle T+35h — ${animal.id}`,
+              title: `Contrôle T+35h — ${animalTag}`,
               dueDate: deadline35h.toISOString(),
               status: diffHours < 0 ? 'overdue' : 'urgent',
               joursRestants: Math.floor(diffHours / 24),
@@ -100,7 +104,7 @@ export async function readReminders() {
             id: idP30,
             animal_id: animal.id,
             type: 'P30',
-            title: `Pesée P30 - ${animal.id}`,
+            title: `Pesée P30 - ${animalTag}`,
             dueDate: dateP30.toISOString(),
             status,
             joursRestants: diffDays
@@ -127,7 +131,7 @@ export async function readReminders() {
             id: idP90,
             animal_id: animal.id,
             type: 'P90',
-            title: `Pesée P90 - ${animal.id}`,
+            title: `Pesée P90 - ${animalTag}`,
             dueDate: dateP90.toISOString(),
             status,
             joursRestants: diffDays
@@ -152,7 +156,7 @@ export async function readReminders() {
         id: `vet-${rec.id}`,
         animal_id: rec.animal_id,
         type: 'VET',
-        title: `Rappel ${rec.produit} — ${rec.animal_id}`,
+        title: `Rappel ${rec.produit} — ${animalTagMap.get(rec.animal_id) || rec.animal_id}`,
         dueDate: due.toISOString(),
         status,
         joursRestants: diffDays,
@@ -272,6 +276,7 @@ export async function readReminders() {
     // 7. Rappels de gestation des brebis vivantes (terme à 6 mois + pré-rappel J-7)
     for (const ewe of livingAnimals) {
       if (ewe.sexe !== 'femelle' || !ewe.est_gestante || !ewe.date_agnelage_prevue) continue;
+      const eweTag = getAnimalDisplayTag(ewe);
       const due = new Date(`${ewe.date_agnelage_prevue}T08:30:00`);
       if (isNaN(due.getTime())) continue;
       const diffDays = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
@@ -284,7 +289,7 @@ export async function readReminders() {
         id: `gestation-${ewe.id}`,
         animal_id: ewe.id,
         type: 'GESTATION',
-        title: `Agnelage prévu (6 mois) — ${ewe.id}`,
+        title: `Agnelage prévu (6 mois) — ${eweTag}`,
         dueDate: due.toISOString(),
         status,
         joursRestants: diffDays
@@ -300,7 +305,7 @@ export async function readReminders() {
             id: preId,
             animal_id: ewe.id,
             type: 'GESTATION',
-            title: `Préparation agnelage (J-7) — ${ewe.id}`,
+            title: `Préparation agnelage (J-7) — ${eweTag}`,
             dueDate: preDue.toISOString(),
             status: preDue.getTime() <= now.getTime() ? 'urgent' : 'waiting',
             joursRestants: preDays,

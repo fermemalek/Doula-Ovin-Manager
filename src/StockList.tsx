@@ -4,6 +4,7 @@ import { useLanguage } from './context/LanguageContext';
 import { AnimalObservationsSection } from './vet/AnimalObservationsSection';
 import { computeExpectedLambingDate, getCurrentGestationMonths } from './utils/gestation';
 import { declareAnimalDeceased } from './utils/animalLifecycle';
+import { getAnimalDisplayTag, updateAnimalWithEarTagAtomic } from './utils/earTag';
 
 const getAgeText = (dateString: string | undefined, language: string): string => {
   if (!dateString) return language === 'ar' ? "العمر غير محدد" : "Âge N/C";
@@ -22,6 +23,7 @@ const getAgeText = (dateString: string | undefined, language: string): string =>
 export const StockList = () => {
   const { t, language } = useLanguage();
   const [animaux, setAnimaux] = useState<Animal[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
 
@@ -57,7 +59,7 @@ export const StockList = () => {
 
   const openDetails = (animal: Animal) => {
     setSelectedAnimal(animal);
-    setEditId(animal.id);
+    setEditId(getAnimalDisplayTag(animal));
     setEditSexe(animal.sexe);
     setEditOrigine(animal.origine);
     setEditRace(animal.race);
@@ -161,9 +163,8 @@ export const StockList = () => {
     }
 
     try {
-      // Données à enregistrer
-      const updatedData: Partial<Animal> = {
-        id: editId,
+      // Données à enregistrer (animals.id reste strictement immuable !)
+      const otherUpdates: Omit<Partial<Animal>, 'id' | 'numero_boucle'> = {
         sexe: editSexe as 'male' | 'femelle',
         origine: editOrigine,
         race: editRace,
@@ -187,35 +188,22 @@ export const StockList = () => {
         date_agnelage_prevue: dateAgnelagePrevue,
       };
 
-      if (editId !== selectedAnimal.id) {
-        // L'ID a changé: dans Dexie, "id" est la clé primaire. On doit supprimer l'ancien et insérer le nouveau.
-        const existant = await db.animals.get(editId);
-        if (existant) {
-          alert(`Erreur: Un animal avec le matricule ${editId} existe déjà.`);
-          return;
-        }
-        await db.animals.delete(selectedAnimal.id);
-        await db.animals.add({
-          ...selectedAnimal,
-          ...updatedData,
-          date_creation: selectedAnimal.date_creation || new Date().toISOString()
-        } as Animal);
-      } else {
-        // L'ID n'a pas changé: simple update
-        await db.animals.update(selectedAnimal.id, updatedData);
-      }
+      const updatedAnimal = await updateAnimalWithEarTagAtomic(
+        selectedAnimal.id,
+        editId,
+        otherUpdates
+      );
 
       // Mise à jour de la liste locale
-      const updatedList = animaux.map(a => 
-        a.id === selectedAnimal.id ? ({ ...a, ...updatedData } as Animal) : a
+      const updatedList = animaux.map(a =>
+        a.id === selectedAnimal.id ? updatedAnimal : a
       );
-      // Si le statut a changé et n'est plus "stock", on le retire de la liste du stock
       setAnimaux(updatedList.filter(a => a.statut === 'stock'));
       setSelectedAnimal(null);
       alert("Fiche mise à jour avec succès !");
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      alert("Erreur lors de la mise à jour.");
+      alert(error?.message || "Erreur lors de la mise à jour.");
     }
   };
 
@@ -223,11 +211,20 @@ export const StockList = () => {
 
   return (
     <div className="bg-gray-50 min-h-screen pb-8 relative">
-      <header className="bg-white border-b border-gray-200 p-4 sticky top-0 z-10">
-        <h1 className="text-xl font-bold text-gray-800">{t('stock_title')}</h1>
-        <p className="text-sm text-gray-500">
-          {language === 'ar' ? `${animaux.length} رأس في قائمة الانتظار` : `${animaux.length} animal${animaux.length > 1 ? 'x' : ''} en attente`}
-        </p>
+      <header className="bg-white border-b border-gray-200 p-4 pl-14 sticky top-0 z-10 space-y-2">
+        <div>
+          <h1 className="text-xl font-bold text-gray-800">{t('stock_title')}</h1>
+          <p className="text-sm text-gray-500">
+            {language === 'ar' ? `${animaux.length} رأس في قائمة الانتظار` : `${animaux.length} animal${animaux.length > 1 ? 'x' : ''} en attente`}
+          </p>
+        </div>
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder={t('stock_search_placeholder')}
+          className="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+        />
       </header>
 
       {animaux.length === 0 ? (
@@ -237,11 +234,22 @@ export const StockList = () => {
         </div>
       ) : (
         <div className="p-4 space-y-3">
-          {animaux.map((a) => (
+          {animaux
+            .filter(a => {
+              if (!searchQuery.trim()) return true;
+              const q = searchQuery.toLowerCase();
+              return (
+                getAnimalDisplayTag(a).toLowerCase().includes(q) ||
+                a.id.toLowerCase().includes(q) ||
+                (a.race || '').toLowerCase().includes(q) ||
+                (a.provenance || '').toLowerCase().includes(q)
+              );
+            })
+            .map((a) => (
             <div key={a.id} onClick={() => openDetails(a)} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-center cursor-pointer active:bg-gray-50 transition-colors">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-extrabold text-slate-800 text-sm">{a.id}</span>
+                  <span className="font-extrabold text-slate-800 text-sm">{getAnimalDisplayTag(a)}</span>
                   {a.sexe === 'male' && (
                     <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-bold">Mâle</span>
                   )}
@@ -280,14 +288,14 @@ export const StockList = () => {
           <div className="relative bg-white rounded-t-3xl p-5 space-y-4 shadow-2xl animate-slide-up max-h-[90vh] flex flex-col">
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto flex-shrink-0"></div>
             
-            <h2 className="text-base font-extrabold text-gray-800 text-center flex-shrink-0">Fiche de l'animal : {selectedAnimal.id}</h2>
+            <h2 className="text-base font-extrabold text-gray-800 text-center flex-shrink-0">Fiche de l'animal : {getAnimalDisplayTag(selectedAnimal)}</h2>
             
             <div className="overflow-y-auto space-y-4 pr-1 flex-1 pb-4">
               
-              {/* Matricule & Sexe */}
+              {/* Numéro de boucle & Sexe */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Matricule (ID) *</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Numéro de boucle *</label>
                   <input type="text" value={editId} onChange={e => setEditId(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                 </div>
                 <div>

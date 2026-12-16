@@ -12,6 +12,7 @@ import {
 import { db, type Animal, type HealthRecord, type HealthStatus } from '../db';
 import { useLanguage } from '../context/LanguageContext';
 import { SheepHealthPage } from './SheepHealthPage';
+import { getAnimalDisplayTag } from '../utils/earTag';
 
 interface VetSpaceViewProps {
   onBack: () => void;
@@ -102,10 +103,11 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
     if (statusFilter !== 'all' && currentStatus !== statusFilter) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
+      const matchTag = getAnimalDisplayTag(a).toLowerCase().includes(q);
       const matchId = a.id.toLowerCase().includes(q);
       const matchRace = (a.race || '').toLowerCase().includes(q);
       const matchNotes = (a.notes_sante || '').toLowerCase().includes(q);
-      return matchId || matchRace || matchNotes;
+      return matchTag || matchId || matchRace || matchNotes;
     }
     return true;
   });
@@ -281,7 +283,7 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
                   <div className="flex-1 min-w-0 space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-slate-800 text-sm">
-                        {animal.id}
+                        {getAnimalDisplayTag(animal)}
                       </span>
                       {animal.statut === 'decede' ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300">
