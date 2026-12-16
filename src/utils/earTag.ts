@@ -63,6 +63,9 @@ export const updateAnimalWithEarTagAtomic = async (
     if (!current) {
       throw new Error('Animal introuvable.');
     }
+    if (current.statut === 'decede') {
+      throw new Error('Modification refusée : cet animal a été déclaré décédé.');
+    }
 
     const all = await db.animals.toArray();
     const duplicate = all.find(

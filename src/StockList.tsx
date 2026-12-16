@@ -204,6 +204,10 @@ export const StockList = () => {
     } catch (error: any) {
       console.error(error);
       alert(error?.message || "Erreur lors de la mise à jour.");
+      // Rafraîchir la réserve au cas où l'animal aurait été déclaré décédé dans un autre onglet
+      const stock = await db.animals.where('statut').equals('stock').toArray();
+      setAnimaux(stock);
+      setSelectedAnimal(null);
     }
   };
 
