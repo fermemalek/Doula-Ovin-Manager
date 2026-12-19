@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { db, type Animal, type Lot } from './db';
 import { useLanguage } from './context/LanguageContext';
 import { AnimalObservationsSection } from './vet/AnimalObservationsSection';
+import { getCurrentGestationMonths } from './utils/gestation';
 import { declareAnimalDeceased } from './utils/animalLifecycle';
 import { getAnimalDisplayTag } from './utils/earTag';
 import { updateAnimalAndAssignLotAtomic } from './utils/lotAssignment';
@@ -51,7 +52,7 @@ export const StockList = () => {
   const [editIdPere, setEditIdPere] = useState('');
   const [editDateNaissance, setEditDateNaissance] = useState('');
   const [ageEnMois, setAgeEnMois] = useState('');
-  const [editStatut, setEditStatut] = useState<'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race' | 'decede'>('stock');
+  const [editStatut, setEditStatut] = useState<Animal['statut']>('stock');
   const [availableLots, setAvailableLots] = useState<Lot[]>([]);
   const [selectedTargetLotId, setSelectedTargetLotId] = useState<number | 'auto'>('auto');
   const [gestationForm, setGestationForm] = useState<GestationFormValue>(() => createInitialGestationFormValue());
