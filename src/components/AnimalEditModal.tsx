@@ -53,6 +53,9 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
   const [editDateNaissance, setEditDateNaissance] = useState(
     animal.date_naissance ? animal.date_naissance.slice(0, 10) : ''
   );
+  const [editDateSevrage, setEditDateSevrage] = useState(
+    animal.date_sevrage ? animal.date_sevrage.slice(0, 10) : ''
+  );
   const [editPoids, setEditPoids] = useState(String(animal.poids_initial ?? ''));
   const [editPrixAchat, setEditPrixAchat] = useState(
     animal.prix_achat !== undefined ? String(animal.prix_achat) : ''
@@ -199,6 +202,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
           race: editRace.trim() || animal.race,
           sexe: editSexe,
           date_naissance: editDateNaissance || undefined,
+          date_sevrage: editDateSevrage || undefined,
           poids_initial: poidsNum,
           prix_achat: editPrixAchat ? parseFloat(editPrixAchat) : undefined,
           provenance: editProvenance.trim() || undefined,
@@ -439,6 +443,19 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                     className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 mb-1">
+                  Date de sevrage (uniquement si sevrage réel effectué)
+                </label>
+                <input
+                  type="date"
+                  max={getTodayLocal()}
+                  value={editDateSevrage}
+                  onChange={e => setEditDateSevrage(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">

@@ -16,10 +16,11 @@ import { DailyTasksView } from './DailyTasksView';
 import { VetSpaceView } from './vet/VetSpaceView';
 import { StatsView } from './StatsView';
 import { ObservationsView } from './vet/ObservationsView';
+import { FeedStockAndBoardingView } from './stock/FeedStockAndBoardingView';
 
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 
-type ViewType = 'home' | 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations';
+type ViewType = 'home' | 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations' | 'feed-stock';
 
 export default function App() {
   return (
@@ -167,9 +168,14 @@ function MainApp() {
             setBirthMotherId(motherId);
             setCurrentView('naissance');
           }}
+          onOpenFeedStock={() => setCurrentView('feed-stock')}
         />
       </div>
     );
+  }
+
+  if (currentView === 'feed-stock') {
+    return <FeedStockAndBoardingView onBack={() => setCurrentView('home')} />;
   }
 
   if (currentView === 'vet') {

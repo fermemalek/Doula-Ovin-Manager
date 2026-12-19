@@ -1,11 +1,12 @@
 import { db, type ReminderOverride, type TaskLog } from './db';
 import { buildFeedingInstancesForDate } from './tasks/taskScheduler';
 import { getAnimalDisplayTag } from './utils/earTag';
+import { computeFeedAutonomy } from './stock/feedStockEngine';
 
 export interface Reminder {
   id: string;
   animal_id: string;
-  type: 'P30' | 'P90' | 'P0' | 'T+35h' | 'VET' | 'FEED' | 'FARM' | 'GESTATION';
+  type: 'P30' | 'P90' | 'P0' | 'T+35h' | 'VET' | 'FEED' | 'FARM' | 'GESTATION' | 'STOCK';
   title: string;
   dueDate: string;
   status: 'waiting' | 'urgent' | 'overdue' | 'done';
@@ -28,7 +29,19 @@ export async function readReminders() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const [everyAnimal, allPesees, allOverrides, allHealthRecords, allPlans, allLots, allFarmTasks, allTaskLogs] = await Promise.all([
+    const [
+      everyAnimal,
+      allPesees,
+      allOverrides,
+      allHealthRecords,
+      allPlans,
+      allLots,
+      allFarmTasks,
+      allTaskLogs,
+      allFeedProducts,
+      allFeedBatches,
+      allFeedMovements
+    ] = await Promise.all([
       db.animals.toArray(),
       db.pesees.toArray(),
       db.reminder_overrides.toArray(),
@@ -36,7 +49,10 @@ export async function readReminders() {
       db.feeding_plans.toArray(),
       db.lots.toArray(),
       db.farm_tasks.toArray(),
-      db.task_logs.toArray()
+      db.task_logs.toArray(),
+      db.feed_products.toArray(),
+      db.feed_stock_batches.toArray(),
+      db.feed_stock_movements.toArray()
     ]);
 
     const livingAnimals = everyAnimal.filter(
@@ -354,6 +370,31 @@ export async function readReminders() {
           isAdvanceReminder: offset < 0
         });
       }
+    }
+
+    // 8. Alertes rupture de stock alimentaire (seuil configurable, 7 jours par défaut, sans doublon)
+    for (const product of allFeedProducts) {
+      if (product.archive) continue;
+      const autonomy = computeFeedAutonomy({
+        product,
+        batches: allFeedBatches,
+        movements: allFeedMovements
+      });
+      if (!autonomy.alerteRupture) continue;
+      const stockReminderId = `stock-low-${product.id}`;
+      if (overrideMap.get(stockReminderId)?.deleted) continue;
+      const dueIso = autonomy.dateRupturePrevue
+        ? new Date(`${autonomy.dateRupturePrevue}T08:00:00`).toISOString()
+        : now.toISOString();
+      tempReminders.push({
+        id: stockReminderId,
+        animal_id: `stock:${product.id}`,
+        type: 'STOCK',
+        title: autonomy.message,
+        dueDate: dueIso,
+        status: autonomy.soldeActuel <= 0 ? 'overdue' : 'urgent',
+        joursRestants: autonomy.joursAutonomie ?? 0
+      });
     }
 
     // Trier par échéance réelle (les plus urgents / en retard d'abord)

@@ -9,7 +9,7 @@ import { computeHerdSummary, type HerdSummary } from './utils/herdCounts';
 import { formatHeadCount, formatLotCount } from './utils/pluralize';
 
 interface DashboardHomeProps {
-  onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations') => void;
+  onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations' | 'feed-stock') => void;
 }
 
 const ActionCard = ({ icon, label, count, countColor, onClick }: { 
@@ -346,6 +346,10 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           <button onClick={() => onOpenForm('formula-factory')} className="w-full bg-[#2C5E43] hover:bg-[#245035] active:bg-[#1a3b28] text-white rounded-2xl py-3.5 px-6 font-bold text-base shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
             {t('btn_formula_factory')}
+          </button>
+          <button onClick={() => onOpenForm('feed-stock')} className="w-full bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white rounded-2xl py-3.5 px-6 font-bold text-base shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+            {language === 'ar' ? 'مخزون الأعلاف والإيواء (البانسيون)' : 'Stocks Aliments & Pensions'}
           </button>
           <button onClick={() => onOpenForm('daily-tasks')} className="w-full bg-slate-800 hover:bg-slate-900 active:bg-black text-white rounded-2xl py-3.5 px-6 font-bold text-base shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>

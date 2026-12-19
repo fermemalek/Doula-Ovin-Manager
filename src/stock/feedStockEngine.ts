@@ -1,0 +1,548 @@
+// src/stock/feedStockEngine.ts
+import {
+  db,
+  type BoardingAllocationRecord,
+  type FeedBatchConsumptionSlice,
+  type FeedProductRecord,
+  type FeedStockBatchRecord,
+  type FeedStockMovementRecord
+} from '../db';
+import { addDaysYmd, diffDaysYmd, getTodayLocalYmd } from '../utils/gestation';
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+export const saveFeedProductAtomic = async (
+  product: Omit<FeedProductRecord, 'date_creation' | 'date_modification'> & {
+    date_creation?: string;
+    date_modification?: string;
+  }
+): Promise<FeedProductRecord> => {
+  if (!product.id.trim() || !product.nom.trim()) {
+    throw new Error('Identifiant et nom du produit alimentaire obligatoires.');
+  }
+  const nowIso = new Date().toISOString();
+  const existing = await db.feed_products.get(product.id.trim().toUpperCase());
+  const rec: FeedProductRecord = {
+    ...product,
+    id: product.id.trim().toUpperCase(),
+    seuil_alerte_jours: product.seuil_alerte_jours ?? 7,
+    date_creation: existing?.date_creation || product.date_creation || nowIso,
+    date_modification: nowIso
+  };
+  await db.feed_products.put(rec);
+  return rec;
+};
+
+export interface RecordFeedEntryInput {
+  batchId?: string;
+  productId: string;
+  typeEntree: 'achat' | 'inventaire_initial' | 'correction';
+  dateEntree: string; // YYYY-MM-DD
+  fournisseur?: string;
+  quantite: number; // Fractions de botte acceptées (ex: 2.5)
+  poidsParBotteKg?: number;
+  poidsBotteEstime?: boolean;
+  prixUnitaireDzd?: number; // Par kg ou par botte (undefined = à renseigner)
+  prixTotalDzd?: number; // Alternatif : calcule prixUnitaireDzd automatiquement
+  justificatif?: string;
+  motifCorrection?: string;
+  remplacerLotsAnterieursParInventaire?: boolean; // Évite de cumuler solde physique + achats déjà inclus
+  auteur?: string;
+}
+
+/**
+ * Enregistre un achat, un inventaire initial daté ou une correction motivée dans une transaction atomique.
+ * - Conserve le prix payé par lot séparément du prix de remplacement actuel.
+ * - Évite de cumuler un solde physique d'inventaire et les achats déjà inclus dans ce solde.
+ */
+export const recordFeedEntryAtomic = async (
+  input: RecordFeedEntryInput
+): Promise<{ batch: FeedStockBatchRecord; movement: FeedStockMovementRecord }> => {
+  if (!Number.isFinite(input.quantite) || input.quantite <= 0) {
+    throw new Error('La quantité doit être strictement positive.');
+  }
+  if (input.typeEntree === 'correction' && !input.motifCorrection?.trim()) {
+    throw new Error('Une correction de stock nécessite un motif obligatoire.');
+  }
+
+  const batchId =
+    input.batchId ||
+    `fbatch-${input.dateEntree}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const nowIso = new Date().toISOString();
+
+  return db.transaction(
+    'rw',
+    [db.feed_products, db.feed_stock_batches, db.feed_stock_movements],
+    async () => {
+      const product = await db.feed_products.get(input.productId);
+      if (!product) throw new Error('Produit alimentaire introuvable.');
+
+      let unitPrice = input.prixUnitaireDzd;
+      let totalPrice = input.prixTotalDzd;
+      if (unitPrice !== undefined && totalPrice === undefined) {
+        totalPrice = round2(unitPrice * input.quantite);
+      } else if (totalPrice !== undefined && unitPrice === undefined) {
+        unitPrice = round2(totalPrice / input.quantite);
+      }
+
+      // Si inventaire initial physique : marquer les lots antérieurs comme déjà inclus dans ce solde (0 double comptage)
+      if (
+        input.typeEntree === 'inventaire_initial' &&
+        input.remplacerLotsAnterieursParInventaire !== false
+      ) {
+        const priorBatches = await db.feed_stock_batches
+          .where('product_id')
+          .equals(product.id)
+          .filter(b => b.statut === 'actif' && b.date_entree <= input.dateEntree)
+          .toArray();
+        for (const pb of priorBatches) {
+          await db.feed_stock_batches.update(pb.id, {
+            quantite_restante: 0,
+            statut: 'inclus_inventaire',
+            inclus_dans_inventaire_id: batchId
+          });
+        }
+      }
+
+      const batch: FeedStockBatchRecord = {
+        id: batchId,
+        product_id: product.id,
+        type_entree: input.typeEntree,
+        date_entree: input.dateEntree,
+        fournisseur: input.fournisseur?.trim() || undefined,
+        quantite_initiale: round3(input.quantite),
+        quantite_restante: round3(input.quantite),
+        unite: product.unite_base,
+        poids_par_botte_kg: input.poidsParBotteKg,
+        poids_botte_estime: input.poidsBotteEstime,
+        prix_unitaire_dzd: unitPrice,
+        prix_total_dzd: totalPrice,
+        justificatif: input.justificatif?.trim() || undefined,
+        motif_correction: input.motifCorrection?.trim() || undefined,
+        statut: 'actif',
+        date_creation: nowIso
+      };
+
+      const movement: FeedStockMovementRecord = {
+        id: `mov-in-${batchId}`,
+        product_id: product.id,
+        type_mouvement:
+          input.typeEntree === 'inventaire_initial'
+            ? 'inventaire'
+            : input.typeEntree === 'correction'
+            ? 'correction'
+            : 'entree',
+        date_mouvement: input.dateEntree,
+        quantite: round3(input.quantite),
+        quantite_kg_equiv:
+          product.unite_base === 'kg'
+            ? round3(input.quantite)
+            : input.poidsParBotteKg
+            ? round3(input.quantite * input.poidsParBotteKg)
+            : undefined,
+        unite: product.unite_base,
+        cout_total_dzd: totalPrice,
+        cout_inconnu: totalPrice === undefined,
+        auteur: input.auteur?.trim() || undefined,
+        motif: input.motifCorrection?.trim() || input.fournisseur?.trim() || undefined,
+        date_creation: nowIso
+      };
+
+      await db.feed_stock_batches.add(batch);
+      await db.feed_stock_movements.add(movement);
+
+      return { batch, movement };
+    }
+  );
+};
+
+export interface IndividualShareInput {
+  animalId: string;
+  quantite: number;
+}
+
+export interface RecordFeedOutflowInput {
+  movementId?: string; // Clé d'idempotence anti double-clic / hors ligne
+  productId: string;
+  dateMouvement: string; // YYYY-MM-DD
+  quantite: number;
+  groupeLabel?: string;
+  lotId?: number;
+  beneficiaireAnimalIds: string[]; // Animaux effectivement servis
+  individualShares?: IndividualShareInput[]; // Si renseigné => mode 'mesuree', sinon ration égale ('estimee')
+  auteur?: string;
+  motif?: string;
+}
+
+/**
+ * Confirmation unique de sortie manuelle d'aliment :
+ * - Débite le stock réel en FIFO dans UNE SEULE transaction Dexie
+ * - Bloque doublons (idempotence) et stock insuffisant
+ * - Inscrit les parts figées des animaux en pension facturable dans la MÊME transaction
+ * - Ne facture JAMAIS un prêt gratuit ni un animal déjà restitué
+ */
+export const recordFeedOutflowAtomic = async (
+  input: RecordFeedOutflowInput
+): Promise<{
+  movement: FeedStockMovementRecord;
+  allocationsCreated: BoardingAllocationRecord[];
+  remainingStock: number;
+  alreadyExists: boolean;
+}> => {
+  if (!Number.isFinite(input.quantite) || input.quantite <= 0) {
+    throw new Error('La quantité distribuée doit être strictement positive.');
+  }
+  const uniqueBeneficiaries = Array.from(new Set((input.beneficiaireAnimalIds || []).filter(Boolean)));
+  const movementId =
+    input.movementId ||
+    `mov-out-${input.dateMouvement}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const nowIso = new Date().toISOString();
+
+  return db.transaction(
+    'rw',
+    [
+      db.feed_products,
+      db.feed_stock_batches,
+      db.feed_stock_movements,
+      db.animal_stays,
+      db.boarding_allocations
+    ],
+    async () => {
+      const existing = await db.feed_stock_movements.get(movementId);
+      if (existing) {
+        const activeBatches = await db.feed_stock_batches
+          .where('product_id')
+          .equals(input.productId)
+          .filter(b => b.statut === 'actif')
+          .toArray();
+        const rem = round3(activeBatches.reduce((s, b) => s + b.quantite_restante, 0));
+        return {
+          movement: existing,
+          allocationsCreated: [],
+          remainingStock: rem,
+          alreadyExists: true
+        };
+      }
+
+      const product = await db.feed_products.get(input.productId);
+      if (!product) throw new Error('Produit alimentaire introuvable.');
+
+      const activeBatches = (
+        await db.feed_stock_batches
+          .where('product_id')
+          .equals(product.id)
+          .filter(b => b.statut === 'actif' && b.quantite_restante > 0)
+          .toArray()
+      ).sort((a, b) => {
+        const d = a.date_entree.localeCompare(b.date_entree);
+        return d !== 0 ? d : a.date_creation.localeCompare(b.date_creation);
+      });
+
+      const available = round3(activeBatches.reduce((s, b) => s + b.quantite_restante, 0));
+      if (available + 1e-6 < input.quantite) {
+        throw new Error(
+          `Stock insuffisant pour « ${product.nom} » : disponible ${available} ${product.unite_base}, demandé ${input.quantite} ${product.unite_base}.`
+        );
+      }
+
+      // Débit FIFO sur les lots actifs
+      let toDebit = round3(input.quantite);
+      const slices: FeedBatchConsumptionSlice[] = [];
+      let totalCost = 0;
+      let costUnknown = false;
+      let totalKgEquiv = 0;
+      let hasKgEquiv = product.unite_base === 'kg';
+
+      for (const batch of activeBatches) {
+        if (toDebit <= 0) break;
+        const take = round3(Math.min(batch.quantite_restante, toDebit));
+        const nextRemaining = round3(batch.quantite_restante - take);
+        toDebit = round3(toDebit - take);
+
+        let sliceCost: number | undefined;
+        if (batch.prix_unitaire_dzd !== undefined) {
+          sliceCost = round2(take * batch.prix_unitaire_dzd);
+          totalCost = round2(totalCost + sliceCost);
+        } else {
+          costUnknown = true;
+        }
+
+        if (product.unite_base === 'kg') {
+          totalKgEquiv = round3(totalKgEquiv + take);
+        } else if (batch.poids_par_botte_kg) {
+          hasKgEquiv = true;
+          totalKgEquiv = round3(totalKgEquiv + take * batch.poids_par_botte_kg);
+        }
+
+        slices.push({
+          batch_id: batch.id,
+          quantite: take,
+          prix_unitaire_dzd: batch.prix_unitaire_dzd,
+          cout_dzd: sliceCost
+        });
+
+        await db.feed_stock_batches.update(batch.id, {
+          quantite_restante: nextRemaining,
+          statut: nextRemaining <= 0 ? 'epuise' : 'actif'
+        });
+      }
+
+      const movement: FeedStockMovementRecord = {
+        id: movementId,
+        product_id: product.id,
+        type_mouvement: 'sortie',
+        date_mouvement: input.dateMouvement,
+        quantite: round3(input.quantite),
+        quantite_kg_equiv: hasKgEquiv ? totalKgEquiv : undefined,
+        unite: product.unite_base,
+        groupe_label: input.groupeLabel?.trim() || undefined,
+        lot_id: input.lotId,
+        beneficiaire_animal_ids: uniqueBeneficiaries,
+        batch_slices: slices,
+        cout_total_dzd: costUnknown ? undefined : round2(totalCost),
+        cout_inconnu: costUnknown,
+        auteur: input.auteur?.trim() || undefined,
+        motif: input.motif?.trim() || undefined,
+        date_creation: nowIso
+      };
+
+      await db.feed_stock_movements.add(movement);
+
+      // Répartition figée des parts pour les animaux hébergés en pension facturable (dans la MÊME transaction !)
+      const allocationsCreated: BoardingAllocationRecord[] = [];
+      if (uniqueBeneficiaries.length > 0) {
+        const allStays = await db.animal_stays.toArray();
+        const activeStayByAnimal = new Map(
+          allStays
+            .filter(
+              s =>
+                s.statut_sejour === 'present' &&
+                s.date_entree <= input.dateMouvement &&
+                (!s.date_restitution || s.date_restitution >= input.dateMouvement)
+            )
+            .map(s => [s.animal_id, s])
+        );
+
+        const effectiveUnitPrice =
+          !costUnknown && input.quantite > 0 ? round2(totalCost / input.quantite) : undefined;
+        const shareMap = new Map(
+          (input.individualShares || []).map(sh => [sh.animalId, sh.quantite])
+        );
+        const isMeasured = Boolean(input.individualShares && input.individualShares.length > 0);
+        const equalShare = round3(input.quantite / uniqueBeneficiaries.length);
+
+        for (const aid of uniqueBeneficiaries) {
+          const stay = activeStayByAnimal.get(aid);
+          // Ne facturer UNIQUEMENT que les pensions facturables (jamais un prêt gratuit ni un animal restitué)
+          if (!stay || stay.accord_facturation !== 'facturable_pension') continue;
+
+          const qte = isMeasured ? round3(shareMap.get(aid) ?? 0) : equalShare;
+          if (qte <= 0) continue;
+
+          const alloc: BoardingAllocationRecord = {
+            id: `alloc-${movementId}-${aid}`,
+            movement_id: movementId,
+            product_id: product.id,
+            product_nom: product.nom,
+            date_imputation: input.dateMouvement,
+            proprietaire_nom: stay.proprietaire_nom,
+            animal_id: aid,
+            quantite: qte,
+            unite: product.unite_base,
+            quantite_kg_equiv: product.unite_base === 'kg' ? qte : undefined,
+            mode_mesure: isMeasured ? 'mesuree' : 'estimee',
+            prix_unitaire_fige_dzd: effectiveUnitPrice,
+            cout_fige_dzd:
+              effectiveUnitPrice !== undefined ? round2(qte * effectiveUnitPrice) : undefined,
+            est_annulee: false,
+            date_creation: nowIso
+          };
+          await db.boarding_allocations.add(alloc);
+          allocationsCreated.push(alloc);
+        }
+      }
+
+      const remainingStock = round3(available - input.quantite);
+      return { movement, allocationsCreated, remainingStock, alreadyExists: false };
+    }
+  );
+};
+
+/**
+ * Annule une sortie par mouvement inverse traçable (sans jamais effacer l'historique).
+ */
+export const reverseFeedOutflowAtomic = async (
+  movementId: string,
+  motif: string,
+  auteur?: string
+): Promise<FeedStockMovementRecord> => {
+  if (!motif.trim()) throw new Error("Le motif d'annulation est obligatoire.");
+  const nowIso = new Date().toISOString();
+
+  return db.transaction(
+    'rw',
+    [db.feed_stock_batches, db.feed_stock_movements, db.boarding_allocations],
+    async () => {
+      const orig = await db.feed_stock_movements.get(movementId);
+      if (!orig) throw new Error('Mouvement introuvable.');
+      if (orig.type_mouvement !== 'sortie') {
+        throw new Error('Seule une sortie peut être annulée par mouvement inverse.');
+      }
+      if (orig.est_annule) {
+        throw new Error('Ce mouvement a déjà été annulé.');
+      }
+
+      // Restituer exactement les quantités sur les lots d'origine
+      for (const slice of orig.batch_slices || []) {
+        const batch = await db.feed_stock_batches.get(slice.batch_id);
+        if (batch) {
+          await db.feed_stock_batches.update(batch.id, {
+            quantite_restante: round3(batch.quantite_restante + slice.quantite),
+            statut: 'actif'
+          });
+        }
+      }
+
+      await db.feed_stock_movements.update(orig.id, { est_annule: true });
+
+      // Marquer les imputations pension liées comme annulées
+      const linkedAllocs = await db.boarding_allocations
+        .where('movement_id')
+        .equals(orig.id)
+        .toArray();
+      for (const a of linkedAllocs) {
+        await db.boarding_allocations.update(a.id, { est_annulee: true });
+      }
+
+      const reversal: FeedStockMovementRecord = {
+        id: `mov-rev-${orig.id}`,
+        product_id: orig.product_id,
+        type_mouvement: 'annulation',
+        date_mouvement: getTodayLocalYmd(),
+        quantite: orig.quantite,
+        quantite_kg_equiv: orig.quantite_kg_equiv,
+        unite: orig.unite,
+        annule_mouvement_id: orig.id,
+        cout_total_dzd: orig.cout_total_dzd,
+        auteur: auteur?.trim() || undefined,
+        motif: motif.trim(),
+        date_creation: nowIso
+      };
+      await db.feed_stock_movements.add(reversal);
+      return reversal;
+    }
+  );
+};
+
+export interface FeedAutonomyEstimate {
+  productId: string;
+  productName: string;
+  unite: 'kg' | 'botte';
+  soldeActuel: number;
+  status: 'disponible' | 'indisponible';
+  sourceConso: 'historique' | 'reference_manuelle' | 'aucune';
+  periodeLabel?: string;
+  consoJour?: number;
+  joursAutonomie?: number;
+  seuilJours: number;
+  seuilQuantite?: number;
+  alerteRupture: boolean;
+  dateRupturePrevue?: string;
+  message: string;
+}
+
+/**
+ * Calcule l'autonomie réelle à partir des sorties quotidiennes confirmées (ou référence manuelle).
+ * - Affiche « estimation indisponible » si aucune base n'existe.
+ * - Déclenche `alerteRupture` dès que le solde est <= seuil (7j) OU que le prochain jour ferait passer sous le seuil.
+ */
+export const computeFeedAutonomy = (params: {
+  product: FeedProductRecord;
+  batches: FeedStockBatchRecord[];
+  movements: FeedStockMovementRecord[];
+  windowDays?: number;
+  todayYmd?: string;
+}): FeedAutonomyEstimate => {
+  const { product, batches, movements, windowDays = 14, todayYmd = getTodayLocalYmd() } = params;
+  const seuilJours = product.seuil_alerte_jours ?? 7;
+
+  const soldeActuel = round3(
+    batches
+      .filter(b => b.product_id === product.id && b.statut === 'actif')
+      .reduce((s, b) => s + b.quantite_restante, 0)
+  );
+
+  const windowStart = addDaysYmd(todayYmd, -(windowDays - 1));
+  const confirmedOutflows = movements.filter(
+    m =>
+      m.product_id === product.id &&
+      m.type_mouvement === 'sortie' &&
+      !m.est_annule &&
+      m.date_mouvement >= windowStart &&
+      m.date_mouvement <= todayYmd
+  );
+
+  let consoJour: number | undefined;
+  let sourceConso: FeedAutonomyEstimate['sourceConso'] = 'aucune';
+  let periodeLabel: string | undefined;
+
+  if (confirmedOutflows.length > 0) {
+    const dates = confirmedOutflows.map(m => m.date_mouvement).sort();
+    const spanDays = Math.max(1, diffDaysYmd(dates[0], dates[dates.length - 1]) + 1);
+    const totalOut = confirmedOutflows.reduce((s, m) => s + m.quantite, 0);
+    consoJour = round3(totalOut / spanDays);
+    sourceConso = 'historique';
+    periodeLabel =
+      spanDays === 1
+        ? `Basé sur le ${dates[0]}`
+        : `Basé sur ${spanDays} jour(s) (${dates[0]} → ${dates[dates.length - 1]})`;
+  } else if (
+    product.conso_reference_manuelle_kg_jour !== undefined &&
+    product.conso_reference_manuelle_kg_jour > 0
+  ) {
+    consoJour = round3(product.conso_reference_manuelle_kg_jour);
+    sourceConso = 'reference_manuelle';
+    periodeLabel = 'Consommation manuelle de référence';
+  }
+
+  if (!consoJour || consoJour <= 0) {
+    return {
+      productId: product.id,
+      productName: product.nom,
+      unite: product.unite_base,
+      soldeActuel,
+      status: 'indisponible',
+      sourceConso: 'aucune',
+      seuilJours,
+      alerteRupture: false,
+      message: 'Estimation indisponible (aucune sortie confirmée ni consommation de référence).'
+    };
+  }
+
+  const seuilQuantite = round3(consoJour * seuilJours);
+  const joursAutonomie = Math.floor(soldeActuel / consoJour);
+  // Alerte dès que le solde actuel est <= seuil OU que le prochain jour ferait passer sous le seuil !
+  const alerteRupture =
+    soldeActuel <= seuilQuantite || round3(soldeActuel - consoJour) < seuilQuantite;
+  const dateRupturePrevue = addDaysYmd(todayYmd, joursAutonomie);
+
+  return {
+    productId: product.id,
+    productName: product.nom,
+    unite: product.unite_base,
+    soldeActuel,
+    status: 'disponible',
+    sourceConso,
+    periodeLabel,
+    consoJour,
+    joursAutonomie,
+    seuilJours,
+    seuilQuantite,
+    alerteRupture,
+    dateRupturePrevue,
+    message: alerteRupture
+      ? `Alerte rupture stock « ${product.nom} » : ${soldeActuel} ${product.unite_base} restant(s) (seuil ${seuilJours} j = ${seuilQuantite} ${product.unite_base} à ${consoJour} ${product.unite_base}/j).`
+      : `Autonomie estimée : ${joursAutonomie} jour(s) (${soldeActuel} ${product.unite_base} à ${consoJour} ${product.unite_base}/j).`
+  };
+};

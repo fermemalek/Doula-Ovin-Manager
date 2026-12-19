@@ -1,0 +1,988 @@
+// src/stock/FeedStockAndBoardingView.tsx
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  db,
+  type Animal,
+  type AnimalStayRecord,
+  type BillingAgreement,
+  type BoardingAllocationRecord,
+  type FeedProductCategory,
+  type FeedProductRecord,
+  type FeedStockBatchRecord,
+  type FeedStockMovementRecord,
+  type Lot,
+  type OwnerSettlementRecord,
+  type OwnershipType
+} from '../db';
+import {
+  computeFeedAutonomy,
+  recordFeedEntryAtomic,
+  recordFeedOutflowAtomic,
+  reverseFeedOutflowAtomic,
+  saveFeedProductAtomic
+} from './feedStockEngine';
+import {
+  computeOwnerAccountStatement,
+  recordOwnerSettlementAtomic,
+  registerAnimalStayAtomic,
+  restituteAnimalStayAtomic,
+  type OwnerAccountStatement
+} from './boardingEngine';
+import { getTodayLocalYmd } from '../utils/gestation';
+import { getAnimalDisplayTag } from '../utils/earTag';
+
+interface FeedStockAndBoardingViewProps {
+  onBack: () => void;
+}
+
+const CATEGORY_LABELS: Record<FeedProductCategory, string> = {
+  paille: 'Paille (التبن)',
+  foin: 'Foin',
+  luzerne_seche: 'Luzerne sèche',
+  concentre: 'Concentré / Orge / Maïs',
+  melange_pret: 'Mélange prêt',
+  autre: 'Autre aliment'
+};
+
+export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> = ({ onBack }) => {
+  const [tab, setTab] = useState<'stocks' | 'sorties' | 'pensions'>('stocks');
+  const [products, setProducts] = useState<FeedProductRecord[]>([]);
+  const [batches, setBatches] = useState<FeedStockBatchRecord[]>([]);
+  const [movements, setMovements] = useState<FeedStockMovementRecord[]>([]);
+  const [stays, setStays] = useState<AnimalStayRecord[]>([]);
+  const [allocations, setAllocations] = useState<BoardingAllocationRecord[]>([]);
+  const [settlements, setSettlements] = useState<OwnerSettlementRecord[]>([]);
+  const [animals, setAnimals] = useState<Animal[]>([]);
+  const [lots, setLots] = useState<Lot[]>([]);
+  const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Formulaire nouveau produit
+  const [showProductForm, setShowProductForm] = useState(false);
+  const [prodNom, setProdNom] = useState('');
+  const [prodNomAr, setProdNomAr] = useState('');
+  const [prodCat, setProdCat] = useState<FeedProductCategory>('concentre');
+  const [prodUnite, setProdUnite] = useState<'kg' | 'botte'>('kg');
+  const [prodCompoStatut, setProdCompoStatut] = useState<'inconnue' | 'partielle' | 'complete'>('inconnue');
+  const [prodCompoTexte, setProdCompoTexte] = useState('');
+  const [prodConsoRef, setProdConsoRef] = useState('');
+  const [prodSeuilJours, setProdSeuilJours] = useState('7');
+
+  // Formulaire entrée stock (achat / inventaire / correction)
+  const [entryProductId, setEntryProductId] = useState('');
+  const [entryType, setEntryType] = useState<'achat' | 'inventaire_initial' | 'correction'>('achat');
+  const [entryDate, setEntryDate] = useState(getTodayLocalYmd());
+  const [entrySupplier, setEntrySupplier] = useState('');
+  const [entryQty, setEntryQty] = useState('');
+  const [entryBaleKg, setEntryBaleKg] = useState('');
+  const [entryBaleEst, setEntryBaleEst] = useState(true);
+  const [entryPriceMode, setEntryPriceMode] = useState<'unit' | 'total' | 'inconnu'>('unit');
+  const [entryPriceVal, setEntryPriceVal] = useState('');
+  const [entryMotif, setEntryMotif] = useState('');
+
+  // Formulaire sortie stock
+  const [outProductId, setOutProductId] = useState('');
+  const [outDate, setOutDate] = useState(getTodayLocalYmd());
+  const [outQty, setOutQty] = useState('');
+  const [outLotId, setOutLotId] = useState('');
+  const [outAnimalIds, setOutAnimalIds] = useState<string[]>([]);
+  const [outNotes, setOutNotes] = useState('');
+  const [outSubmitKey, setOutSubmitKey] = useState(() => `out-${Date.now().toString(36)}`);
+
+  // Formulaire pension / prêt
+  const [stayAnimalId, setStayAnimalId] = useState('');
+  const [stayType, setStayType] = useState<OwnershipType>('heberge_pension');
+  const [stayOwner, setStayOwner] = useState('');
+  const [stayStartDate, setStayStartDate] = useState(getTodayLocalYmd());
+  const [stayBilling, setStayBilling] = useState<BillingAgreement>('facturable_pension');
+  const [stayNotes, setStayNotes] = useState('');
+
+  // Formulaire règlement / compte propriétaire
+  const [settleOwner, setSettleOwner] = useState('');
+  const [settleDate, setSettleDate] = useState(getTodayLocalYmd());
+  const [settleType, setSettleType] = useState<OwnerSettlementRecord['type_operation']>('reglement_argent');
+  const [settleAmount, setSettleAmount] = useState('');
+  const [settleDesc, setSettleDesc] = useState('');
+  const [selectedStatementOwner, setSelectedStatementOwner] = useState('');
+  const [statementFrom, setStatementFrom] = useState('');
+  const [statementTo, setStatementTo] = useState('');
+  const [statement, setStatement] = useState<OwnerAccountStatement | null>(null);
+
+  const loadAll = useCallback(async () => {
+    const [p, b, m, s, al, st, an, l] = await Promise.all([
+      db.feed_products.toArray(),
+      db.feed_stock_batches.toArray(),
+      db.feed_stock_movements.toArray(),
+      db.animal_stays.toArray(),
+      db.boarding_allocations.toArray(),
+      db.owner_settlements.toArray(),
+      db.animals.toArray(),
+      db.lots.toArray()
+    ]);
+    setProducts(p.filter(x => !x.archive));
+    setBatches(b);
+    setMovements(m.sort((a, c) => c.date_creation.localeCompare(a.date_creation)));
+    setStays(s.sort((a, c) => c.date_entree.localeCompare(a.date_entree)));
+    setAllocations(al);
+    setSettlements(st.sort((a, c) => c.date_reglement.localeCompare(a.date_reglement)));
+    setAnimals(an.filter(a => a.statut !== 'decede' && !a.est_mort_ne));
+    setLots(l);
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    if (!selectedStatementOwner) {
+      setStatement(null);
+      return;
+    }
+    setStatement(
+      computeOwnerAccountStatement({
+        proprietaireNom: selectedStatementOwner,
+        stays,
+        allocations,
+        settlements,
+        periodStart: statementFrom || undefined,
+        periodEnd: statementTo || undefined
+      })
+    );
+  }, [selectedStatementOwner, statementFrom, statementTo, stays, allocations, settlements]);
+
+  const ownerNames = Array.from(
+    new Set([...stays.map(s => s.proprietaire_nom), ...settlements.map(s => s.proprietaire_nom)])
+  ).sort();
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prodNom.trim()) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      const id = `FEED-${prodNom
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '-')
+        .slice(0, 18)}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
+      await saveFeedProductAtomic({
+        id,
+        nom: prodNom.trim(),
+        nom_ar: prodNomAr.trim() || undefined,
+        categorie: prodCat,
+        unite_base: prodUnite,
+        composition_connue: prodCompoStatut,
+        composition_notes: prodCompoTexte.trim() || undefined,
+        conso_reference_manuelle_kg_jour: prodConsoRef ? Number(prodConsoRef) : undefined,
+        seuil_alerte_jours: prodSeuilJours ? Math.max(1, Number(prodSeuilJours)) : 7
+      });
+      setProdNom('');
+      setProdNomAr('');
+      setProdCompoTexte('');
+      setProdConsoRef('');
+      setShowProductForm(false);
+      setBanner({ type: 'ok', text: 'Produit alimentaire enregistré.' });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la création du produit.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRecordEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!entryProductId || !entryQty) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      const qty = Number(entryQty.replace(',', '.'));
+      const priceNum = entryPriceVal ? Number(entryPriceVal.replace(',', '.')) : undefined;
+      await recordFeedEntryAtomic({
+        productId: entryProductId,
+        typeEntree: entryType,
+        dateEntree: entryDate,
+        fournisseur: entrySupplier.trim() || undefined,
+        quantite: qty,
+        poidsParBotteKg: entryBaleKg ? Number(entryBaleKg.replace(',', '.')) : undefined,
+        poidsBotteEstime: entryBaleKg ? entryBaleEst : undefined,
+        prixUnitaireDzd: entryPriceMode === 'unit' ? priceNum : undefined,
+        prixTotalDzd: entryPriceMode === 'total' ? priceNum : undefined,
+        motifCorrection: entryType === 'correction' ? entryMotif.trim() : undefined,
+        justificatif: entryType !== 'correction' ? entryMotif.trim() || undefined : undefined
+      });
+      setEntryQty('');
+      setEntryPriceVal('');
+      setEntryMotif('');
+      setBanner({ type: 'ok', text: 'Entrée de stock enregistrée avec succès.' });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || "Erreur lors de l'entrée de stock." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRecordOutflow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!outProductId || !outQty || busy) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      const qty = Number(outQty.replace(',', '.'));
+      const selectedLot = lots.find(l => String(l.id) === outLotId);
+      const res = await recordFeedOutflowAtomic({
+        productId: outProductId,
+        dateMouvement: outDate,
+        quantite: qty,
+        lotId: selectedLot?.id,
+        groupeLabel: selectedLot?.nom,
+        beneficiaireAnimalIds: outAnimalIds,
+        movementId: outSubmitKey,
+        motif: outNotes.trim() || undefined
+      });
+      setOutQty('');
+      setOutNotes('');
+      setOutAnimalIds([]);
+      setOutSubmitKey(`out-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
+      setBanner({
+        type: 'ok',
+        text: res.alreadyExists
+          ? 'Sortie déjà enregistrée (double clic ignoré).'
+          : `Sortie enregistrée (${res.movement.quantite} ${res.movement.unite}${
+              res.movement.cout_total_dzd !== undefined
+                ? ` · coût ${res.movement.cout_total_dzd.toFixed(2)} DA`
+                : ''
+            }).`
+      });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la sortie de stock.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReverseOutflow = async (movementId: string) => {
+    const motif = window.prompt('Motif obligatoire de l’annulation (mouvement inverse traçable) :');
+    if (!motif || !motif.trim()) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      await reverseFeedOutflowAtomic(movementId, motif.trim());
+      setBanner({ type: 'ok', text: 'Mouvement inverse enregistré et stock restauré.' });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de l’annulation.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRegisterStay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stayAnimalId || !stayOwner.trim()) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      await registerAnimalStayAtomic({
+        animalId: stayAnimalId,
+        typePropriete: stayType,
+        motifSejour: stayType === 'pret_reproduction' ? 'pret_saillie' : stayType === 'heberge_pension' ? 'pension' : 'propriete_ferme',
+        proprietaireNom: stayOwner.trim(),
+        dateEntree: stayStartDate,
+        accordFacturation: stayBilling,
+        notes: stayNotes.trim() || undefined
+      });
+      setStayAnimalId('');
+      setStayNotes('');
+      setBanner({ type: 'ok', text: 'Séjour / hébergement enregistré.' });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de l’enregistrement du séjour.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRestituteStay = async (stayId: string) => {
+    const dateFin = window.prompt('Date de restitution (AAAA-MM-JJ) :', getTodayLocalYmd());
+    if (!dateFin) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      await restituteAnimalStayAtomic(stayId, dateFin.trim());
+      setBanner({ type: 'ok', text: 'Animal restitué (historique conservé, imputations futures arrêtées).' });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la restitution.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRecordSettlement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settleOwner.trim() || !settleAmount || !settleDesc.trim()) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      await recordOwnerSettlementAtomic({
+        proprietaireNom: settleOwner.trim(),
+        dateReglement: settleDate,
+        typeOperation: settleType,
+        montantDzd: Number(settleAmount.replace(',', '.')),
+        description: settleDesc.trim()
+      });
+      setSettleAmount('');
+      setSettleDesc('');
+      setBanner({ type: 'ok', text: 'Opération enregistrée dans le compte propriétaire.' });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || "Erreur lors de l'enregistrement du règlement." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const selectedEntryProduct = products.find(p => p.id === entryProductId);
+  const animalMap = new Map(animals.map(a => [a.id, a]));
+
+  return (
+    <div className="min-h-screen bg-gray-50 pb-20">
+      <header className="bg-[#2C5E43] text-white p-4 sticky top-0 z-20 shadow-md flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors"
+          aria-label="Retour"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div>
+          <h1 className="text-lg font-extrabold leading-tight">Stocks Aliments & Pensions</h1>
+          <p className="text-xs text-green-100">Achats FIFO · Autonomie 7j · Animaux hébergés</p>
+        </div>
+      </header>
+
+      <div className="bg-white border-b border-gray-200 px-3 py-2 flex gap-2 sticky top-[68px] z-10">
+        {([
+          ['stocks', 'Stocks & Achats'],
+          ['sorties', 'Sorties & Autonomie'],
+          ['pensions', 'Pensions & Comptes']
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`flex-1 py-2 px-2 rounded-xl text-xs font-extrabold transition-colors ${
+              tab === key ? 'bg-[#2C5E43] text-white shadow-sm' : 'bg-gray-100 text-gray-700'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="p-4 space-y-4">
+        {banner && (
+          <div
+            className={`p-3 rounded-xl text-xs font-bold border ${
+              banner.type === 'ok'
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                : 'bg-rose-50 border-rose-300 text-rose-800'
+            }`}
+          >
+            {banner.text}
+          </div>
+        )}
+
+        {tab === 'stocks' && (
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-sm font-extrabold text-gray-800">Produits en stock ({products.length})</h2>
+              <button
+                type="button"
+                onClick={() => setShowProductForm(v => !v)}
+                className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+              >
+                {showProductForm ? 'Fermer' : '+ Nouveau produit'}
+              </button>
+            </div>
+
+            {showProductForm && (
+              <form onSubmit={handleCreateProduct} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
+                <h3 className="text-xs font-extrabold text-gray-700 uppercase">Nouveau produit alimentaire</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nom (ex: Mélange prêt, Paille...)"
+                    value={prodNom}
+                    onChange={e => setProdNom(e.target.value)}
+                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Nom arabe (ex: التبن)"
+                    value={prodNomAr}
+                    onChange={e => setProdNomAr(e.target.value)}
+                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={prodCat}
+                    onChange={e => setProdCat(e.target.value as FeedProductCategory)}
+                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  >
+                    {(Object.keys(CATEGORY_LABELS) as FeedProductCategory[]).map(k => (
+                      <option key={k} value={k}>{CATEGORY_LABELS[k]}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={prodUnite}
+                    onChange={e => setProdUnite(e.target.value as 'kg' | 'botte')}
+                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  >
+                    <option value="kg">Unité : kg</option>
+                    <option value="botte">Unité : botte</option>
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={prodCompoStatut}
+                    onChange={e => setProdCompoStatut(e.target.value as 'inconnue' | 'partielle' | 'complete')}
+                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  >
+                    <option value="inconnue">Composition : inconnue</option>
+                    <option value="partielle">Composition : partielle</option>
+                    <option value="complete">Composition : complète</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="1"
+                    value={prodSeuilJours}
+                    onChange={e => setProdSeuilJours(e.target.value)}
+                    placeholder="Seuil alerte (jours)"
+                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Composition libre (optionnel — jamais forcée)"
+                  value={prodCompoTexte}
+                  onChange={e => setProdCompoTexte(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  placeholder="Conso de référence manuelle / jour (optionnel)"
+                  value={prodConsoRef}
+                  onChange={e => setProdConsoRef(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full bg-[#2C5E43] text-white font-bold py-2 rounded-xl text-xs"
+                >
+                  Enregistrer le produit
+                </button>
+              </form>
+            )}
+
+            <div className="space-y-2">
+              {products.length === 0 ? (
+                <p className="text-xs text-gray-500 bg-white rounded-xl p-4 border border-gray-200">
+                  Aucun produit enregistré. Ajoutez vos aliments (paille التبن, foin, luzerne sèche, concentré, mélange prêt).
+                </p>
+              ) : (
+                products.map(p => {
+                  const auto = computeFeedAutonomy({ product: p, batches, movements });
+                  return (
+                    <div
+                      key={p.id}
+                      className={`bg-white rounded-2xl p-3 border shadow-sm ${
+                        auto.alerteRupture ? 'border-rose-400 bg-rose-50/40' : 'border-gray-200'
+                      }`}
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <p className="font-extrabold text-sm text-gray-800">
+                            {p.nom} {p.nom_ar ? `(${p.nom_ar})` : ''}
+                          </p>
+                          <p className="text-[11px] text-gray-500">
+                            {CATEGORY_LABELS[p.categorie]} · Composition : {p.composition_connue}
+                          </p>
+                        </div>
+                        <span className="text-sm font-black text-[#2C5E43]">
+                          {auto.soldeActuel} {p.unite_base}
+                        </span>
+                      </div>
+                      <p className={`text-xs mt-1.5 font-semibold ${auto.alerteRupture ? 'text-rose-700' : 'text-gray-600'}`}>
+                        {auto.message}
+                      </p>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <form onSubmit={handleRecordEntry} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer un achat / inventaire initial / correction</h3>
+              <select
+                required
+                value={entryProductId}
+                onChange={e => setEntryProductId(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+              >
+                <option value="">-- Choisir un produit --</option>
+                {products.map(p => (
+                  <option key={p.id} value={p.id}>{p.nom} ({p.unite_base})</option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={entryType}
+                  onChange={e => setEntryType(e.target.value as 'achat' | 'inventaire_initial' | 'correction')}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                >
+                  <option value="achat">Achat</option>
+                  <option value="inventaire_initial">Inventaire initial daté</option>
+                  <option value="correction">Correction motivée</option>
+                </select>
+                <input
+                  type="date"
+                  required
+                  value={entryDate}
+                  onChange={e => setEntryDate(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder={`Quantité (${selectedEntryProduct?.unite_base || 'kg/botte'})`}
+                  value={entryQty}
+                  onChange={e => setEntryQty(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+                <input
+                  type="text"
+                  placeholder="Fournisseur (optionnel)"
+                  value={entrySupplier}
+                  onChange={e => setEntrySupplier(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs"
+                />
+              </div>
+              {selectedEntryProduct?.unite_base === 'botte' && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    placeholder="Poids par botte (kg)"
+                    value={entryBaleKg}
+                    onChange={e => setEntryBaleKg(e.target.value)}
+                    className="flex-1 border border-gray-300 rounded-lg p-2 text-xs"
+                  />
+                  <label className="flex items-center gap-1 text-xs font-semibold text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={entryBaleEst}
+                      onChange={e => setEntryBaleEst(e.target.checked)}
+                    />
+                    Estimé
+                  </label>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={entryPriceMode}
+                  onChange={e => setEntryPriceMode(e.target.value as 'unit' | 'total' | 'inconnu')}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                >
+                  <option value="unit">Prix unitaire (DA)</option>
+                  <option value="total">Prix total (DA)</option>
+                  <option value="inconnu">Prix à renseigner</option>
+                </select>
+                {entryPriceMode !== 'inconnu' && (
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder={entryPriceMode === 'unit' ? 'DA / unité' : 'Total DA'}
+                    value={entryPriceVal}
+                    onChange={e => setEntryPriceVal(e.target.value)}
+                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  />
+                )}
+              </div>
+              <input
+                type="text"
+                required={entryType === 'correction'}
+                placeholder={entryType === 'correction' ? 'Motif obligatoire de la correction' : 'Justificatif / remarque (optionnel)'}
+                value={entryMotif}
+                onChange={e => setEntryMotif(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-xs"
+              >
+                Enregistrer l'entrée
+              </button>
+            </form>
+          </div>
+        )}
+
+        {tab === 'sorties' && (
+          <div className="space-y-4">
+            <form onSubmit={handleRecordOutflow} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer une sortie / distribution</h3>
+              <select
+                required
+                value={outProductId}
+                onChange={e => setOutProductId(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+              >
+                <option value="">-- Choisir un produit --</option>
+                {products.map(p => (
+                  <option key={p.id} value={p.id}>{p.nom} ({p.unite_base})</option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  required
+                  value={outDate}
+                  onChange={e => setOutDate(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder="Quantité (ex: 6.4 ou 2.5)"
+                  value={outQty}
+                  onChange={e => setOutQty(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+              </div>
+              <select
+                value={outLotId}
+                onChange={e => {
+                  setOutLotId(e.target.value);
+                  const lot = lots.find(l => String(l.id) === e.target.value);
+                  if (lot) setOutAnimalIds(lot.animal_ids);
+                }}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+              >
+                <option value="">Lot / groupe servi (optionnel)</option>
+                {lots.map(l => (
+                  <option key={l.id} value={l.id}>{l.nom} ({l.animal_ids.length} têtes)</option>
+                ))}
+              </select>
+              {animals.length > 0 && (
+                <div className="border border-gray-200 rounded-lg p-2 max-h-28 overflow-y-auto space-y-1">
+                  <p className="text-[11px] font-bold text-gray-500">
+                    Animaux servis ({outAnimalIds.length} sélectionné(s) — utile pour la pension) :
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {animals.map(a => {
+                      const checked = outAnimalIds.includes(a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() =>
+                            setOutAnimalIds(prev =>
+                              checked ? prev.filter(id => id !== a.id) : [...prev, a.id]
+                            )
+                          }
+                          className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
+                            checked
+                              ? 'bg-[#2C5E43] text-white border-[#2C5E43]'
+                              : 'bg-gray-50 text-gray-700 border-gray-300'
+                          }`}
+                        >
+                          {getAnimalDisplayTag(a)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <input
+                type="text"
+                placeholder="Notes (optionnel)"
+                value={outNotes}
+                onChange={e => setOutNotes(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-xs"
+              >
+                Confirmer la sortie (FIFO atomique)
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Historique des mouvements ({movements.length})</h3>
+              {movements.slice(0, 20).map(m => {
+                const prod = products.find(p => p.id === m.product_id);
+                return (
+                  <div key={m.id} className="bg-white rounded-xl p-3 border border-gray-200 text-xs flex justify-between items-start gap-2">
+                    <div>
+                      <p className="font-extrabold text-gray-800">
+                        {m.type_mouvement.toUpperCase()} · {prod?.nom || m.product_id} — {m.quantite} {m.unite}
+                      </p>
+                      <p className="text-gray-500">
+                        {m.date_mouvement}
+                        {m.cout_total_dzd !== undefined ? ` · ${m.cout_total_dzd.toFixed(2)} DA` : ''}
+                        {m.groupe_label ? ` · ${m.groupe_label}` : ''}
+                      </p>
+                      {m.est_annule && <span className="text-rose-700 font-bold">Annulé par mouvement inverse</span>}
+                    </div>
+                    {m.type_mouvement === 'sortie' && !m.est_annule && (
+                      <button
+                        type="button"
+                        onClick={() => void handleReverseOutflow(m.id)}
+                        className="text-[11px] bg-rose-100 text-rose-700 font-bold px-2 py-1 rounded-lg flex-shrink-0"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {tab === 'pensions' && (
+          <div className="space-y-4">
+            <form onSubmit={handleRegisterStay} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer un animal hébergé (pension / prêt)</h3>
+              <select
+                required
+                value={stayAnimalId}
+                onChange={e => setStayAnimalId(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+              >
+                <option value="">-- Choisir un animal --</option>
+                {animals.map(a => (
+                  <option key={a.id} value={a.id}>
+                    {getAnimalDisplayTag(a)} ({a.sexe === 'male' ? 'Mâle' : 'Femelle'})
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={stayType}
+                  onChange={e => {
+                    const next = e.target.value as OwnershipType;
+                    setStayType(next);
+                    if (next === 'pret_reproduction') setStayBilling('gratuit_pret');
+                    else if (next === 'heberge_pension') setStayBilling('facturable_pension');
+                    else setStayBilling('non_facturable_ferme');
+                  }}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                >
+                  <option value="heberge_pension">Pension (hébergement tiers)</option>
+                  <option value="pret_reproduction">Prêt reproduction (ex: bélier)</option>
+                  <option value="ferme">Animal ferme</option>
+                </select>
+                <select
+                  value={stayBilling}
+                  onChange={e => setStayBilling(e.target.value as BillingAgreement)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                >
+                  <option value="facturable_pension">Facturable (pension)</option>
+                  <option value="gratuit_pret">Gratuit (prêt)</option>
+                  <option value="non_facturable_ferme">Non facturable (ferme)</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Nom du propriétaire"
+                  value={stayOwner}
+                  onChange={e => setStayOwner(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+                <input
+                  type="date"
+                  required
+                  value={stayStartDate}
+                  onChange={e => setStayStartDate(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+              </div>
+              <input
+                type="text"
+                placeholder="Notes (optionnel)"
+                value={stayNotes}
+                onChange={e => setStayNotes(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-xs"
+              >
+                Enregistrer le séjour
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Animaux hébergés ({stays.length})</h3>
+              {stays.map(s => {
+                const an = animalMap.get(s.animal_id);
+                return (
+                  <div key={s.id} className="bg-white rounded-xl p-3 border border-gray-200 text-xs flex justify-between items-center gap-2">
+                    <div>
+                      <p className="font-extrabold text-gray-800">
+                        {an ? getAnimalDisplayTag(an) : s.animal_id} · {s.proprietaire_nom}
+                      </p>
+                      <p className="text-gray-500">
+                        {s.type_propriete} · {s.accord_facturation} · Depuis {s.date_entree}
+                        {s.date_restitution ? ` → Restitué le ${s.date_restitution}` : ' (Présent)'}
+                      </p>
+                    </div>
+                    {s.statut_sejour === 'present' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRestituteStay(s.id)}
+                        className="bg-amber-100 text-amber-800 font-bold px-2.5 py-1 rounded-lg text-[11px]"
+                      >
+                        Restituer
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <form onSubmit={handleRecordSettlement} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer frais convenus / règlement</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Propriétaire"
+                  value={settleOwner}
+                  onChange={e => setSettleOwner(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+                <input
+                  type="date"
+                  required
+                  value={settleDate}
+                  onChange={e => setSettleDate(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={settleType}
+                  onChange={e => setSettleType(e.target.value as OwnerSettlementRecord['type_operation'])}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                >
+                  <option value="reglement_argent">Paiement espèces</option>
+                  <option value="reglement_nature">Règlement en nature</option>
+                  <option value="frais_convenus">Frais convenus</option>
+                </select>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  placeholder="Montant (DA)"
+                  value={settleAmount}
+                  onChange={e => setSettleAmount(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+              </div>
+              <input
+                type="text"
+                required
+                placeholder="Description (ex: Avance espèces, 10 bottes foin...)"
+                value={settleDesc}
+                onChange={e => setSettleDesc(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-[#2C5E43] text-white font-bold py-2 rounded-xl text-xs"
+              >
+                Enregistrer l'opération
+              </button>
+            </form>
+
+            {ownerNames.length > 0 && (
+              <div className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
+                <h3 className="text-xs font-extrabold text-gray-700 uppercase">Relevé de compte propriétaire</h3>
+                <select
+                  value={selectedStatementOwner}
+                  onChange={e => setSelectedStatementOwner(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                >
+                  <option value="">-- Sélectionner un propriétaire --</option>
+                  {ownerNames.map(n => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={statementFrom}
+                    onChange={e => setStatementFrom(e.target.value)}
+                    className="border border-gray-300 rounded-lg p-2 text-xs"
+                  />
+                  <input
+                    type="date"
+                    value={statementTo}
+                    onChange={e => setStatementTo(e.target.value)}
+                    className="border border-gray-300 rounded-lg p-2 text-xs"
+                  />
+                </div>
+                {statement && (
+                  <div className="bg-slate-50 rounded-xl p-3 space-y-1.5 text-xs">
+                    <p className="font-extrabold text-gray-800">
+                      {statement.proprietaireNom} — {statement.activeStaysCount} séjour(s) présent(s) · {statement.restitutedStaysCount} restitué(s)
+                    </p>
+                    <p>Aliments imputés ({statement.totalFeedQuantityKg} kg) : <strong>{statement.totalFeedCostDzd.toFixed(2)} DA</strong></p>
+                    <p>Frais convenus : <strong>{statement.totalAgreedFeesDzd.toFixed(2)} DA</strong></p>
+                    <p>Règlements reçus : <strong>{statement.totalPaidDzd.toFixed(2)} DA</strong> (espèces : {statement.totalPaidCashDzd.toFixed(2)} DA · nature : {statement.totalPaidInKindDzd.toFixed(2)} DA)</p>
+                    <p className="text-sm font-black text-[#2C5E43]">
+                      Solde dû : {statement.soldeDuDzd.toFixed(2)} DA
+                    </p>
+                    {statement.hasUnknownFeedCost && (
+                      <p className="text-amber-700 font-semibold">
+                        ⚠️ Certaines imputations n'ont pas encore de prix unitaire renseigné.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

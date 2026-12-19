@@ -15,9 +15,10 @@ const toLocalDatetimeInput = (iso: string): string => {
 interface RemindersViewProps {
   onOpenGrowthForAnimal?: (animalId: string, targetPesee: 'P30' | 'P90') => void;
   onOpenBirthForMother?: (motherId: string) => void;
+  onOpenFeedStock?: () => void;
 }
 
-export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother }: RemindersViewProps) => {
+export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onOpenFeedStock }: RemindersViewProps) => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -270,6 +271,8 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother }: R
                       ? 'bg-pink-600 text-white'
                       : r.type === 'FARM'
                       ? 'bg-indigo-700 text-white'
+                      : r.type === 'STOCK'
+                      ? 'bg-rose-700 text-white'
                       : 'bg-white/60'
                   }`}
                 >
@@ -285,6 +288,8 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother }: R
                     ? r.isAdvanceReminder
                       ? 'Pré-rappel'
                       : 'Tâche ferme'
+                    : r.type === 'STOCK'
+                    ? 'Stock aliment'
                     : r.type}
                 </span>
               </div>
@@ -302,6 +307,18 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother }: R
                     className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm hover:bg-[#245035] active:scale-95 transition-all flex-shrink-0"
                   >
                     Saisir la pesée
+                  </button>
+                )}
+                {r.type === 'STOCK' && onOpenFeedStock && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onOpenFeedStock();
+                    }}
+                    className="bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm hover:bg-rose-800 active:scale-95 transition-all flex-shrink-0"
+                  >
+                    Ouvrir Stocks
                   </button>
                 )}
                 {r.type === 'GESTATION' && onOpenBirthForMother && (
