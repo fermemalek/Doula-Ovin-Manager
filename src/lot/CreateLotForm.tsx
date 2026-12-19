@@ -19,9 +19,22 @@ export const CreateLotForm = () => {
 
   useEffect(() => {
     const load = async () => {
-      const stock = await db.animals.where('statut').equals('stock').toArray();
-      setStockAnimals(stock);
-      const malesEligibles = stock.filter(a => a.sexe === 'male' && a.poids_initial >= 35);
+      const [allAnimals, allLots] = await Promise.all([
+        db.animals.toArray(),
+        db.lots.toArray()
+      ]);
+      const assignedIds = new Set<string>();
+      for (const l of allLots) {
+        for (const id of l.animal_ids) assignedIds.add(id);
+      }
+      // Animaux en réserve (stock) + éventuels animaux affectés reproduction/engraissement hors lot
+      const disponibles = allAnimals.filter(
+        a =>
+          a.statut === 'stock' ||
+          ((a.statut === 'reproduction' || a.statut === 'engraissement') && !assignedIds.has(a.id))
+      );
+      setStockAnimals(disponibles);
+      const malesEligibles = disponibles.filter(a => a.sexe === 'male' && a.poids_initial >= 35);
       if (malesEligibles.length >= 5) setAlerteEngraissement(true);
     };
     load();
@@ -31,11 +44,12 @@ export const CreateLotForm = () => {
     if (typeLot === 'reproduction') {
       // Accepter à la fois les brebis ET les béliers reproducteurs (≥ 45 kg et ≥ 8 mois, ou adultes sans date de naissance)
       return stockAnimals.filter(a => {
+        if (a.statut === 'engraissement') return false;
         const ageOk = !a.date_naissance || calculateAgeInMonths(a.date_naissance) >= 8;
         return a.poids_initial >= 45 && ageOk;
       });
     }
-    return stockAnimals;
+    return stockAnimals.filter(a => a.statut !== 'reproduction');
   }, [stockAnimals, typeLot]);
 
   // Calculs dynamiques magiques

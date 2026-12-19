@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { db, type Animal } from './db';
+import { db, type Animal, type Lot } from './db';
 import { useLanguage } from './context/LanguageContext';
 import { AnimalObservationsSection } from './vet/AnimalObservationsSection';
 import { computeExpectedLambingDate, getCurrentGestationMonths } from './utils/gestation';
 import { declareAnimalDeceased } from './utils/animalLifecycle';
-import { getAnimalDisplayTag, updateAnimalWithEarTagAtomic } from './utils/earTag';
+import { getAnimalDisplayTag } from './utils/earTag';
+import { updateAnimalAndAssignLotAtomic } from './utils/lotAssignment';
 
 const getAgeText = (dateString: string | undefined, language: string): string => {
   if (!dateString) return language === 'ar' ? "العمر غير محدد" : "Âge N/C";
@@ -45,13 +46,19 @@ export const StockList = () => {
   const [editDateNaissance, setEditDateNaissance] = useState('');
   const [ageEnMois, setAgeEnMois] = useState('');
   const [editStatut, setEditStatut] = useState<'stock' | 'engraissement' | 'reproduction' | 'revente' | 'selection_race' | 'decede'>('stock');
+  const [availableLots, setAvailableLots] = useState<Lot[]>([]);
+  const [selectedTargetLotId, setSelectedTargetLotId] = useState<number | 'auto'>('auto');
   const [editEstGestante, setEditEstGestante] = useState(false);
   const [editMoisGestation, setEditMoisGestation] = useState('');
 
   useEffect(() => {
     const loadStock = async () => {
-      const stock = await db.animals.where('statut').equals('stock').toArray();
+      const [stock, lots] = await Promise.all([
+        db.animals.where('statut').equals('stock').toArray(),
+        db.lots.toArray()
+      ]);
       setAnimaux(stock);
+      setAvailableLots(lots);
       setLoading(false);
     };
     loadStock();
@@ -83,6 +90,7 @@ export const StockList = () => {
       setAgeEnMois('');
     }
     setEditStatut(animal.statut);
+    setSelectedTargetLotId('auto');
     setEditEstGestante(Boolean(animal.est_gestante));
     const currentMonths = getCurrentGestationMonths(animal);
     setEditMoisGestation(currentMonths !== null ? String(currentMonths) : '');
@@ -188,19 +196,25 @@ export const StockList = () => {
         date_agnelage_prevue: dateAgnelagePrevue,
       };
 
-      const updatedAnimal = await updateAnimalWithEarTagAtomic(
+      const { animal: updatedAnimal, assignedLotName } = await updateAnimalAndAssignLotAtomic(
         selectedAnimal.id,
         editId,
-        otherUpdates
+        otherUpdates,
+        selectedTargetLotId
       );
 
-      // Mise à jour de la liste locale
+      // Mise à jour de la liste locale et des lots disponibles
       const updatedList = animaux.map(a =>
         a.id === selectedAnimal.id ? updatedAnimal : a
       );
       setAnimaux(updatedList.filter(a => a.statut === 'stock'));
+      setAvailableLots(await db.lots.toArray());
       setSelectedAnimal(null);
-      alert("Fiche mise à jour avec succès !");
+      if (assignedLotName) {
+        alert(`Fiche mise à jour et animal affecté dans « ${assignedLotName} » !`);
+      } else {
+        alert("Fiche mise à jour avec succès !");
+      }
     } catch (error: any) {
       console.error(error);
       alert(error?.message || "Erreur lors de la mise à jour.");
@@ -429,7 +443,14 @@ export const StockList = () => {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-gray-500 mb-1">Affectation</label>
-                  <select value={editStatut} onChange={e => setEditStatut(e.target.value as any)} className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-bold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]">
+                  <select
+                    value={editStatut}
+                    onChange={e => {
+                      setEditStatut(e.target.value as any);
+                      setSelectedTargetLotId('auto');
+                    }}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-bold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  >
                     <option value="stock">Réserve (Stock)</option>
                     <option value="engraissement">Engraissement</option>
                     <option value="reproduction">Reproduction</option>
@@ -437,6 +458,34 @@ export const StockList = () => {
                   </select>
                 </div>
               </div>
+
+              {(editStatut === 'reproduction' || editStatut === 'engraissement') && (
+                <div className="bg-green-50 border border-green-200 rounded-xl p-2.5 space-y-1">
+                  <label className="block text-[11px] font-bold text-[#2C5E43]">
+                    Lot de destination ({editStatut === 'reproduction' ? 'Reproduction' : 'Engraissement'}) :
+                  </label>
+                  <select
+                    value={selectedTargetLotId}
+                    onChange={e =>
+                      setSelectedTargetLotId(e.target.value === 'auto' ? 'auto' : Number(e.target.value))
+                    }
+                    className="w-full border border-green-300 bg-white rounded-lg p-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  >
+                    <option value="auto">
+                      {availableLots.some(l => l.type === editStatut)
+                        ? `Automatique (${availableLots.find(l => l.type === editStatut)!.nom})`
+                        : `Créer automatiquement « ${editStatut === 'reproduction' ? 'Lot Reproduction' : 'Lot Engraissement'} »`}
+                    </option>
+                    {availableLots
+                      .filter(l => l.type === editStatut && l.id !== undefined)
+                      .map(l => (
+                        <option key={l.id} value={l.id}>
+                          {l.nom} ({l.effectif_N} têtes)
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               {/* Signes Particuliers */}
               <div>

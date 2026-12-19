@@ -1,11 +1,16 @@
 // src/lot/LotListView.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { db, type Lot, type Animal } from '../db';
 import { LotRationSolver } from './LotRationSolver';
 import { getAnimalDisplayTag } from '../utils/earTag';
+import { findOrphanLotAnimals, groupOrphanAnimalsIntoLotAtomic } from '../utils/lotAssignment';
 
 export const LotListView = () => {
   const [lots, setLots] = useState<Lot[]>([]);
+  const [orphans, setOrphans] = useState<{ reproduction: Animal[]; engraissement: Animal[] }>({
+    reproduction: [],
+    engraissement: []
+  });
   const [selectedLot, setSelectedLot] = useState<Lot | null>(null);
   const [animauxDuLot, setAnimauxDuLot] = useState<Animal[]>([]);
   const [isEditing, setIsEditing] = useState(false);
@@ -13,13 +18,28 @@ export const LotListView = () => {
   const [editType, setEditType] = useState<'engraissement' | 'reproduction'>('engraissement');
   const [activeLotForSolver, setActiveLotForSolver] = useState<number | null>(null);
 
-  useEffect(() => {
-    const loadLots = async () => {
-      const allLots = await db.lots.toArray();
-      setLots(allLots);
-    };
-    loadLots();
+  const loadLotsAndOrphans = useCallback(async () => {
+    const [allLots, orphanGroups] = await Promise.all([
+      db.lots.toArray(),
+      findOrphanLotAnimals()
+    ]);
+    setLots(allLots);
+    setOrphans(orphanGroups);
   }, []);
+
+  useEffect(() => {
+    loadLotsAndOrphans();
+  }, [loadLotsAndOrphans]);
+
+  const handleGroupOrphans = async (type: 'reproduction' | 'engraissement') => {
+    try {
+      const res = await groupOrphanAnimalsIntoLotAtomic(type);
+      await loadLotsAndOrphans();
+      alert(`${res.addedCount} animal${res.addedCount > 1 ? 'x' : ''} regroupé${res.addedCount > 1 ? 's' : ''} dans « ${res.lotNom} » !`);
+    } catch (err: any) {
+      alert(err?.message || 'Erreur lors du regroupement.');
+    }
+  };
 
   const openLotDetails = async (lot: Lot) => {
     setSelectedLot(lot);
@@ -91,10 +111,53 @@ export const LotListView = () => {
 
   return (
     <div className="bg-gray-50 min-h-screen pb-8 relative">
-      <header className="bg-white border-b border-gray-200 p-4 sticky top-0 z-10">
+      <header className="bg-white border-b border-gray-200 p-4 pl-14 sticky top-0 z-10">
         <h1 className="text-xl font-bold text-gray-800">Mes Lots</h1>
         <p className="text-sm text-gray-500">{lots.length} lot{lots.length > 1 ? 's' : ''} en cours</p>
       </header>
+
+      {(orphans.reproduction.length > 0 || orphans.engraissement.length > 0) && (
+        <div className="p-4 pb-0 space-y-2">
+          {orphans.reproduction.length > 0 && (
+            <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-extrabold text-purple-900">
+                  🐏 {orphans.reproduction.length} animal{orphans.reproduction.length > 1 ? 'x' : ''} affecté{orphans.reproduction.length > 1 ? 's' : ''} en Reproduction hors lot
+                </p>
+                <p className="text-[11px] text-purple-700 mt-0.5">
+                  Regroupez-les en 1 clic dans un lot Reproduction.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleGroupOrphans('reproduction')}
+                className="bg-purple-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm hover:bg-purple-800 flex-shrink-0"
+              >
+                Regrouper
+              </button>
+            </div>
+          )}
+          {orphans.engraissement.length > 0 && (
+            <div className="bg-orange-50 border border-orange-200 rounded-xl p-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-extrabold text-orange-900">
+                  🌾 {orphans.engraissement.length} animal{orphans.engraissement.length > 1 ? 'x' : ''} affecté{orphans.engraissement.length > 1 ? 's' : ''} en Engraissement hors lot
+                </p>
+                <p className="text-[11px] text-orange-700 mt-0.5">
+                  Regroupez-les en 1 clic dans un lot Engraissement.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleGroupOrphans('engraissement')}
+                className="bg-orange-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm hover:bg-orange-700 flex-shrink-0"
+              >
+                Regrouper
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {lots.length === 0 ? (
         <div className="flex flex-col items-center justify-center pt-20 text-gray-400">

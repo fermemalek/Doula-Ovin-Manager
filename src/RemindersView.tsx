@@ -14,9 +14,10 @@ const toLocalDatetimeInput = (iso: string): string => {
 
 interface RemindersViewProps {
   onOpenGrowthForAnimal?: (animalId: string, targetPesee: 'P30' | 'P90') => void;
+  onOpenBirthForMother?: (motherId: string) => void;
 }
 
-export const RemindersView = ({ onOpenGrowthForAnimal }: RemindersViewProps) => {
+export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother }: RemindersViewProps) => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -303,6 +304,18 @@ export const RemindersView = ({ onOpenGrowthForAnimal }: RemindersViewProps) => 
                     Saisir la pesée
                   </button>
                 )}
+                {r.type === 'GESTATION' && onOpenBirthForMother && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onOpenBirthForMother(r.animal_id);
+                    }}
+                    className="bg-pink-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm hover:bg-pink-700 active:scale-95 transition-all flex-shrink-0"
+                  >
+                    Déclarer la naissance
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -356,6 +369,20 @@ export const RemindersView = ({ onOpenGrowthForAnimal }: RemindersViewProps) => 
                   className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl hover:bg-emerald-800 transition-colors flex items-center justify-center gap-2"
                 >
                   Saisir la pesée ({selectedReminder.type})
+                </button>
+              )}
+
+              {selectedReminder.type === 'GESTATION' && onOpenBirthForMother && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const motherId = selectedReminder.animal_id;
+                    setSelectedReminder(null);
+                    onOpenBirthForMother(motherId);
+                  }}
+                  className="w-full bg-pink-600 text-white font-bold py-3 rounded-xl hover:bg-pink-700 transition-colors flex items-center justify-center gap-2"
+                >
+                  Déclarer la naissance (Nouvelle naissance)
                 </button>
               )}
 

@@ -19,11 +19,20 @@ const isEligibleParent = (a: Animal): boolean => {
   return ageDays >= MIN_BREEDING_AGE_DAYS;
 };
 
-export const BirthDeclarationForm = () => {
+interface BirthDeclarationFormProps {
+  initialMotherId?: string | null;
+  onConsumeInitialMother?: () => void;
+}
+
+export const BirthDeclarationForm = ({
+  initialMotherId,
+  onConsumeInitialMother
+}: BirthDeclarationFormProps = {}) => {
   const { language, isRtl } = useLanguage();
   const isAr = language === 'ar';
 
-  const [idMere, setIdMere] = useState('');
+  const [idMere, setIdMere] = useState(initialMotherId || '');
+  const [closeMotherGestation, setCloseMotherGestation] = useState(true);
   const [idPere, setIdPere] = useState('');
   const [poidsNaissance, setPoidsNaissance] = useState<string>('');
   const [sexe, setSexe] = useState<'male' | 'femelle' | ''>('');
@@ -38,6 +47,10 @@ export const BirthDeclarationForm = () => {
   const meresList = useMemo(
     () => animauxList.filter(a => a.sexe === 'femelle' && isEligibleParent(a)),
     [animauxList]
+  );
+  const selectedMother = useMemo(
+    () => meresList.find(a => a.id === idMere) || null,
+    [meresList, idMere]
   );
   const peresList = useMemo(
     () => animauxList.filter(a => a.sexe === 'male' && isEligibleParent(a)),
@@ -82,6 +95,14 @@ export const BirthDeclarationForm = () => {
     };
     loadInitial();
   }, [anneeAgneau]);
+
+  useEffect(() => {
+    if (initialMotherId) {
+      setIdMere(initialMotherId);
+      setCloseMotherGestation(true);
+      onConsumeInitialMother?.();
+    }
+  }, [initialMotherId, onConsumeInitialMother]);
 
   const handleWilayaAgneauChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -183,7 +204,14 @@ export const BirthDeclarationForm = () => {
       if (!isUnknownMother) {
         const mere = await db.animals.get(idMere);
         if (mere) {
-          await db.animals.update(idMere, { brix_mere: colostrumData.brix });
+          const motherPatch: Partial<Animal> = { brix_mere: colostrumData.brix };
+          if (mere.est_gestante && closeMotherGestation) {
+            motherPatch.est_gestante = false;
+            motherPatch.mois_gestation = undefined;
+            motherPatch.date_constat_gestation = undefined;
+            motherPatch.date_agnelage_prevue = undefined;
+          }
+          await db.animals.update(idMere, motherPatch);
         }
       }
 
@@ -254,10 +282,23 @@ export const BirthDeclarationForm = () => {
                 <option value={UNKNOWN_MOTHER_VALUE}>Mère inconnue</option>
                 {meresList.map(a => (
                   <option key={a.id} value={a.id}>
-                    {getAnimalDisplayTag(a)} ({a.race || 'Race N/C'})
+                    {getAnimalDisplayTag(a)} ({a.race || 'Race N/C'}){a.est_gestante ? ' • Gestante' : ''}
                   </option>
                 ))}
               </select>
+              {selectedMother?.est_gestante && (
+                <label className="mt-2 flex items-center gap-2 bg-pink-50 border border-pink-200 rounded-lg p-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={closeMotherGestation}
+                    onChange={e => setCloseMotherGestation(e.target.checked)}
+                    className="w-4 h-4 text-[#2C5E43] rounded"
+                  />
+                  <span className="text-xs font-semibold text-pink-900">
+                    Clôturer le suivi de gestation de cette mère (agnelage effectué)
+                  </span>
+                </label>
+              )}
             </div>
             <div className="min-w-0">
               <label className="block text-sm font-medium text-gray-700 mb-1">Père</label>
