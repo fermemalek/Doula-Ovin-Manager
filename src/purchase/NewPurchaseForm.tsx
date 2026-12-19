@@ -6,10 +6,13 @@ import { genererChronoAutomatique } from '../utils/chrono';
 import { useLanguage } from '../context/LanguageContext';
 import { computeExpectedLambingDate } from '../utils/gestation';
 import { findAnimalByEarTag, normalizeEarTag } from '../utils/earTag';
+import { BatchPurchaseForm } from './BatchPurchaseForm';
 
 export const NewPurchaseForm = () => {
   const { language, isRtl } = useLanguage();
   const isAr = language === 'ar';
+
+  const [purchaseMode, setPurchaseMode] = useState<'individuel' | 'lot'>('individuel');
 
   const [poids, setPoids] = useState<string>('');
   const [sexe, setSexe] = useState<'male' | 'femelle' | ''>('');
@@ -197,10 +200,43 @@ export const NewPurchaseForm = () => {
       >
         <h1 className="text-lg font-bold">{isAr ? 'شراء جديد' : 'Nouvel Achat'}</h1>
         <p className="text-xs text-green-200">
-          {isAr ? 'تسجيل فردي للحيوان' : 'Enregistrement individuel'}
+          {purchaseMode === 'lot'
+            ? isAr
+              ? 'شراء جماعي (دفعة نعاج / خراف)'
+              : 'Achat par lot (brebis, moutons ou mixte)'
+            : isAr
+            ? 'تسجيل فردي للحيوان'
+            : 'Enregistrement individuel'}
         </p>
+        <div className="grid grid-cols-2 gap-1.5 mt-3 bg-black/15 p-1 rounded-xl text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setPurchaseMode('individuel')}
+            className={`py-2 rounded-lg transition-colors ${
+              purchaseMode === 'individuel'
+                ? 'bg-white text-[#2C5E43] shadow-sm'
+                : 'text-green-100'
+            }`}
+          >
+            {isAr ? 'شراء فردي' : 'Achat individuel'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPurchaseMode('lot')}
+            className={`py-2 rounded-lg transition-colors ${
+              purchaseMode === 'lot'
+                ? 'bg-white text-[#2C5E43] shadow-sm'
+                : 'text-green-100'
+            }`}
+          >
+            {isAr ? 'شراء بالدفعة (جملة)' : 'Achat par lot'}
+          </button>
+        </div>
       </header>
 
+      {purchaseMode === 'lot' ? (
+        <BatchPurchaseForm />
+      ) : (
       <form onSubmit={handleSubmit} className="p-4 space-y-5 max-w-2xl mx-auto">
         {errorMsg && (
           <div className="bg-red-50 border border-red-200 text-red-700 text-sm font-semibold p-3 rounded-xl">
@@ -527,6 +563,7 @@ export const NewPurchaseForm = () => {
           {isAr ? 'تسجيل الشراء' : "Enregistrer l'achat"}
         </button>
       </form>
+      )}
     </div>
   );
 };
