@@ -4,6 +4,8 @@ import {
   db,
   type AnatomicalZone,
   type Animal,
+  type DeathRecord,
+  type DeathRectificationLog,
   type DiseaseFamily,
   type HealthRecord,
   type IssueGestationRecord,
@@ -32,10 +34,18 @@ import {
   updateCaseDiagnosticStatusAtomic
 } from './vetDeclarationEngine';
 import {
+  archiveVetProductAtomic,
   checkWithdrawalBeforeSale,
   recordVetInterventionAtomic,
   saveVetProductAtomic
 } from './vetProductsEngine';
+
+const normalizeSearchText = (s: string): string =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 import {
   buildShareableVetDossierPreview,
   computeSanitaryMemoryDashboard,
@@ -65,6 +75,11 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
   const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
   const [observations, setObservations] = useState<VetObservation[]>([]);
   const [issues, setIssues] = useState<IssueGestationRecord[]>([]);
+  const [deathRecords, setDeathRecords] = useState<DeathRecord[]>([]);
+  const [deathLogs, setDeathLogs] = useState<DeathRectificationLog[]>([]);
+  const [selectedDiseaseDetail, setSelectedDiseaseDetail] = useState<VetDiseaseRecord | null>(null);
+  const [productSearch, setProductSearch] = useState('');
+  const [editingProduct, setEditingProduct] = useState<VetProductRecord | null>(null);
 
   // Filtres Maladies
   const [diseaseSearch, setDiseaseSearch] = useState('');
@@ -112,9 +127,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
   const [actPrescriber, setActPrescriber] = useState('');
   const [actDateReelle, setActDateReelle] = useState(today);
   const [actDateRappel, setActDateRappel] = useState('');
-  const [actProgramme, setActProgramme] = useState('');
-  const [actProgDocDate, setActProgDocDate] = useState('2026-08-06');
-  const [actLotId, setActLotId] = useState<string>('');
+  const [actAnimalIds, setActAnimalIds] = useState<string[]>([]); // Commence à ZÉRO animal sélectionné !
 
   // Mémoire sanitaire & Dossier partageable
   const [memLotFilter, setMemLotFilter] = useState<string>('all');
@@ -124,7 +137,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
 
   const loadAll = async () => {
     await ensureSeedVetLibrary();
-    const [d, p, c, iv, a, l, h, o, iss] = await Promise.all([
+    const [d, p, c, iv, a, l, h, o, iss, dr, dl] = await Promise.all([
       db.vet_diseases.toArray(),
       db.vet_products.toArray(),
       db.vet_cases.toArray(),
@@ -133,7 +146,9 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
       db.lots.toArray(),
       db.health_records.toArray(),
       db.vet_observations.toArray(),
-      db.issues_gestation.toArray()
+      db.issues_gestation.toArray(),
+      db.death_records.toArray(),
+      db.death_rectification_logs.toArray()
     ]);
     setDiseases(d);
     setProducts(p);
@@ -144,6 +159,8 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
     setHealthRecords(h);
     setObservations(o);
     setIssues(iss);
+    setDeathRecords(dr);
+    setDeathLogs(dl);
   };
 
   useEffect(() => {
@@ -162,12 +179,13 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
       if (familyFilter !== 'all' && d.famille !== familyFilter) return false;
       if (validationFilter !== 'all' && d.statut_validation !== validationFilter) return false;
       if (!diseaseSearch.trim()) return true;
-      const q = diseaseSearch.toLowerCase();
+      const q = normalizeSearchText(diseaseSearch);
       return (
-        d.nom_fr.toLowerCase().includes(q) ||
-        d.nom_ar.toLowerCase().includes(q) ||
-        d.appellations_dz.some(a => a.toLowerCase().includes(q)) ||
-        d.signes.some(s => s.toLowerCase().includes(q))
+        normalizeSearchText(d.nom_fr).includes(q) ||
+        normalizeSearchText(d.nom_ar).includes(q) ||
+        d.appellations_dz.some(a => normalizeSearchText(a).includes(q)) ||
+        d.synonymes.some(s => normalizeSearchText(s).includes(q)) ||
+        d.signes.some(s => normalizeSearchText(s).includes(q))
       );
     });
 
@@ -364,10 +382,14 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         {/* Section 2 : Catalogue général */}
         <div className="space-y-2">
           <h3 className="text-xs font-extrabold uppercase text-slate-600 px-1">
-            Catalogue général ({catalogFiltered.length})
+            Catalogue général ({catalogFiltered.length}) — touchez une fiche pour l'ouvrir
           </h3>
           {catalogFiltered.map(d => (
-            <div key={d.id} className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1.5 shadow-sm">
+            <div
+              key={d.id}
+              onClick={() => setSelectedDiseaseDetail(selectedDiseaseDetail?.id === d.id ? null : d)}
+              className="bg-white border border-slate-200 hover:border-[#2C5E43] rounded-xl p-3 text-xs space-y-1.5 shadow-sm cursor-pointer"
+            >
               <div className="flex justify-between items-start gap-2">
                 <div>
                   <p className="font-extrabold text-slate-800">{d.nom_fr} — {d.nom_ar}</p>
@@ -381,9 +403,17 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 </span>
               </div>
               <p className="text-slate-700"><strong>Signes :</strong> {d.signes.join(', ')}</p>
+              {selectedDiseaseDetail?.id === d.id && (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1 text-[11px]">
+                  <p><strong>Gravité :</strong> {d.gravite} • <strong>Contagion :</strong> {d.contagion} • <strong>Urgence :</strong> {d.urgence}</p>
+                  {d.impact_gestation_agneaux && <p><strong>Gestation / Agneaux :</strong> {d.impact_gestation_agneaux}</p>}
+                  {d.examens_confirmation.length > 0 && <p><strong>Examens :</strong> {d.examens_confirmation.join(', ')}</p>}
+                  {d.prevention.length > 0 && <p><strong>Prévention :</strong> {d.prevention.join(', ')}</p>}
+                </div>
+              )}
               {d.risque_humain && <p className="text-[11px] text-rose-700"><strong>Risque humain :</strong> {d.risque_humain}</p>}
               <p className="text-[10px] text-slate-400">Source : {d.source} (v{d.version} · {d.date_reference})</p>
-              <div className="flex gap-2 pt-1">
+              <div className="flex gap-2 pt-1" onClick={e => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={async () => {
@@ -690,22 +720,64 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
     );
   }
 
-  // === ONGLET 3 : MÉDICAMENTS, VACCINS, DÉLAIS & PROGRAMME MOUAFKI ===
+  // === ONGLET 3 : MÉDICAMENTS, VACCINS & DÉLAIS ===
   if (activeTab === 'produits') {
+    const filteredProducts = products.filter(p => {
+      if (p.archive) return false;
+      if (!productSearch.trim()) return true;
+      const q = normalizeSearchText(productSearch);
+      return (
+        normalizeSearchText(p.nom_commercial).includes(q) ||
+        normalizeSearchText(p.substance_active).includes(q) ||
+        normalizeSearchText(p.categorie).includes(q)
+      );
+    });
+
+    const mapProductCategoryToActType = (
+      cat: VetProductRecord['categorie']
+    ): VetInterventionRecord['type_acte'] => {
+      if (cat === 'vaccin') return 'vaccin';
+      if (cat === 'antiparasitaire') return 'deparasitage';
+      return 'traitement';
+    };
+
     return (
       <div className="space-y-4 text-xs">
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <div className="flex justify-between items-center">
             <h2 className="font-extrabold uppercase text-slate-700">
-              Bibliothèque Produits & Vaccins ({products.filter(p => !p.archive).length})
+              Bibliothèque Produits & Vaccins ({filteredProducts.length})
             </h2>
-            <button type="button" onClick={() => setShowAddProduct(v => !v)} className="bg-[#2C5E43] text-white font-bold px-3 py-1.5 rounded-lg">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProduct(null);
+                setProdName('');
+                setProdSub('');
+                setProdMeatDays('');
+                setProdMilkDays('');
+                setProdSource('');
+                setShowAddProduct(v => !v);
+              }}
+              className="bg-[#2C5E43] text-white font-bold px-3 py-1.5 rounded-lg"
+            >
               {showAddProduct ? 'Fermer' : '+ Produit'}
             </button>
           </div>
 
+          <input
+            type="text"
+            value={productSearch}
+            onChange={e => setProductSearch(e.target.value)}
+            placeholder="Rechercher un produit dès les premières lettres (sans accents)..."
+            className="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2"
+          />
+
           {showAddProduct && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
+              <p className="font-extrabold text-emerald-900">
+                {editingProduct ? `Modifier : ${editingProduct.nom_commercial}` : 'Nouveau produit'}
+              </p>
               <div className="grid grid-cols-2 gap-2">
                 <input value={prodName} onChange={e => setProdName(e.target.value)} placeholder="Nom commercial *" className="border rounded-lg p-2 bg-white" />
                 <input value={prodSub} onChange={e => setProdSub(e.target.value)} placeholder="Substance active *" className="border rounded-lg p-2 bg-white" />
@@ -728,19 +800,22 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 onClick={async () => {
                   if (!prodName.trim() || !prodSub.trim()) return alert('Nom commercial et substance obligatoires.');
                   await saveVetProductAtomic({
-                    id: `PROD-${Date.now().toString(36).toUpperCase()}`,
+                    ...(editingProduct || {
+                      id: `PROD-${Date.now().toString(36).toUpperCase()}`,
+                      indications: [],
+                      maladie_ids: [],
+                      prescription_requise: true,
+                      statut_validation: 'brouillon' as const,
+                      archive: false
+                    }),
                     nom_commercial: prodName.trim(),
                     categorie: prodCat,
                     substance_active: prodSub.trim(),
-                    indications: [],
-                    maladie_ids: [],
-                    prescription_requise: true,
                     delai_viande_jours: prodMeatDays !== '' ? parseInt(prodMeatDays, 10) : undefined,
                     delai_lait_jours: prodMilkDays !== '' ? parseInt(prodMilkDays, 10) : undefined,
-                    source_delais: prodSource.trim() || undefined,
-                    statut_validation: 'brouillon',
-                    archive: false
+                    source_delais: prodSource.trim() || undefined
                   });
+                  setEditingProduct(null);
                   setProdName('');
                   setProdSub('');
                   setProdMeatDays('');
@@ -751,27 +826,58 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 }}
                 className="w-full bg-[#2C5E43] text-white font-bold py-2 rounded-lg"
               >
-                Enregistrer le produit
+                {editingProduct ? 'Enregistrer les modifications' : 'Enregistrer le produit'}
               </button>
             </div>
           )}
 
           <div className="space-y-1.5">
-            {products.filter(p => !p.archive).map(p => (
-              <div key={p.id} className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-                <p className="font-extrabold text-slate-800">{p.nom_commercial} ({p.categorie})</p>
-                <p className="text-[11px] text-slate-600">
-                  Substance : {p.substance_active} • Viande : {p.delai_viande_jours !== undefined ? `${p.delai_viande_jours} j` : 'Inconnu'} • Lait : {p.delai_lait_jours !== undefined ? `${p.delai_lait_jours} j` : 'Inconnu'}
-                </p>
+            {filteredProducts.map(p => (
+              <div key={p.id} className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex justify-between items-start gap-2">
+                <div>
+                  <p className="font-extrabold text-slate-800">{p.nom_commercial} ({p.categorie})</p>
+                  <p className="text-[11px] text-slate-600">
+                    Substance : {p.substance_active} • Viande : {p.delai_viande_jours !== undefined ? `${p.delai_viande_jours} j` : 'Inconnu'} • Lait : {p.delai_lait_jours !== undefined ? `${p.delai_lait_jours} j` : 'Inconnu'}
+                  </p>
+                </div>
+                <div className="flex gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProduct(p);
+                      setProdName(p.nom_commercial);
+                      setProdSub(p.substance_active);
+                      setProdCat(p.categorie);
+                      setProdMeatDays(p.delai_viande_jours !== undefined ? String(p.delai_viande_jours) : '');
+                      setProdMilkDays(p.delai_lait_jours !== undefined ? String(p.delai_lait_jours) : '');
+                      setProdSource(p.source_delais || '');
+                      setShowAddProduct(true);
+                    }}
+                    className="bg-blue-50 text-blue-700 px-2 py-1 rounded-lg font-bold text-[10px]"
+                  >
+                    Modifier
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(`Archiver « ${p.nom_commercial} » ? Les actes passés seront conservés.`)) return;
+                      await archiveVetProductAtomic(p.id, true);
+                      await loadAll();
+                    }}
+                    className="bg-slate-200 text-slate-700 px-2 py-1 rounded-lg font-bold text-[10px]"
+                  >
+                    Archiver
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Enregistrer un acte (prévu / réalisé) + Programme MOUAFKI */}
+        {/* Enregistrer un acte (commence avec 0 animal sélectionné, type aligné au produit, sans MOUAFKI prérempli) */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <h2 className="font-extrabold uppercase text-slate-700">
-            Enregistrer un acte vétérinaire / Vaccination / Programme MOUAFKI
+            Enregistrer un acte vétérinaire / Vaccination
           </h2>
           <div className="grid grid-cols-2 gap-2">
             <select value={actStatus} onChange={e => setActStatus(e.target.value as any)} className="border rounded-lg p-2 font-bold bg-white">
@@ -790,13 +896,16 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             onChange={e => {
               setActProdId(e.target.value);
               const found = products.find(p => p.id === e.target.value);
-              if (found) setActProdName(found.nom_commercial);
+              if (found) {
+                setActProdName(found.nom_commercial);
+                setActType(mapProductCategoryToActType(found.categorie));
+              }
             }}
             className="w-full border rounded-lg p-2 bg-white font-semibold"
           >
-            <option value="">Choisir produit du catalogue (ou saisir librement)</option>
+            <option value="">Choisir produit du catalogue (aligne automatiquement le type d'acte)</option>
             {products.filter(p => !p.archive).map(p => (
-              <option key={p.id} value={p.id}>{p.nom_commercial}</option>
+              <option key={p.id} value={p.id}>{p.nom_commercial} ({p.categorie})</option>
             ))}
           </select>
           <input value={actProdName} onChange={e => setActProdName(e.target.value)} placeholder="Nom produit / acte *" className="w-full border rounded-lg p-2" />
@@ -814,28 +923,72 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
               <input type="date" value={actDateRappel} onChange={e => setActDateRappel(e.target.value)} className="w-full border rounded-lg p-2 font-bold" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 bg-indigo-50/60 border border-indigo-200 rounded-xl p-2">
-            <input value={actProgramme} onChange={e => setActProgramme(e.target.value)} placeholder="Programme (ex: MOUAFKI)" className="border rounded-lg p-1.5 bg-white" />
-            <div>
-              <label className="text-[10px] font-bold text-indigo-800">Date documentaire programme</label>
-              <input type="date" value={actProgDocDate} onChange={e => setActProgDocDate(e.target.value)} className="w-full border rounded-lg p-1.5 bg-white" />
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-extrabold text-slate-700">
+                Animaux sélectionnés : {actAnimalIds.length} (démarre à 0)
+              </span>
+              <div className="flex gap-1.5">
+                {lots.map(l => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setActAnimalIds(prev => Array.from(new Set([...prev, ...l.animal_ids])))}
+                    className="bg-purple-50 text-purple-800 border border-purple-200 px-2 py-0.5 rounded text-[10px] font-bold"
+                  >
+                    + {l.nom}
+                  </button>
+                ))}
+                {actAnimalIds.length > 0 && (
+                  <button type="button" onClick={() => setActAnimalIds([])} className="text-[10px] font-bold text-rose-700 underline">
+                    Vider
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="max-h-32 overflow-y-auto space-y-1">
+              {livingAnimals.map(a => (
+                <label key={a.id} className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={actAnimalIds.includes(a.id)}
+                    onChange={() =>
+                      setActAnimalIds(prev =>
+                        prev.includes(a.id) ? prev.filter(x => x !== a.id) : [...prev, a.id]
+                      )
+                    }
+                  />
+                  <span className="font-bold">{getAnimalDisplayTag(a)}</span>
+                  <span className="text-slate-500">({a.race})</span>
+                </label>
+              ))}
             </div>
           </div>
-          <select value={actLotId} onChange={e => setActLotId(e.target.value)} className="w-full border rounded-lg p-2 bg-white font-bold">
-            <option value="">Tout le cheptel vivant ({livingAnimals.length} têtes)</option>
-            {lots.map(l => (
-              <option key={l.id} value={String(l.id)}>{l.nom} ({l.effectif_N} têtes)</option>
-            ))}
-          </select>
+
           <button
             type="button"
             onClick={async () => {
-              const targetIds = actLotId
-                ? lots.find(l => l.id === Number(actLotId))?.animal_ids || []
-                : livingAnimals.map(a => a.id);
+              if (actAnimalIds.length === 0) {
+                return alert('Sélectionnez au moins un animal avant de valider.');
+              }
+              // Vérifier la présence des animaux pour un acte ancien (date antérieure à aujourd'hui)
+              if (actDateReelle && actDateReelle < today) {
+                const uncertain = actAnimalIds.filter(id => {
+                  const a = animals.find(x => x.id === id);
+                  const arrival = (a?.date_naissance || a?.date_arrivee || '').slice(0, 10);
+                  return !arrival || arrival > actDateReelle;
+                });
+                if (uncertain.length > 0) {
+                  const ok = window.confirm(
+                    `⚠️ Présence incertaine le ${actDateReelle} pour ${uncertain.length} animal(aux) (arrivée postérieure ou date inconnue). Confirmez-vous cet acte ancien ?`
+                  );
+                  if (!ok) return;
+                }
+              }
               try {
                 await recordVetInterventionAtomic({
-                  animalIds: targetIds,
+                  animalIds: actAnimalIds,
                   statutActe: actStatus,
                   typeActe: actType,
                   produitId: actProdId || undefined,
@@ -844,14 +997,13 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   prescripteur: actPrescriber || undefined,
                   datePrevue: actStatus === 'prevu' ? actDateReelle || undefined : undefined,
                   dateReelle: actStatus === 'realise' ? actDateReelle || undefined : undefined,
-                  dateRappel: actDateRappel || undefined,
-                  programmeNom: actProgramme || undefined,
-                  programmeDateDocumentaire: actProgramme ? actProgDocDate || undefined : undefined
+                  dateRappel: actDateRappel || undefined
                 });
-                alert(`Acte enregistré pour ${targetIds.length} animal(aux) !`);
+                alert(`Acte enregistré pour ${actAnimalIds.length} animal(aux) !`);
                 setActProdName('');
                 setActDose('');
                 setActDateRappel('');
+                setActAnimalIds([]);
                 await loadAll();
                 onDataChanged?.();
               } catch (err: any) {
@@ -860,7 +1012,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             }}
             className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl"
           >
-            Enregistrer l'acte (sans rappel inventé)
+            Enregistrer l'acte ({actAnimalIds.length} animal{actAnimalIds.length > 1 ? 'ux' : ''})
           </button>
         </div>
       </div>
@@ -872,9 +1024,10 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
   const antecedents = selectedShareAnimal
     ? exploreGenealogicalHealthAntecedents(selectedShareAnimal.id, animals, cases, issues)
     : null;
-  const withdrawalInfo = selectedShareAnimal
-    ? checkWithdrawalBeforeSale(selectedShareAnimal.id, interventions)
-    : null;
+  const withdrawalInfo =
+    selectedShareAnimal && selectedShareAnimal.statut !== 'decede' && !selectedShareAnimal.est_mort_ne
+      ? checkWithdrawalBeforeSale(selectedShareAnimal.id, interventions)
+      : null;
 
   return (
     <div className="space-y-4 text-xs">
@@ -950,7 +1103,9 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   cases,
                   interventions,
                   healthRecords,
-                  observations
+                  observations,
+                  deathRecord: deathRecords.find(d => d.animal_id === anim.id) || null,
+                  deathLogs: deathLogs.filter(l => l.animal_id === anim.id)
                 })
               );
             } else {

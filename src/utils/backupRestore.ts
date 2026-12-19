@@ -2,7 +2,7 @@
 import { db } from '../db';
 import { APP_VERSION } from './appVersion';
 
-export const BACKUP_FORMAT_VERSION = 14;
+export const BACKUP_FORMAT_VERSION = 15;
 
 export const ALL_BACKUP_TABLES = [
   'animals',
@@ -28,7 +28,13 @@ export const ALL_BACKUP_TABLES = [
   'vet_cases',
   'vet_interventions',
   'death_records',
-  'death_rectification_logs'
+  'death_rectification_logs',
+  'feed_products',
+  'feed_stock_batches',
+  'feed_stock_movements',
+  'animal_stays',
+  'boarding_allocations',
+  'owner_settlements'
 ] as const;
 
 export type BackupTableName = (typeof ALL_BACKUP_TABLES)[number];

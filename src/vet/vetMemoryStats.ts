@@ -1,6 +1,8 @@
 // src/vet/vetMemoryStats.ts
 import type {
   Animal,
+  DeathRecord,
+  DeathRectificationLog,
   HealthRecord,
   IssueGestationRecord,
   Lot,
@@ -205,25 +207,59 @@ export const buildShareableVetDossierPreview = (params: {
   interventions: VetInterventionRecord[];
   healthRecords: HealthRecord[];
   observations: VetObservation[];
+  deathRecord?: DeathRecord | null;
+  deathLogs?: DeathRectificationLog[];
 }): string => {
-  const { animal, cases, interventions, healthRecords, observations } = params;
+  const { animal, cases, interventions, healthRecords, observations, deathRecord, deathLogs = [] } = params;
   const tag = getAnimalDisplayTag(animal);
   const animalCases = cases.filter(c => c.animal_ids.includes(animal.id));
   const animalRecords = healthRecords.filter(r => r.animal_id === animal.id);
   const animalObs = observations.filter(o => o.animal_id === animal.id);
-  const withdrawal = checkWithdrawalBeforeSale(animal.id, interventions);
+  const isDeceased = animal.statut === 'decede' || Boolean(animal.est_mort_ne);
 
   const lines = [
     `=== DOSSIER VÉTÉRINAIRE — FERME MALEK ===`,
     `Animal : ${tag} (ID interne : ${animal.id})`,
-    `Sexe : ${animal.sexe === 'femelle' ? 'Femelle' : 'Mâle'} | Race : ${animal.race || 'N/C'} | Poids : ${animal.poids_initial} kg`,
-    `Statut : ${animal.statut} | État santé : ${animal.etat_sante || 'sain'}`,
-    `Délais d'attente avant vente : ${withdrawal.status === 'ok' ? 'Aucun délai bloquant connu' : withdrawal.alerts.join(' ; ')}`,
+    `Sexe : ${animal.sexe === 'femelle' ? 'Femelle' : 'Mâle'} | Race : ${animal.race || 'N/C'} | Poids : ${animal.poids_initial} kg`
+  ];
+
+  if (isDeceased) {
+    // OV-ORDRE-007 : retirer 'sain' et mentions de vente pour un décès ; reprendre observations & soins de décès sans créer de diagnostic
+    lines.push(`Statut : Décédé (${deathRecord?.date_deces || animal.date_deces || 'date N/C'})`);
+    lines.push(
+      `Qualification de la cause : ${deathRecord ? deathRecord.statut_cause : animal.cause_deces ? 'Texte initial (non qualifié)' : 'Cause inconnue'}`
+    );
+    if (deathRecord?.cause_originale_brute || (!deathRecord && animal.cause_deces)) {
+      lines.push(`Texte initial enregistré : « ${deathRecord?.cause_originale_brute || animal.cause_deces} »`);
+    }
+    if (deathRecord?.symptomes_observations) {
+      lines.push(`Observations / Symptômes liés au décès : ${deathRecord.symptomes_observations}`);
+    }
+    if (deathRecord?.soins_recus) {
+      lines.push(`Soins reçus avant décès : ${deathRecord.soins_recus}`);
+    }
+    if (deathLogs.length > 0) {
+      lines.push(`Journal des rectifications du décès (${deathLogs.length}) :`);
+      for (const l of deathLogs) {
+        lines.push(
+          `  • ${l.date_rectification.slice(0, 10)} | ${l.auteur} | Motif : ${l.motif} | ${l.champ} : « ${l.ancienne_valeur || '—'} » → « ${l.nouvelle_valeur || '—'} »`
+        );
+      }
+    }
+  } else {
+    const withdrawal = checkWithdrawalBeforeSale(animal.id, interventions);
+    lines.push(`Statut : ${animal.statut} | État santé : ${animal.etat_sante || 'sain'}`);
+    lines.push(
+      `Délais d'attente avant vente : ${withdrawal.status === 'ok' ? 'Aucun délai bloquant connu' : withdrawal.alerts.join(' ; ')}`
+    );
+  }
+
+  lines.push(
     `Cas sanitaires enregistrés : ${animalCases.length}`,
     `Interventions / Soins : ${animalRecords.length}`,
     `Observations terrain : ${animalObs.length}`,
     `---`,
     `Note : Aperçu préparé pour partage manuel autorisé uniquement (aucun envoi automatique).`
-  ];
+  );
   return lines.join('\n');
 };

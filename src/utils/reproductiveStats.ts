@@ -206,7 +206,8 @@ export const computeEweCareer = (
     if (!d.mise_bas_id) row.agneauxNes++;
     if (isDeceasedBeforeWeaning(d)) {
       row.decesAvantSevrage++;
-    } else {
+    } else if (d.date_sevrage && /^\d{4}-\d{2}-\d{2}/.test(d.date_sevrage)) {
+      // OV-ORDRE-007 : exiger un sevrage explicitement enregistré pour compter un agneau sevré !
       row.sevres++;
     }
   }

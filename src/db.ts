@@ -24,6 +24,7 @@ export interface Animal {
   photo?: string;
   brix_mere?: number; // Pour le suivi génétique
   date_naissance?: string;
+  date_sevrage?: string; // Sevrage explicitement enregistré (obligatoire pour compter un agneau sevré)
   heure_naissance?: string;
   date_enregistrement?: string;
   mise_bas_id?: string;
@@ -539,6 +540,126 @@ export interface DeathRectificationLog {
   nouvelle_valeur?: string;
 }
 
+export type FeedProductCategory =
+  | 'paille'
+  | 'foin'
+  | 'luzerne_seche'
+  | 'concentre'
+  | 'melange_pret'
+  | 'autre';
+
+export interface FeedProductRecord {
+  id: string; // Identifiant stable (séparé de `formulas`!)
+  nom: string;
+  nom_ar?: string;
+  categorie: FeedProductCategory;
+  unite_base: 'kg' | 'botte';
+  composition_connue: 'complete' | 'partielle' | 'inconnue';
+  composition_notes?: string; // Jamais de composition inventée (ex: tchicha)
+  prix_remplacement_actuel_dzd?: number; // Par kg ou par botte (undefined = à renseigner)
+  conso_reference_manuelle_kg_jour?: number; // Fallback manuel pour autonomie si aucun historique
+  seuil_alerte_jours?: number; // Défaut 7 jours
+  archive?: boolean;
+  date_creation: string;
+  date_modification: string;
+}
+
+export interface FeedStockBatchRecord {
+  id: string;
+  product_id: string;
+  type_entree: 'achat' | 'inventaire_initial' | 'correction';
+  date_entree: string; // YYYY-MM-DD
+  fournisseur?: string;
+  quantite_initiale: number; // En unité du produit (fractions de botte acceptées)
+  quantite_restante: number;
+  unite: 'kg' | 'botte';
+  poids_par_botte_kg?: number; // Propre à chaque achat
+  poids_botte_estime?: boolean; // Mention « estimé » si nécessaire
+  prix_unitaire_dzd?: number; // Prix payé par kg ou botte (undefined = à renseigner)
+  prix_total_dzd?: number;
+  justificatif?: string;
+  inclus_dans_inventaire_id?: string; // Évite de cumuler un solde physique et des achats déjà inclus
+  motif_correction?: string;
+  statut: 'actif' | 'epuise' | 'inclus_inventaire';
+  date_creation: string;
+}
+
+export interface FeedBatchConsumptionSlice {
+  batch_id: string;
+  quantite: number;
+  prix_unitaire_dzd?: number;
+  cout_dzd?: number;
+}
+
+export interface FeedStockMovementRecord {
+  id: string; // Clé d'idempotence anti double-clic / hors ligne
+  product_id: string;
+  type_mouvement: 'entree' | 'inventaire' | 'sortie' | 'correction' | 'annulation';
+  date_mouvement: string; // YYYY-MM-DD
+  quantite: number; // Positif pour entrée/annulation, positif en valeur absolue pour sortie
+  quantite_kg_equiv?: number;
+  unite: 'kg' | 'botte';
+  groupe_label?: string;
+  lot_id?: number;
+  beneficiaire_animal_ids?: string[];
+  batch_slices?: FeedBatchConsumptionSlice[];
+  cout_total_dzd?: number;
+  cout_inconnu?: boolean;
+  annule_mouvement_id?: string; // Pour mouvement inverse traçable
+  est_annule?: boolean;
+  auteur?: string;
+  motif?: string;
+  date_creation: string;
+}
+
+export type OwnershipType = 'ferme' | 'heberge_pension' | 'pret_reproduction';
+export type BillingAgreement = 'non_facturable_ferme' | 'facturable_pension' | 'gratuit_pret';
+
+export interface AnimalStayRecord {
+  id: string;
+  animal_id: string;
+  proprietaire_nom: string;
+  type_propriete: OwnershipType;
+  motif_sejour: 'propriete_ferme' | 'pension' | 'pret_saillie' | 'autre';
+  accord_facturation: BillingAgreement;
+  tarif_forfait_jour_dzd?: number;
+  statut_sejour: 'present' | 'restitue';
+  date_entree: string; // YYYY-MM-DD
+  date_restitution?: string; // YYYY-MM-DD
+  historique_lots?: { date: string; lot_nom: string }[];
+  notes?: string;
+  date_creation: string;
+  date_modification: string;
+}
+
+export interface BoardingAllocationRecord {
+  id: string;
+  movement_id: string;
+  product_id: string;
+  product_nom: string;
+  date_imputation: string; // YYYY-MM-DD
+  proprietaire_nom: string;
+  animal_id: string;
+  quantite: number;
+  unite: 'kg' | 'botte';
+  quantite_kg_equiv?: number;
+  mode_mesure: 'mesuree' | 'estimee';
+  prix_unitaire_fige_dzd?: number;
+  cout_fige_dzd?: number;
+  est_annulee?: boolean;
+  date_creation: string;
+}
+
+export interface OwnerSettlementRecord {
+  id: string;
+  proprietaire_nom: string;
+  date_reglement: string; // YYYY-MM-DD
+  type_operation: 'frais_convenus' | 'reglement_argent' | 'reglement_nature';
+  montant_dzd: number;
+  description: string;
+  date_creation: string;
+}
+
 export class DoulaDB extends Dexie {
   animals!: Table<Animal>;
   pesees!: Table<Pesee>;
@@ -564,6 +685,12 @@ export class DoulaDB extends Dexie {
   vet_interventions!: Table<VetInterventionRecord>;
   death_records!: Table<DeathRecord>;
   death_rectification_logs!: Table<DeathRectificationLog>;
+  feed_products!: Table<FeedProductRecord>;
+  feed_stock_batches!: Table<FeedStockBatchRecord>;
+  feed_stock_movements!: Table<FeedStockMovementRecord>;
+  animal_stays!: Table<AnimalStayRecord>;
+  boarding_allocations!: Table<BoardingAllocationRecord>;
+  owner_settlements!: Table<OwnerSettlementRecord>;
 
   constructor() {
     super('DoulaOvinDB');
@@ -696,6 +823,39 @@ export class DoulaDB extends Dexie {
       vet_interventions: 'id, cas_id, statut_acte, type_acte, produit_id, date_prevue, date_reelle, programme_nom',
       death_records: 'animal_id, date_deces, statut_cause, date_modification',
       death_rectification_logs: '++id, animal_id, date_rectification, auteur'
+    });
+    // Version 15 : OV-ORDRE-007 — Stocks réels d'aliments, sorties manuelles, autonomie, pensions & comptes propriétaires
+    this.version(15).stores({
+      animals: 'id, numero_boucle, numero_court, matricule_genealogique, origine, statut, id_mere, id_pere, mise_bas_id, etat_sante',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id',
+      health_records: '++id, animal_id, type, date_intervention, date_rappel',
+      reminder_overrides: 'id, animal_id',
+      farm_tasks: '++id, categorie, prochaine_echeance, actif',
+      task_logs: '++id, task_key, source, source_id, statut, date_action',
+      vet_observations: '++id, animal_id, date_observation, transmis_vet',
+      gestations: '++id, animal_id, statut, date_constat, date_agnelage_prevue',
+      mises_bas: 'id, mere_id, pere_id, date_mise_bas, gestation_id',
+      issues_gestation: '++id, animal_id, gestation_id, type_issue, date_evenement, statut_confirmation',
+      adoptions: '++id, agneau_id, mere_biologique_id, mere_adoptive_id, date_adoption',
+      historique_identification: '++id, animal_id, champ, date_modification',
+      compteurs_naissances: 'id, mere_id, annee',
+      migration_meta: 'id',
+      vet_diseases: 'id, famille, statut_validation, archivee',
+      vet_products: 'id, nom_commercial, categorie, statut_validation, archive',
+      vet_cases: 'id, statut_diagnostic, maladie_id, date_debut, evolution',
+      vet_interventions: 'id, cas_id, statut_acte, type_acte, produit_id, date_prevue, date_reelle, programme_nom',
+      death_records: 'animal_id, date_deces, statut_cause, date_modification',
+      death_rectification_logs: '++id, animal_id, date_rectification, auteur',
+      feed_products: 'id, categorie, archive',
+      feed_stock_batches: 'id, product_id, type_entree, date_entree, statut',
+      feed_stock_movements: 'id, product_id, type_mouvement, date_mouvement, annule_mouvement_id',
+      animal_stays: 'id, animal_id, proprietaire_nom, type_propriete, statut_sejour, date_entree',
+      boarding_allocations: 'id, movement_id, proprietaire_nom, animal_id, date_imputation',
+      owner_settlements: 'id, proprietaire_nom, date_reglement, type_operation'
     });
   }
 }
