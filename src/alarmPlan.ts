@@ -37,11 +37,13 @@ export function plan(rows: Reminder[], now: number) {
     while (ids.has(id)) id = id === 999999999 ? 100000000 : id + 1;
     ids.add(id);
 
+    // Redirection directe vers Nouvelle Naissance UNIQUEMENT si une seule brebis est concernée ;
+    // si plusieurs brebis sont concernées simultanément, ouvrir d'abord la liste (Mes Rappels).
     const action: AlarmAction =
-      !hasNonGestation && gestationMotherIds.size >= 1
+      !hasNonGestation && gestationMotherIds.size === 1
         ? {
             targetView: 'naissance',
-            motherId: gestationMotherIds.size === 1 ? [...gestationMotherIds][0] : undefined
+            motherId: [...gestationMotherIds][0]
           }
         : { targetView: 'reminders' };
 

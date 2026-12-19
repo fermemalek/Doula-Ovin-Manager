@@ -39,9 +39,17 @@ export async function readReminders() {
       db.task_logs.toArray()
     ]);
 
-    const livingAnimals = everyAnimal.filter(a => a.statut !== 'decede');
+    const livingAnimals = everyAnimal.filter(
+      a => a.statut !== 'decede' && a.statut !== 'vendu' && !a.est_mort_ne
+    );
     const livingIds = new Set(livingAnimals.map(a => a.id));
     const animalTagMap = new Map(everyAnimal.map(a => [a.id, getAnimalDisplayTag(a)]));
+    const animalLotNameMap = new Map<string, string>();
+    for (const l of allLots) {
+      for (const aid of l.animal_ids) {
+        animalLotNameMap.set(aid, l.nom);
+      }
+    }
     const allAnimals = livingAnimals.filter(a => a.origine === 'naissance');
 
     const overrideMap = new Map<string, ReminderOverride>();
@@ -273,45 +281,78 @@ export async function readReminders() {
       }
     }
 
-    // 7. Rappels de gestation des brebis vivantes (terme à 6 mois + pré-rappel J-7)
+    // 7. Rappels de gestation des brebis vivantes (référence 147 j : J-15, J-7, J-3, Jour J, J+4, >J+4)
+    const milestonesConfig = (() => {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('doula-gestation-milestones') : null;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.every(n => typeof n === 'number')) return parsed as number[];
+        }
+      } catch { /* ignore */ }
+      return [-15, -7, -3, 0, 4];
+    })();
+
+    const milestoneLabel = (offset: number): string => {
+      if (offset === -15) return 'Préparation agnelage (J-15)';
+      if (offset === -7) return 'Agnelage prévu dans 1 semaine (J-7)';
+      if (offset === -3) return 'Début période prévisionnelle (J-3 · 144 j)';
+      if (offset === 0) return 'Agnelage prévu — date moyenne (147 j)';
+      if (offset === 4) return 'Fin période indicative (J+4 · 151 j)';
+      return `Rappel agnelage (J${offset > 0 ? `+${offset}` : offset})`;
+    };
+
     for (const ewe of livingAnimals) {
       if (ewe.sexe !== 'femelle' || !ewe.est_gestante || !ewe.date_agnelage_prevue) continue;
       const eweTag = getAnimalDisplayTag(ewe);
+      const lotLabel = animalLotNameMap.get(ewe.id) || 'Réserve';
+      const originLabel =
+        ewe.gestation_mode === 'saillie_connue' ? 'Date connue' : 'Date estimée';
+
       const due = new Date(`${ewe.date_agnelage_prevue}T08:30:00`);
       if (isNaN(due.getTime())) continue;
       const diffDays = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      const isPastLateWindow = diffDays < -4;
 
-      let status: Reminder['status'] = 'waiting';
-      if (diffDays < 0) status = 'overdue';
-      else if (diffDays <= 7) status = 'urgent';
+      // Échéance principale (Jour J ou dépassement > J+4)
+      let mainStatus: Reminder['status'] = 'waiting';
+      if (diffDays < 0) mainStatus = 'overdue';
+      else if (diffDays <= 7) mainStatus = 'urgent';
+
+      const mainTitle = isPastLateWindow
+        ? `⚠️ Dépassement agnelage (+${Math.abs(diffDays)} j, contrôle vétérinaire conseillé) — Brebis ${eweTag} · ${lotLabel} (${originLabel})`
+        : `Agnelage prévu — Brebis ${eweTag} · ${lotLabel} (${originLabel})`;
 
       tempReminders.push({
-        id: `gestation-${ewe.id}`,
+        id: `gestation-${ewe.id}-${ewe.date_agnelage_prevue}`,
         animal_id: ewe.id,
         type: 'GESTATION',
-        title: `Agnelage prévu (6 mois) — ${eweTag}`,
+        title: mainTitle,
         dueDate: due.toISOString(),
-        status,
+        status: mainStatus,
         joursRestants: diffDays
       });
 
-      // Pré-rappel de préparation 7 jours avant l'agnelage
-      const preId = `gestation-${ewe.id}-pre-${ewe.date_agnelage_prevue}`;
-      if (!overrideMap.get(preId)?.deleted) {
-        const preDue = new Date(due.getTime() - 7 * 24 * 60 * 60 * 1000);
-        if (preDue.getTime() > now.getTime() || (preDue.getTime() <= now.getTime() && due.getTime() > now.getTime())) {
-          const preDays = Math.floor((preDue.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-          tempReminders.push({
-            id: preId,
-            animal_id: ewe.id,
-            type: 'GESTATION',
-            title: `Préparation agnelage (J-7) — ${eweTag}`,
-            dueDate: preDue.toISOString(),
-            status: preDue.getTime() <= now.getTime() ? 'urgent' : 'waiting',
-            joursRestants: preDays,
-            isAdvanceReminder: true
-          });
-        }
+      // Jalons configurables (J-15, J-7, J-3, J+4) : ne jamais générer de jalons historiques déjà passés
+      for (const offset of milestonesConfig) {
+        if (offset === 0) continue;
+        const mDue = new Date(due.getTime() + offset * 24 * 60 * 60 * 1000);
+        // Ne pas générer un jalon déjà dépassé dans le passé (anti-rafale pour enregistrement tardif)
+        if (mDue.getTime() <= now.getTime()) continue;
+        const preId = `gestation-${ewe.id}-m${offset}-${ewe.date_agnelage_prevue}`;
+        if (overrideMap.get(preId)?.deleted) continue;
+
+        const mDays = Math.floor((mDue.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        tempReminders.push({
+          id: preId,
+          animal_id: ewe.id,
+          type: 'GESTATION',
+          title: `${milestoneLabel(offset)} — Brebis ${eweTag} · ${lotLabel} (${originLabel})`,
+          dueDate: mDue.toISOString(),
+          status: mDays <= 3 ? 'urgent' : 'waiting',
+          joursRestants: mDays,
+          isAdvanceReminder: offset < 0
+        });
       }
     }
 
