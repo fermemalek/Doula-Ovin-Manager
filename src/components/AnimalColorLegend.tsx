@@ -7,7 +7,7 @@ export const AnimalColorLegend: React.FC = () => {
   const isAr = language === 'ar';
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[10px] font-extrabold">
+    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
       <span className="inline-flex items-center gap-1 bg-blue-100 text-blue-800 border border-blue-200 px-2 py-0.5 rounded-full">
         <span className="w-2 h-2 rounded-full bg-blue-500"></span>
         {isAr ? '♂ ذكور' : '♂ Mâles'}
@@ -17,8 +17,10 @@ export const AnimalColorLegend: React.FC = () => {
         {isAr ? '♀ إناث' : '♀ Femelles'}
       </span>
       <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full">
-        <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-        {isAr ? 'مواليد جدد' : 'Nouveau-nés'}
+        {isAr ? 'مولود جديد (0-14ي)' : 'Nouveau-né (0-14j)'}
+      </span>
+      <span className="inline-flex items-center gap-1 bg-yellow-100 text-yellow-900 border border-yellow-300 px-2 py-0.5 rounded-full">
+        {isAr ? 'خروف (15-90ي)' : 'Agneau (15-90j)'}
       </span>
     </div>
   );

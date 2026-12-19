@@ -14,6 +14,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { SheepHealthPage } from './SheepHealthPage';
 import { getAnimalDisplayTag } from '../utils/earTag';
 import { VetKnowledgeHub, type VetHubTab } from './VetKnowledgeHub';
+import { DeceasedRegistryView } from './DeceasedRegistryView';
 import { getAnimalVisualTheme } from '../utils/animalColors';
 import { AnimalColorLegend } from '../components/AnimalColorLegend';
 
@@ -30,7 +31,7 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | HealthStatus>('all');
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
-  const [activeSection, setActiveSection] = useState<'cheptel' | VetHubTab>('cheptel');
+  const [activeSection, setActiveSection] = useState<'cheptel' | 'decedes' | VetHubTab>('cheptel');
 
   const loadVetData = useCallback(async () => {
     setLoading(true);
@@ -170,10 +171,11 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
         </div>
 
         {/* Navigation Espace Vétérinaire & Bibliothèques */}
-        <div className="grid grid-cols-5 gap-1 mt-3 bg-white/15 p-1 rounded-xl text-[10px] font-extrabold">
+        <div className="grid grid-cols-6 gap-1 mt-3 bg-white/15 p-1 rounded-xl text-[9px] font-extrabold">
           {(
             [
               ['cheptel', 'Cheptel'],
+              ['decedes', 'Décédés'],
               ['maladies', 'Maladies'],
               ['declarer', 'Déclarer'],
               ['produits', 'Produits'],
@@ -195,7 +197,9 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
       </header>
 
       <div className="p-4 space-y-4">
-        {activeSection !== 'cheptel' ? (
+        {activeSection === 'decedes' ? (
+          <DeceasedRegistryView onUpdated={() => void loadVetData()} />
+        ) : activeSection !== 'cheptel' ? (
           <VetKnowledgeHub activeTab={activeSection} onDataChanged={() => void loadVetData()} />
         ) : (
         <>
@@ -322,6 +326,11 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
                       <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${theme.badgeClass}`}>
                         {language === 'ar' ? theme.labelAr : theme.labelFr}
                       </span>
+                      {theme.ageBadge && (
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${theme.ageBadge.badgeClass}`}>
+                          {language === 'ar' ? theme.ageBadge.labelAr : theme.ageBadge.labelFr}
+                        </span>
+                      )}
                       {animal.statut === 'decede' ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300">
                           Décédé

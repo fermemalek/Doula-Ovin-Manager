@@ -651,7 +651,28 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   {c.date_debut} • {c.animal_ids.length} animal(aux) • Évolution : <strong>{c.evolution}</strong>
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  <button type="button" onClick={async () => { await updateCaseDiagnosticStatusAtomic(c.id, 'confirme_vet', 'Confirmation vétérinaire'); await loadAll(); }} className="bg-emerald-50 text-emerald-800 px-2 py-1 rounded-lg font-bold text-[10px]">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const vet = window.prompt('Nom du vétérinaire confirmant le diagnostic * :', '');
+                      if (!vet?.trim()) return;
+                      const obs = window.prompt('Observations / justificatif de confirmation * :', '');
+                      if (!obs?.trim()) return;
+                      const preuve = window.prompt('Référence preuve / analyse (facultatif) :', '') || undefined;
+                      try {
+                        await updateCaseDiagnosticStatusAtomic(c.id, 'confirme_vet', undefined, undefined, {
+                          veterinaire: vet,
+                          dateConfirmation: today,
+                          observations: obs,
+                          preuveRef: preuve
+                        });
+                        await loadAll();
+                      } catch (err: any) {
+                        alert(err?.message || 'Confirmation refusée.');
+                      }
+                    }}
+                    className="bg-emerald-50 text-emerald-800 px-2 py-1 rounded-lg font-bold text-[10px]"
+                  >
                     Confirmer (Vét.)
                   </button>
                   <button type="button" onClick={async () => { await updateCaseDiagnosticStatusAtomic(c.id, c.statut_diagnostic, 'Guérison constatée', 'gueri'); await loadAll(); }} className="bg-blue-50 text-blue-800 px-2 py-1 rounded-lg font-bold text-[10px]">

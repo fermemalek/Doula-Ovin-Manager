@@ -204,3 +204,73 @@ export const getCurrentGestationMonths = (animal: Animal): number | null => {
   }
   return animal.mois_gestation ?? null;
 };
+
+export const MIN_GESTATION_MANAGEMENT_AGE_DAYS = 180; // Garde de gestion (sans inventer de seuil médical)
+
+export interface GestationEligibilityResult {
+  eligible: boolean;
+  reason?: string;
+  ageStatus: 'inconnu' | 'immature' | 'adulte';
+  legacyInconsistencyWarning?: string;
+}
+
+/**
+ * Contrôle l'éligibilité d'un animal à la déclaration de gestation (OV-ORDRE-006 Point 3) :
+ * - Bloque mâles, animaux décédés/mort-nés et jeunes immatures dont la date de naissance est connue (< 180 j).
+ * - Distingue explicitement "âge inconnu" (autorisé avec vigilance) et "immaturité connue" (bloqué).
+ * - Signale toute incohérence sur une ancienne fiche déjà marquée gestante sans effacer les données.
+ */
+export const evaluateGestationEligibility = (
+  animal: Pick<Animal, 'sexe' | 'statut' | 'est_mort_ne' | 'date_naissance' | 'date_arrivee' | 'origine' | 'est_gestante'>,
+  todayYmd: string = getTodayLocalYmd()
+): GestationEligibilityResult => {
+  const hasLegacyFlag = Boolean(animal.est_gestante);
+
+  if (animal.statut === 'decede' || animal.est_mort_ne) {
+    return {
+      eligible: false,
+      ageStatus: 'inconnu',
+      reason: 'Gestation impossible : cet animal est décédé ou mort-né.',
+      legacyInconsistencyWarning: hasLegacyFlag
+        ? 'Incohérence détectée : cet animal décédé portait un ancien indicateur de gestation.'
+        : undefined
+    };
+  }
+
+  if (animal.sexe !== 'femelle') {
+    return {
+      eligible: false,
+      ageStatus: 'inconnu',
+      reason: 'Gestation impossible : réservée aux femelles.',
+      legacyInconsistencyWarning: hasLegacyFlag
+        ? 'Incohérence détectée : cet animal mâle portait un ancien indicateur de gestation.'
+        : undefined
+    };
+  }
+
+  const birthRef = animal.date_naissance || (animal.origine === 'naissance' ? animal.date_arrivee : undefined);
+  if (!birthRef || !/^\d{4}-\d{2}-\d{2}/.test(birthRef)) {
+    return {
+      eligible: true,
+      ageStatus: 'inconnu'
+    };
+  }
+
+  const ageDays = diffDaysYmd(birthRef.slice(0, 10), todayYmd);
+  if (ageDays < MIN_GESTATION_MANAGEMENT_AGE_DAYS) {
+    return {
+      eligible: false,
+      ageStatus: 'immature',
+      reason: `Gestation bloquée : jeune femelle immature (${Math.max(0, ageDays)} jours < ${MIN_GESTATION_MANAGEMENT_AGE_DAYS} j).`,
+      legacyInconsistencyWarning: hasLegacyFlag
+        ? `Incohérence détectée : cette jeune femelle (${Math.max(0, ageDays)} j) portait un ancien indicateur de gestation.`
+        : undefined
+    };
+  }
+
+  return {
+    eligible: true,
+    ageStatus: 'adulte'
+  };
+};
+

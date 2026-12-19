@@ -8,6 +8,7 @@ import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
 import { GestationOutcomeModal } from './GestationOutcomeModal';
 import { recordAdoptionOrNursingAtomic } from '../utils/adoption';
 import { checkWithdrawalBeforeSale } from '../vet/vetProductsEngine';
+import { evaluateGestationEligibility } from '../utils/gestation';
 import {
   computeEweCareer,
   computeRamCareer,
@@ -154,6 +155,20 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
       }
     }
 
+    const gestationEligibility = evaluateGestationEligibility({
+      sexe: editSexe,
+      statut: editStatut,
+      est_mort_ne: animal.est_mort_ne,
+      date_naissance: editDateNaissance || undefined,
+      date_arrivee: animal.date_arrivee,
+      origine: animal.origine,
+      est_gestante: animal.est_gestante
+    });
+    if (gestationForm.estGestante && !gestationEligibility.eligible) {
+      alert(gestationEligibility.reason || 'Gestation non autorisée pour cet animal.');
+      return;
+    }
+
     let gestationPatch: Partial<Animal> = {
       est_gestante: false,
       gestation_mode: undefined,
@@ -166,7 +181,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
       origine_estimation_gestation: undefined,
       observations_gestation: undefined
     };
-    if (editSexe === 'femelle') {
+    if (editSexe === 'femelle' && gestationEligibility.eligible) {
       const built = buildAnimalGestationPatch(gestationForm);
       if (built.error) {
         alert(built.error);
@@ -511,25 +526,43 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                 )}
               </div>
 
-              {editSexe === 'femelle' && (
-                <div className="space-y-2">
-                  <GestationSection
-                    value={gestationForm}
-                    onChange={setGestationForm}
-                    rams={rams}
-                    compact
-                  />
-                  {animal.est_gestante && (
-                    <button
-                      type="button"
-                      onClick={() => setShowOutcomeModal(true)}
-                      className="w-full bg-rose-50 text-rose-700 border border-rose-200 font-bold py-2 rounded-xl text-xs hover:bg-rose-100"
-                    >
-                      Déclarer une issue de gestation (avortement, perte, vente...)
-                    </button>
-                  )}
-                </div>
-              )}
+              {(() => {
+                const elig = evaluateGestationEligibility({
+                  sexe: editSexe,
+                  statut: editStatut,
+                  est_mort_ne: animal.est_mort_ne,
+                  date_naissance: editDateNaissance || undefined,
+                  date_arrivee: animal.date_arrivee,
+                  origine: animal.origine,
+                  est_gestante: animal.est_gestante
+                });
+                if (!elig.eligible) {
+                  return elig.legacyInconsistencyWarning ? (
+                    <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-2.5 text-xs font-bold">
+                      ⚠️ {elig.legacyInconsistencyWarning}
+                    </div>
+                  ) : null;
+                }
+                return (
+                  <div className="space-y-2">
+                    <GestationSection
+                      value={gestationForm}
+                      onChange={setGestationForm}
+                      rams={rams}
+                      compact
+                    />
+                    {animal.est_gestante && (
+                      <button
+                        type="button"
+                        onClick={() => setShowOutcomeModal(true)}
+                        className="w-full bg-rose-50 text-rose-700 border border-rose-200 font-bold py-2 rounded-xl text-xs hover:bg-rose-100"
+                      >
+                        Déclarer une issue de gestation (avortement, perte, vente...)
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 mb-1">Observations / Signes</label>

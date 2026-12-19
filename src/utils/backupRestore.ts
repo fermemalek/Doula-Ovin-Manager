@@ -1,7 +1,8 @@
 // src/utils/backupRestore.ts
 import { db } from '../db';
+import { APP_VERSION } from './appVersion';
 
-export const BACKUP_FORMAT_VERSION = 13;
+export const BACKUP_FORMAT_VERSION = 14;
 
 export const ALL_BACKUP_TABLES = [
   'animals',
@@ -25,7 +26,9 @@ export const ALL_BACKUP_TABLES = [
   'vet_diseases',
   'vet_products',
   'vet_cases',
-  'vet_interventions'
+  'vet_interventions',
+  'death_records',
+  'death_rectification_logs'
 ] as const;
 
 export type BackupTableName = (typeof ALL_BACKUP_TABLES)[number];
@@ -41,7 +44,7 @@ export interface DoulaBackupPayload {
  * Exporte l'intégralité de la base locale DoulaOvinDB dans un objet JSON structuré.
  */
 export const exportFullDatabaseBackup = async (
-  appVersion = '1.12'
+  appVersion = APP_VERSION
 ): Promise<DoulaBackupPayload> => {
   const tables = {} as Record<BackupTableName, unknown[]>;
   for (const name of ALL_BACKUP_TABLES) {
@@ -91,7 +94,7 @@ export const restoreFullDatabaseBackup = async (
 /**
  * Télécharge une sauvegarde JSON sur l'appareil (navigateur / WebView).
  */
-export const downloadBackupJsonFile = async (appVersion = '1.12'): Promise<void> => {
+export const downloadBackupJsonFile = async (appVersion = APP_VERSION): Promise<void> => {
   const payload = await exportFullDatabaseBackup(appVersion);
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json;charset=utf-8'

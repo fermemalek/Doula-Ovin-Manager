@@ -475,6 +475,8 @@ export interface VetCaseRecord {
   date_creation: string;
 }
 
+export type WithdrawalStatusFlag = 'documente' | 'inconnu' | 'non_applicable';
+
 export interface VetInterventionRecord {
   id: string; // Identifiant stable (idempotent anti-doublon sync/double-clic)
   cas_id?: string;
@@ -489,7 +491,9 @@ export interface VetInterventionRecord {
   date_reelle?: string; // Date réelle de réalisation
   date_rappel?: string; // Optionnel : jamais inventée
   delai_viande_jours?: number;
+  delai_viande_statut?: WithdrawalStatusFlag;
   delai_lait_jours?: number;
+  delai_lait_statut?: WithdrawalStatusFlag;
   fin_delai_viande?: string; // YYYY-MM-DD calculé uniquement si date_reelle et delai connus
   fin_delai_lait?: string;
   source_delais?: string;
@@ -498,6 +502,41 @@ export interface VetInterventionRecord {
   cout_dzd?: number;
   notes?: string;
   date_creation: string;
+}
+
+export type DeathCauseStatus = 'inconnue' | 'hypothese' | 'confirmee';
+
+export interface DeathRecord {
+  animal_id: string; // Clé primaire unique : garantit un seul décès par animal
+  cause_originale_brute?: string; // Texte brut d'origine conservé tel quel (jamais écrasé)
+  date_deces: string; // YYYY-MM-DD (modifiable, >= naissance, <= aujourd'hui)
+  heure_deces?: string; // HH:mm facultatif
+  symptomes_observations?: string; // Séparé de la cause (ex: fièvre répétée si confirmé par le propriétaire)
+  statut_cause: DeathCauseStatus;
+  cause_detail?: string;
+  justificatif_cause?: string;
+  temperature_c?: number;
+  tetee_observee?: string;
+  soins_recus?: string;
+  veterinaire?: string;
+  pieces_jointes?: string[];
+  autopsie?: string;
+  suivi_mere_fratrie?: string;
+  cout_dzd?: number;
+  version: number; // Contrôle de conflit hors connexion
+  date_creation: string;
+  date_modification: string;
+}
+
+export interface DeathRectificationLog {
+  id?: number;
+  animal_id: string;
+  auteur: string;
+  date_rectification: string;
+  motif: string;
+  champ: string;
+  ancienne_valeur?: string;
+  nouvelle_valeur?: string;
 }
 
 export class DoulaDB extends Dexie {
@@ -523,6 +562,8 @@ export class DoulaDB extends Dexie {
   vet_products!: Table<VetProductRecord>;
   vet_cases!: Table<VetCaseRecord>;
   vet_interventions!: Table<VetInterventionRecord>;
+  death_records!: Table<DeathRecord>;
+  death_rectification_logs!: Table<DeathRectificationLog>;
 
   constructor() {
     super('DoulaOvinDB');
@@ -628,6 +669,33 @@ export class DoulaDB extends Dexie {
       vet_products: 'id, nom_commercial, categorie, statut_validation, archive',
       vet_cases: 'id, statut_diagnostic, maladie_id, date_debut, evolution',
       vet_interventions: 'id, cas_id, statut_acte, type_acte, produit_id, date_prevue, date_reelle, programme_nom'
+    });
+    // Version 14 : OV-ORDRE-006 — Fiche de mortalité unique & journal de rectification des décès
+    this.version(14).stores({
+      animals: 'id, numero_boucle, numero_court, matricule_genealogique, origine, statut, id_mere, id_pere, mise_bas_id, etat_sante',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id',
+      health_records: '++id, animal_id, type, date_intervention, date_rappel',
+      reminder_overrides: 'id, animal_id',
+      farm_tasks: '++id, categorie, prochaine_echeance, actif',
+      task_logs: '++id, task_key, source, source_id, statut, date_action',
+      vet_observations: '++id, animal_id, date_observation, transmis_vet',
+      gestations: '++id, animal_id, statut, date_constat, date_agnelage_prevue',
+      mises_bas: 'id, mere_id, pere_id, date_mise_bas, gestation_id',
+      issues_gestation: '++id, animal_id, gestation_id, type_issue, date_evenement, statut_confirmation',
+      adoptions: '++id, agneau_id, mere_biologique_id, mere_adoptive_id, date_adoption',
+      historique_identification: '++id, animal_id, champ, date_modification',
+      compteurs_naissances: 'id, mere_id, annee',
+      migration_meta: 'id',
+      vet_diseases: 'id, famille, statut_validation, archivee',
+      vet_products: 'id, nom_commercial, categorie, statut_validation, archive',
+      vet_cases: 'id, statut_diagnostic, maladie_id, date_debut, evolution',
+      vet_interventions: 'id, cas_id, statut_acte, type_acte, produit_id, date_prevue, date_reelle, programme_nom',
+      death_records: 'animal_id, date_deces, statut_cause, date_modification',
+      death_rectification_logs: '++id, animal_id, date_rectification, auteur'
     });
   }
 }

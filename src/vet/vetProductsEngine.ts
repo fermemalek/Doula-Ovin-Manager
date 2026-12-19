@@ -41,9 +41,11 @@ export interface RecordVetInterventionInput {
   prescripteur?: string;
   datePrevue?: string; // Optionnel : si inconnue, aucun rappel arbitraire !
   dateReelle?: string;
-  dateRappel?: string; // Optionnel : JAMAIS inventée
+  dateRappel?: string; // Optionnel : jamais inventée
   delaiViandeJours?: number;
+  delaiViandeStatut?: 'documente' | 'inconnu' | 'non_applicable';
   delaiLaitJours?: number;
+  delaiLaitStatut?: 'documente' | 'inconnu' | 'non_applicable';
   sourceDelais?: string;
   programmeNom?: string; // ex: "MOUAFKI"
   programmeDateDocumentaire?: string; // ex: "2026-08-06" (séparée de dateReelle !)
@@ -118,7 +120,11 @@ export const recordVetInterventionAtomic = async (
       date_reelle: input.dateReelle?.trim() || undefined,
       date_rappel: input.dateRappel?.trim() || undefined, // Jamais inventée !
       delai_viande_jours: delaiViande,
+      delai_viande_statut:
+        input.delaiViandeStatut || (delaiViande !== undefined ? 'documente' : 'inconnu'),
       delai_lait_jours: delaiLait,
+      delai_lait_statut:
+        input.delaiLaitStatut || (delaiLait !== undefined ? 'documente' : 'inconnu'),
       fin_delai_viande: finViande,
       fin_delai_lait: finLait,
       source_delais: sourceDelais,
@@ -165,55 +171,124 @@ export const recordVetInterventionAtomic = async (
 export interface WithdrawalCheckResult {
   hasAlert: boolean;
   status: 'ok' | 'delai_en_cours' | 'delai_inconnu';
+  meatStatus: 'ok' | 'delai_en_cours' | 'delai_inconnu' | 'non_applicable';
+  milkStatus: 'ok' | 'delai_en_cours' | 'delai_inconnu' | 'non_applicable';
+  meatAlerts: string[];
+  milkAlerts: string[];
   alerts: string[];
 }
 
 /**
- * Contrôle obligatoire avant vente / abattage / consommation lait :
- * alerte si un délai d'attente viande ou lait est en cours OU inconnu.
+ * Contrôle obligatoire avant vente / abattage / consommation lait (OV-ORDRE-006 Point 4) :
+ * - Contrôle SÉPARÉMENT viande et lait, y compris pour les vaccins.
+ * - Distingue 0 documenté (`delai === 0`), inconnu (`undefined` / `'inconnu'`), et `non_applicable`.
+ * - Un acte réalisé avec durée connue (> 0) et date réelle inconnue NE retourne JAMAIS 'ok' (fin indéterminable).
+ * - Gère plusieurs traitements simultanés en agrégeant toutes les alertes.
  */
 export const checkWithdrawalBeforeSale = (
   animalId: string,
   interventions: VetInterventionRecord[],
   todayYmd: string = getTodayLocalYmd()
 ): WithdrawalCheckResult => {
-  const alerts: string[] = [];
-  let hasActive = false;
-  let hasUnknown = false;
+  const meatAlerts: string[] = [];
+  const milkAlerts: string[] = [];
+  let meatActive = false;
+  let meatUnknown = false;
+  let milkActive = false;
+  let milkUnknown = false;
+  let anyApplicableMeat = false;
+  let anyApplicableMilk = false;
 
   for (const iv of interventions) {
     if (iv.statut_acte !== 'realise') continue;
     if (!iv.animal_ids.includes(animalId)) continue;
     if (iv.type_acte === 'consultation' || iv.type_acte === 'examen') continue;
 
-    if (iv.fin_delai_viande) {
-      if (iv.fin_delai_viande > todayYmd) {
-        hasActive = true;
-        alerts.push(
-          `Délai viande en cours pour « ${iv.produit_nom} » jusqu'au ${iv.fin_delai_viande} (${iv.source_delais || 'source non précisée'}).`
+    // --- 1. Contrôle VIANDE ---
+    const meatFlag =
+      iv.delai_viande_statut || (iv.delai_viande_jours !== undefined ? 'documente' : 'inconnu');
+    if (meatFlag !== 'non_applicable') {
+      anyApplicableMeat = true;
+      if (meatFlag === 'inconnu' || iv.delai_viande_jours === undefined) {
+        meatUnknown = true;
+        meatAlerts.push(
+          `[Viande] Délai INCONNU pour « ${iv.produit_nom} » (date : ${iv.date_reelle || 'inconnue'}).`
         );
+      } else if (iv.delai_viande_jours === 0) {
+        // 0 jour documenté : conforme
+      } else if (!iv.date_reelle) {
+        // Durée connue > 0 mais date réelle inconnue => fin indéterminable, JAMAIS ok !
+        meatUnknown = true;
+        meatAlerts.push(
+          `[Viande] Fin de délai INDÉTERMINABLE pour « ${iv.produit_nom} » (délai ${iv.delai_viande_jours} j, date réelle inconnue).`
+        );
+      } else {
+        const endMeat = iv.fin_delai_viande || addDaysYmd(iv.date_reelle, iv.delai_viande_jours);
+        if (endMeat > todayYmd) {
+          meatActive = true;
+          meatAlerts.push(
+            `[Viande] Délai en cours pour « ${iv.produit_nom} » jusqu'au ${endMeat} (${iv.source_delais || 'source N/C'}).`
+          );
+        }
       }
-    } else if (iv.delai_viande_jours === undefined) {
-      hasUnknown = true;
-      alerts.push(
-        `Délai viande INCONNU pour « ${iv.produit_nom} » (administré le ${iv.date_reelle || 'date inconnue'}) — vérifier avec le vétérinaire avant vente.`
-      );
     }
 
-    if (iv.fin_delai_lait && iv.fin_delai_lait > todayYmd) {
-      hasActive = true;
-      alerts.push(
-        `Délai lait en cours pour « ${iv.produit_nom} » jusqu'au ${iv.fin_delai_lait}.`
-      );
-    } else if (iv.delai_lait_jours === undefined && iv.type_acte !== 'vaccin') {
-      hasUnknown = true;
-      alerts.push(`Délai lait INCONNU pour « ${iv.produit_nom} ».`);
+    // --- 2. Contrôle LAIT (y compris vaccins !) ---
+    const milkFlag =
+      iv.delai_lait_statut || (iv.delai_lait_jours !== undefined ? 'documente' : 'inconnu');
+    if (milkFlag !== 'non_applicable') {
+      anyApplicableMilk = true;
+      if (milkFlag === 'inconnu' || iv.delai_lait_jours === undefined) {
+        milkUnknown = true;
+        milkAlerts.push(
+          `[Lait] Délai INCONNU pour « ${iv.produit_nom} » (date : ${iv.date_reelle || 'inconnue'}).`
+        );
+      } else if (iv.delai_lait_jours === 0) {
+        // 0 jour documenté : conforme
+      } else if (!iv.date_reelle) {
+        milkUnknown = true;
+        milkAlerts.push(
+          `[Lait] Fin de délai INDÉTERMINABLE pour « ${iv.produit_nom} » (délai ${iv.delai_lait_jours} j, date réelle inconnue).`
+        );
+      } else {
+        const endMilk = iv.fin_delai_lait || addDaysYmd(iv.date_reelle, iv.delai_lait_jours);
+        if (endMilk > todayYmd) {
+          milkActive = true;
+          milkAlerts.push(
+            `[Lait] Délai en cours pour « ${iv.produit_nom} » jusqu'au ${endMilk} (${iv.source_delais || 'source N/C'}).`
+          );
+        }
+      }
     }
   }
+
+  const meatStatus: WithdrawalCheckResult['meatStatus'] = !anyApplicableMeat
+    ? 'non_applicable'
+    : meatActive
+    ? 'delai_en_cours'
+    : meatUnknown
+    ? 'delai_inconnu'
+    : 'ok';
+
+  const milkStatus: WithdrawalCheckResult['milkStatus'] = !anyApplicableMilk
+    ? 'non_applicable'
+    : milkActive
+    ? 'delai_en_cours'
+    : milkUnknown
+    ? 'delai_inconnu'
+    : 'ok';
+
+  const alerts = [...meatAlerts, ...milkAlerts];
+  const hasActive = meatActive || milkActive;
+  const hasUnknown = meatUnknown || milkUnknown;
 
   return {
     hasAlert: hasActive || hasUnknown,
     status: hasActive ? 'delai_en_cours' : hasUnknown ? 'delai_inconnu' : 'ok',
+    meatStatus,
+    milkStatus,
+    meatAlerts,
+    milkAlerts,
     alerts
   };
 };

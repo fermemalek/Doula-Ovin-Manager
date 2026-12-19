@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { db, type Animal, type Lot } from './db';
 import { useLanguage } from './context/LanguageContext';
 import { AnimalObservationsSection } from './vet/AnimalObservationsSection';
-import { getCurrentGestationMonths } from './utils/gestation';
+import { getCurrentGestationMonths, evaluateGestationEligibility } from './utils/gestation';
 import { declareAnimalDeceased } from './utils/animalLifecycle';
 import { getAnimalDisplayTag } from './utils/earTag';
 import { updateAnimalAndAssignLotAtomic } from './utils/lotAssignment';
@@ -162,6 +162,21 @@ export const StockList = () => {
       return;
     }
 
+    const gestationEligibility = evaluateGestationEligibility({
+      sexe: (editSexe || selectedAnimal.sexe) as 'male' | 'femelle',
+      statut: editStatut,
+      est_mort_ne: selectedAnimal.est_mort_ne,
+      date_naissance: editDateNaissance || undefined,
+      date_arrivee: editDateArrivee || selectedAnimal.date_arrivee,
+      origine: editOrigine,
+      est_gestante: selectedAnimal.est_gestante
+    });
+
+    if (gestationForm.estGestante && !gestationEligibility.eligible) {
+      alert(gestationEligibility.reason || 'Gestation non autorisée pour cet animal.');
+      return;
+    }
+
     let gestationPatch: Partial<Animal> = {
       est_gestante: false,
       gestation_mode: undefined,
@@ -174,7 +189,7 @@ export const StockList = () => {
       origine_estimation_gestation: undefined,
       observations_gestation: undefined
     };
-    if (editSexe === 'femelle') {
+    if (editSexe === 'femelle' && gestationEligibility.eligible) {
       const built = buildAnimalGestationPatch(gestationForm);
       if (built.error) {
         alert(built.error);
@@ -284,6 +299,11 @@ export const StockList = () => {
                   <span className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${theme.badgeClass}`}>
                     {language === 'ar' ? theme.labelAr : theme.labelFr}
                   </span>
+                  {theme.ageBadge && (
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${theme.ageBadge.badgeClass}`}>
+                      {language === 'ar' ? theme.ageBadge.labelAr : theme.ageBadge.labelFr}
+                    </span>
+                  )}
                   {a.sexe === 'femelle' && a.est_gestante && (
                     <span className="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-extrabold">
                       Gestante ({getCurrentGestationMonths(a) ?? a.mois_gestation ?? 0} mois)
@@ -501,10 +521,29 @@ export const StockList = () => {
                 <textarea value={editSignes} onChange={e => setEditSignes(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Signes distinctifs, santé, observations..." />
               </div>
 
-              {/* Suivi Gestation 147j — 3 modes (Brebis uniquement) */}
-              {editSexe === 'femelle' && (
-                <GestationSection value={gestationForm} onChange={setGestationForm} compact />
-              )}
+              {/* Suivi Gestation 147j — 3 modes (masqué et bloqué pour mâles, immatures et décédés) */}
+              {(() => {
+                const elig = evaluateGestationEligibility({
+                  sexe: (editSexe || selectedAnimal.sexe) as 'male' | 'femelle',
+                  statut: editStatut,
+                  est_mort_ne: selectedAnimal.est_mort_ne,
+                  date_naissance: editDateNaissance || undefined,
+                  date_arrivee: editDateArrivee || selectedAnimal.date_arrivee,
+                  origine: editOrigine,
+                  est_gestante: selectedAnimal.est_gestante
+                });
+                if (elig.eligible) {
+                  return <GestationSection value={gestationForm} onChange={setGestationForm} compact />;
+                }
+                if (elig.legacyInconsistencyWarning) {
+                  return (
+                    <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-2.5 text-xs font-bold">
+                      ⚠️ {elig.legacyInconsistencyWarning}
+                    </div>
+                  );
+                }
+                return null;
+              })()}
 
               {/* Remarques & Photos pour le Vétérinaire */}
               <AnimalObservationsSection animalId={selectedAnimal.id} />

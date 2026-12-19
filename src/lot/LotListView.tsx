@@ -286,10 +286,15 @@ export const LotListView = () => {
                       {a.est_gestante ? ' • 🤰 Gestante' : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
                     <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${theme.badgeClass}`}>
                       {theme.labelFr}
                     </span>
+                    {theme.ageBadge && (
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${theme.ageBadge.badgeClass}`}>
+                        {theme.ageBadge.labelFr}
+                      </span>
+                    )}
                     <span className="text-[10px] font-bold text-[#2C5E43] bg-white/80 border border-green-200 px-2 py-0.5 rounded">
                       Modifier ›
                     </span>

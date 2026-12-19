@@ -15,6 +15,7 @@ import { useLanguage } from './context/LanguageContext';
 import { computeReproductiveKPIs } from './utils/reproductiveStats';
 import { evaluateCollectiveLossVigilance } from './utils/gestationOutcomes';
 import { downloadBackupJsonFile, restoreFullDatabaseBackup } from './utils/backupRestore';
+import { APP_VERSION } from './utils/appVersion';
 
 interface StatsViewProps {
   onBack: () => void;
@@ -357,7 +358,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => void downloadBackupJsonFile('1.12')}
+                  onClick={() => void downloadBackupJsonFile(APP_VERSION)}
                   className="bg-[#2C5E43] text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5"
                 >
                   <Download className="w-4 h-4" />

@@ -264,6 +264,11 @@ export const CreateLotForm = () => {
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${theme.badgeClass}`}>
                             {theme.labelFr}
                           </span>
+                          {theme.ageBadge && (
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${theme.ageBadge.badgeClass}`}>
+                              {theme.ageBadge.labelFr}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-gray-600">{a.race} • {a.poids_initial} kg</p>
                       </div>

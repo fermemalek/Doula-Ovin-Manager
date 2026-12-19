@@ -250,19 +250,45 @@ export const createVetCaseAtomic = async (
   });
 };
 
+export interface VetConfirmationDetails {
+  veterinaire: string;
+  dateConfirmation: string;
+  observations: string;
+  preuveRef?: string;
+}
+
 export const updateCaseDiagnosticStatusAtomic = async (
   caseId: string,
   newStatus: DiagnosticStatus,
   note?: string,
-  newEvolution?: CaseEvolutionStatus
+  newEvolution?: CaseEvolutionStatus,
+  vetConfirmation?: VetConfirmationDetails
 ): Promise<VetCaseRecord> => {
+  if (newStatus === 'confirme_vet') {
+    if (
+      !vetConfirmation ||
+      !vetConfirmation.veterinaire.trim() ||
+      !vetConfirmation.dateConfirmation.trim() ||
+      !vetConfirmation.observations.trim()
+    ) {
+      throw new Error(
+        'Confirmation vétérinaire refusée : renseignez le nom du vétérinaire, la date et les observations avant de confirmer.'
+      );
+    }
+  }
+
   return db.transaction('rw', db.vet_cases, async () => {
     const current = await db.vet_cases.get(caseId);
     if (!current) throw new Error('Cas sanitaire introuvable.');
     const nowIso = new Date().toISOString();
+    const formattedNote =
+      newStatus === 'confirme_vet' && vetConfirmation
+        ? `Confirmé par ${vetConfirmation.veterinaire.trim()} le ${vetConfirmation.dateConfirmation.trim()} — ${vetConfirmation.observations.trim()}${vetConfirmation.preuveRef ? ` (Preuve : ${vetConfirmation.preuveRef.trim()})` : ''}`
+        : note?.trim() || undefined;
+
     const nextHistory = [
       ...(current.historique_statuts || []),
-      { date: nowIso, statut: newStatus, note: note?.trim() || undefined }
+      { date: nowIso, statut: newStatus, note: formattedNote }
     ];
     const patch: Partial<VetCaseRecord> = {
       statut_diagnostic: newStatus,
