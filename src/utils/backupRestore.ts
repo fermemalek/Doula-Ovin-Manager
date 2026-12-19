@@ -1,7 +1,7 @@
 // src/utils/backupRestore.ts
 import { db } from '../db';
 
-export const BACKUP_FORMAT_VERSION = 12;
+export const BACKUP_FORMAT_VERSION = 13;
 
 export const ALL_BACKUP_TABLES = [
   'animals',
@@ -21,7 +21,11 @@ export const ALL_BACKUP_TABLES = [
   'adoptions',
   'historique_identification',
   'compteurs_naissances',
-  'migration_meta'
+  'migration_meta',
+  'vet_diseases',
+  'vet_products',
+  'vet_cases',
+  'vet_interventions'
 ] as const;
 
 export type BackupTableName = (typeof ALL_BACKUP_TABLES)[number];

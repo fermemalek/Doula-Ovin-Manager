@@ -351,6 +351,155 @@ export interface MigrationMetaRecord {
   summary: string;
 }
 
+export type DiseaseFamily =
+  | 'bacterienne'
+  | 'virale'
+  | 'parasitaire_interne'
+  | 'parasitaire_externe'
+  | 'respiratoire'
+  | 'digestive'
+  | 'nutritionnelle'
+  | 'metabolique'
+  | 'reproductive'
+  | 'mammaire'
+  | 'podale'
+  | 'neonatale'
+  | 'cutanee'
+  | 'traumatique'
+  | 'toxique';
+
+export type AnatomicalZone =
+  | 'tete_yeux_bouche'
+  | 'respiratoire_thorax'
+  | 'abdomen_digestif'
+  | 'mamelle_reproduction'
+  | 'pieds_membres'
+  | 'peau_laine'
+  | 'general_neonatal';
+
+export interface VetDiseaseRecord {
+  id: string; // Identifiant stable (ex: "DIS-ENTEROTOXEMIE")
+  nom_fr: string;
+  nom_ar: string;
+  appellations_dz: string[]; // Appellations algériennes courantes
+  synonymes: string[];
+  famille: DiseaseFamily;
+  signes: string[];
+  zones_anatomiques: AnatomicalZone[];
+  photos_autorisees?: string[];
+  categories_risque: string[];
+  facteurs_favorisants: string[];
+  affections_similaires: string[];
+  gravite: 'faible' | 'moderee' | 'elevee' | 'critique';
+  contagion: 'nulle' | 'faible' | 'moderee' | 'elevee';
+  risque_humain?: string; // Zoonose éventuelle
+  impact_gestation_agneaux?: string;
+  urgence: 'normale' | 'rapide' | 'immediate';
+  examens_confirmation: string[];
+  prevention: string[];
+  suivi_recidives?: string;
+  source: string;
+  date_reference: string;
+  version: string;
+  statut_validation: 'brouillon' | 'verifie';
+  valide_par?: string;
+  archivee?: boolean;
+  date_modification: string;
+}
+
+export interface VetProductRecord {
+  id: string; // Identifiant stable (ex: "PROD-COGLAVAX")
+  nom_commercial: string;
+  categorie: 'vaccin' | 'antibiotique' | 'antiparasitaire' | 'anti_inflammatoire' | 'vitamine_mineral' | 'antiseptique' | 'autre';
+  substance_active: string;
+  concentration?: string;
+  fabricant?: string;
+  photo?: string;
+  notice_algerie?: string;
+  indications: string[];
+  maladie_ids: string[]; // Liaison N-N avec vet_diseases
+  precautions?: string;
+  contre_indications?: string;
+  gestation_securite?: string;
+  allaitement_securite?: string;
+  voie_administration?: string;
+  prescription_requise: boolean;
+  unite?: string;
+  numero_lot?: string;
+  date_peremption?: string;
+  stock_quantite?: number;
+  prix_dzd?: number;
+  conservation?: string;
+  delai_viande_jours?: number; // undefined = inconnu (jamais inventé)
+  delai_lait_jours?: number; // undefined = inconnu (jamais inventé)
+  source_delais?: string;
+  statut_validation: 'brouillon' | 'verifie';
+  archive?: boolean;
+  date_modification: string;
+}
+
+export type DiagnosticStatus =
+  | 'sans_diagnostic'
+  | 'suspicion'
+  | 'examen_en_cours'
+  | 'confirme_vet'
+  | 'hypothese_ecartee';
+
+export type CaseEvolutionStatus = 'en_cours' | 'gueri' | 'echec' | 'rechute';
+
+export interface VetCaseRecord {
+  id: string; // Identifiant unique stable (idempotent anti-doublon)
+  titre: string;
+  date_debut: string; // YYYY-MM-DD
+  date_cloture?: string;
+  cible_type: 'individuel' | 'selection' | 'lots' | 'cheptel';
+  lot_ids?: number[];
+  animal_ids: string[]; // Liste figée et dédupliquée à la date de l'intervention
+  animal_ids_exclus?: string[];
+  maladie_id?: string; // Optionnel : permet un cas sans diagnostic !
+  statut_diagnostic: DiagnosticStatus;
+  historique_statuts: { date: string; statut: DiagnosticStatus; note?: string }[];
+  symptomes_presents: string[];
+  symptomes_absents?: string[];
+  zones_anatomiques: AnatomicalZone[];
+  temperature_c?: number;
+  photos_avant?: string[];
+  photos_apres?: string[];
+  videos_refs?: string[];
+  ordonnances_refs?: string[];
+  quarantaine?: boolean;
+  cout_total_dzd?: number;
+  evolution: CaseEvolutionStatus;
+  effets_croissance_repro?: string;
+  observations?: string;
+  date_creation: string;
+}
+
+export interface VetInterventionRecord {
+  id: string; // Identifiant stable (idempotent anti-doublon sync/double-clic)
+  cas_id?: string;
+  animal_ids: string[]; // Liste figée et dédupliquée
+  statut_acte: 'prevu' | 'realise' | 'annule';
+  type_acte: 'vaccin' | 'traitement' | 'deparasitage' | 'consultation' | 'examen' | 'autre';
+  produit_id?: string;
+  produit_nom: string;
+  dose_administree?: string;
+  prescripteur?: string;
+  date_prevue?: string; // Optionnel : si inconnue, aucun rappel arbitraire !
+  date_reelle?: string; // Date réelle de réalisation
+  date_rappel?: string; // Optionnel : jamais inventée
+  delai_viande_jours?: number;
+  delai_lait_jours?: number;
+  fin_delai_viande?: string; // YYYY-MM-DD calculé uniquement si date_reelle et delai connus
+  fin_delai_lait?: string;
+  source_delais?: string;
+  programme_nom?: string; // ex: "MOUAFKI"
+  programme_date_documentaire?: string; // ex: "2026-08-06" (strictement séparée des dates réelles de visite)
+  cout_dzd?: number;
+  notes?: string;
+  date_creation: string;
+}
+
 export class DoulaDB extends Dexie {
   animals!: Table<Animal>;
   pesees!: Table<Pesee>;
@@ -370,6 +519,10 @@ export class DoulaDB extends Dexie {
   historique_identification!: Table<IdentificationHistoryRecord>;
   compteurs_naissances!: Table<BirthCounterRecord>;
   migration_meta!: Table<MigrationMetaRecord>;
+  vet_diseases!: Table<VetDiseaseRecord>;
+  vet_products!: Table<VetProductRecord>;
+  vet_cases!: Table<VetCaseRecord>;
+  vet_interventions!: Table<VetInterventionRecord>;
 
   constructor() {
     super('DoulaOvinDB');
@@ -450,6 +603,31 @@ export class DoulaDB extends Dexie {
       historique_identification: '++id, animal_id, champ, date_modification',
       compteurs_naissances: 'id, mere_id, annee',
       migration_meta: 'id'
+    });
+    // Version 13 : OV-ORDRE-005 — Bibliothèques maladies/produits, cas collectifs/individuels & mémoire sanitaire
+    this.version(13).stores({
+      animals: 'id, numero_boucle, numero_court, matricule_genealogique, origine, statut, id_mere, id_pere, mise_bas_id, etat_sante',
+      pesees: '++id, animal_id, type_pesee',
+      lots: '++id, type',
+      ingredients: '++id, nom',
+      formulas: '++id, nom',
+      feeding_plans: '++id, lot_id',
+      health_records: '++id, animal_id, type, date_intervention, date_rappel',
+      reminder_overrides: 'id, animal_id',
+      farm_tasks: '++id, categorie, prochaine_echeance, actif',
+      task_logs: '++id, task_key, source, source_id, statut, date_action',
+      vet_observations: '++id, animal_id, date_observation, transmis_vet',
+      gestations: '++id, animal_id, statut, date_constat, date_agnelage_prevue',
+      mises_bas: 'id, mere_id, pere_id, date_mise_bas, gestation_id',
+      issues_gestation: '++id, animal_id, gestation_id, type_issue, date_evenement, statut_confirmation',
+      adoptions: '++id, agneau_id, mere_biologique_id, mere_adoptive_id, date_adoption',
+      historique_identification: '++id, animal_id, champ, date_modification',
+      compteurs_naissances: 'id, mere_id, annee',
+      migration_meta: 'id',
+      vet_diseases: 'id, famille, statut_validation, archivee',
+      vet_products: 'id, nom_commercial, categorie, statut_validation, archive',
+      vet_cases: 'id, statut_diagnostic, maladie_id, date_debut, evolution',
+      vet_interventions: 'id, cas_id, statut_acte, type_acte, produit_id, date_prevue, date_reelle, programme_nom'
     });
   }
 }
