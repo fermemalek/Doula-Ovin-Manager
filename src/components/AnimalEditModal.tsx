@@ -5,6 +5,7 @@ import { getAnimalDisplayTag } from '../utils/earTag';
 import { updateAnimalAndAssignLotAtomic, returnAnimalToStockAtomic } from '../utils/lotAssignment';
 import { declareAnimalDeceased } from '../utils/animalLifecycle';
 import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
+import { GestationOutcomeModal } from './GestationOutcomeModal';
 import {
   GestationSection,
   createInitialGestationFormValue,
@@ -55,6 +56,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
     createInitialGestationFormValue(animal)
   );
   const [rams, setRams] = useState<Animal[]>([]);
+  const [showOutcomeModal, setShowOutcomeModal] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Actions rapides : Pesée & Soin
@@ -463,12 +465,23 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
               </div>
 
               {editSexe === 'femelle' && (
-                <GestationSection
-                  value={gestationForm}
-                  onChange={setGestationForm}
-                  rams={rams}
-                  compact
-                />
+                <div className="space-y-2">
+                  <GestationSection
+                    value={gestationForm}
+                    onChange={setGestationForm}
+                    rams={rams}
+                    compact
+                  />
+                  {animal.est_gestante && (
+                    <button
+                      type="button"
+                      onClick={() => setShowOutcomeModal(true)}
+                      className="w-full bg-rose-50 text-rose-700 border border-rose-200 font-bold py-2 rounded-xl text-xs hover:bg-rose-100"
+                    >
+                      Déclarer une issue de gestation (avortement, perte, vente...)
+                    </button>
+                  )}
+                </div>
               )}
 
               <div>
@@ -664,6 +677,16 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
           )}
         </div>
       </div>
+      {showOutcomeModal && (
+        <GestationOutcomeModal
+          ewe={animal}
+          onClose={() => setShowOutcomeModal(false)}
+          onSaved={() => {
+            onSaved();
+            onClose();
+          }}
+        />
+      )}
     </div>
   );
 };
