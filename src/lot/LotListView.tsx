@@ -6,6 +6,8 @@ import { getAnimalDisplayTag } from '../utils/earTag';
 import { findOrphanLotAnimals, groupOrphanAnimalsIntoLotAtomic } from '../utils/lotAssignment';
 import { formatAnimalCount, formatGroupedAnimalsMessage, formatHeadCount } from '../utils/pluralize';
 import { AnimalEditModal } from '../components/AnimalEditModal';
+import { getAnimalVisualTheme } from '../utils/animalColors';
+import { AnimalColorLegend } from '../components/AnimalColorLegend';
 
 export const LotListView = () => {
   const [lots, setLots] = useState<Lot[]>([]);
@@ -261,34 +263,40 @@ export const LotListView = () => {
               </div>
             </div>
 
-            <p className="text-xs font-bold text-gray-500 uppercase mb-2">
-              Animaux dans ce lot (touchez une ligne pour modifier) :
-            </p>
+            <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+              <p className="text-xs font-bold text-gray-500 uppercase">
+                Animaux dans ce lot (touchez une ligne pour modifier) :
+              </p>
+              <AnimalColorLegend />
+            </div>
             <div className="overflow-y-auto flex-1 space-y-2 pr-1">
-              {animauxDuLot.map(a => (
+              {animauxDuLot.map(a => {
+                const theme = getAnimalVisualTheme(a);
+                return (
                 <button
                   type="button"
                   key={a.id}
                   onClick={() => setEditingAnimal(a)}
-                  className="w-full text-left flex justify-between items-center bg-white border border-gray-200 hover:border-[#2C5E43] active:bg-green-50 p-2.5 rounded-xl transition-colors"
+                  className={`w-full text-left flex justify-between items-center border border-gray-200 hover:border-[#2C5E43] p-2.5 rounded-xl transition-colors ${theme.cardClass}`}
                 >
                   <div>
                     <p className="font-bold text-sm text-slate-800">{getAnimalDisplayTag(a)}</p>
-                    <p className="text-[10px] text-gray-500">
+                    <p className="text-[10px] text-gray-600">
                       {a.race} • {a.poids_initial} kg
                       {a.est_gestante ? ' • 🤰 Gestante' : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.sexe === 'male' ? 'bg-blue-100 text-blue-700' : a.sexe === 'femelle' ? 'bg-pink-100 text-pink-700' : 'bg-gray-100 text-gray-500'}`}>
-                      {a.sexe === 'male' ? 'Mâle' : a.sexe === 'femelle' ? 'Femelle' : 'N/D'}
+                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${theme.badgeClass}`}>
+                      {theme.labelFr}
                     </span>
-                    <span className="text-[10px] font-bold text-[#2C5E43] bg-green-50 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-bold text-[#2C5E43] bg-white/80 border border-green-200 px-2 py-0.5 rounded">
                       Modifier ›
                     </span>
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

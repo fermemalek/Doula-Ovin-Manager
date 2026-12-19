@@ -14,6 +14,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { SheepHealthPage } from './SheepHealthPage';
 import { getAnimalDisplayTag } from '../utils/earTag';
 import { VetKnowledgeHub, type VetHubTab } from './VetKnowledgeHub';
+import { getAnimalVisualTheme } from '../utils/animalColors';
+import { AnimalColorLegend } from '../components/AnimalColorLegend';
 
 interface VetSpaceViewProps {
   onBack: () => void;
@@ -297,9 +299,11 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
           </div>
         ) : (
           <div className="space-y-2.5">
+            <AnimalColorLegend />
             {filteredAnimals.map(animal => {
               const healthStatus: HealthStatus = animal.etat_sante || 'sain';
               const badge = getStatusBadge(healthStatus);
+              const theme = getAnimalVisualTheme(animal);
               const recs = recordsByAnimal[animal.id] || [];
               const lastRec = recs[0];
 
@@ -308,12 +312,15 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
                   key={animal.id}
                   type="button"
                   onClick={() => setSelectedAnimal(animal)}
-                  className="w-full text-left bg-white p-4 rounded-2xl shadow-sm border border-slate-100 hover:border-[#2C5E43]/40 active:scale-[0.99] transition-all flex items-center justify-between gap-3"
+                  className={`w-full text-left p-4 rounded-2xl shadow-sm border border-slate-200 hover:border-[#2C5E43]/50 active:scale-[0.99] transition-all flex items-center justify-between gap-3 ${theme.cardClass}`}
                 >
                   <div className="flex-1 min-w-0 space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-slate-800 text-sm">
                         {getAnimalDisplayTag(animal)}
+                      </span>
+                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${theme.badgeClass}`}>
+                        {language === 'ar' ? theme.labelAr : theme.labelFr}
                       </span>
                       {animal.statut === 'decede' ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300">

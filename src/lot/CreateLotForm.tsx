@@ -3,6 +3,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { db, type Animal } from '../db';
 import { calculateAnimalNeeds } from '../purchase/inraEngine';
 import { getAnimalDisplayTag } from '../utils/earTag';
+import { getAnimalVisualTheme } from '../utils/animalColors';
+import { AnimalColorLegend } from '../components/AnimalColorLegend';
 
 const calculateAgeInMonths = (dateString: string | undefined): number => {
   if (!dateString) return 0;
@@ -238,14 +240,16 @@ export const CreateLotForm = () => {
           {filteredAnimals.length === 0 ? (
             <p className="text-xs text-gray-400 text-center py-6">Aucun animal disponible en réserve (stock).</p>
           ) : (
-            <div className="divide-y divide-gray-100 max-h-[350px] overflow-y-auto pr-1">
+            <div className="space-y-1.5 max-h-[350px] overflow-y-auto pr-1">
+              <AnimalColorLegend />
               {filteredAnimals.map(a => {
                 const isSelected = selectedIds.has(a.id);
+                const theme = getAnimalVisualTheme(a);
                 return (
                   <div 
                     key={a.id} 
                     onClick={() => toggleSelection(a.id)}
-                    className={`flex items-center justify-between py-3 cursor-pointer transition-colors ${isSelected ? 'bg-green-50/30' : ''}`}
+                    className={`flex items-center justify-between py-2.5 px-2.5 rounded-xl border border-gray-200 cursor-pointer transition-colors ${theme.cardClass} ${isSelected ? 'ring-2 ring-[#2C5E43]' : ''}`}
                   >
                     <div className="flex items-center gap-3">
                       <input 
@@ -255,13 +259,13 @@ export const CreateLotForm = () => {
                         className="h-4.5 w-4.5 text-[#2C5E43] focus:ring-[#2C5E43] border-gray-300 rounded" 
                       />
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-slate-800 text-sm">{getAnimalDisplayTag(a)}</span>
-                          {a.sexe === 'male' && <span className="text-[10px] bg-blue-100 text-blue-700 px-1 py-0.2 rounded font-bold">Mâle</span>}
-                          {a.sexe === 'femelle' && <span className="text-[10px] bg-pink-100 text-pink-700 px-1 py-0.2 rounded font-bold">Femelle</span>}
-                          {!a.sexe && <span className="text-[10px] bg-gray-100 text-gray-700 px-1 py-0.2 rounded font-bold">Non défini</span>}
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${theme.badgeClass}`}>
+                            {theme.labelFr}
+                          </span>
                         </div>
-                        <p className="text-[11px] text-gray-500">{a.race} • {a.poids_initial} kg</p>
+                        <p className="text-[11px] text-gray-600">{a.race} • {a.poids_initial} kg</p>
                       </div>
                     </div>
                   </div>

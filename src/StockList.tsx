@@ -7,6 +7,8 @@ import { declareAnimalDeceased } from './utils/animalLifecycle';
 import { getAnimalDisplayTag } from './utils/earTag';
 import { updateAnimalAndAssignLotAtomic } from './utils/lotAssignment';
 import { formatAnimalCount } from './utils/pluralize';
+import { getAnimalVisualTheme } from './utils/animalColors';
+import { AnimalColorLegend } from './components/AnimalColorLegend';
 import {
   GestationSection,
   createInitialGestationFormValue,
@@ -251,6 +253,7 @@ export const StockList = () => {
           placeholder={t('stock_search_placeholder')}
           className="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
         />
+        <AnimalColorLegend />
       </header>
 
       {animaux.length === 0 ? (
@@ -271,36 +274,33 @@ export const StockList = () => {
                 (a.provenance || '').toLowerCase().includes(q)
               );
             })
-            .map((a) => (
-            <div key={a.id} onClick={() => openDetails(a)} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-center cursor-pointer active:bg-gray-50 transition-colors">
+            .map((a) => {
+              const theme = getAnimalVisualTheme(a);
+              return (
+            <div key={a.id} onClick={() => openDetails(a)} className={`p-4 rounded-xl shadow-sm border border-gray-200 flex justify-between items-center cursor-pointer active:opacity-90 transition-colors ${theme.cardClass}`}>
               <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
                   <span className="font-extrabold text-slate-800 text-sm">{getAnimalDisplayTag(a)}</span>
-                  {a.sexe === 'male' && (
-                    <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-bold">Mâle</span>
-                  )}
-                  {a.sexe === 'femelle' && (
-                    <span className="text-xs bg-pink-100 text-pink-700 px-1.5 py-0.5 rounded font-bold">Femelle</span>
-                  )}
+                  <span className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${theme.badgeClass}`}>
+                    {language === 'ar' ? theme.labelAr : theme.labelFr}
+                  </span>
                   {a.sexe === 'femelle' && a.est_gestante && (
                     <span className="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-extrabold">
                       Gestante ({getCurrentGestationMonths(a) ?? a.mois_gestation ?? 0} mois)
                     </span>
                   )}
-                  {!a.sexe && (
-                    <span className="text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">Non défini</span>
-                  )}
                 </div>
-                <p className="text-xs text-gray-500">{a.race} • {a.poids_initial} kg • {getAgeText(a.date_naissance, language)}</p>
+                <p className="text-xs text-gray-600">{a.race} • {a.poids_initial} kg • {getAgeText(a.date_naissance, language)}</p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.origine === 'achat' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.origine === 'achat' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>
                     {a.origine === 'achat' ? 'Achat' : 'Né sur place'}
                   </span>
                 </div>
               </div>
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
             </div>
-          ))}
+              );
+            })}
         </div>
       )}
 
