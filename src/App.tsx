@@ -1,6 +1,7 @@
 import { useAlarms } from './useAlarms';
 import { useState, useEffect } from 'react';
 import { initCloudSync } from './cloud/cloudSync';
+import { runSafeV12Migration } from './utils/migration';
 import { NewPurchaseForm } from './purchase/NewPurchaseForm';
 import { BirthDeclarationForm } from './birth/BirthDeclarationForm';
 import { DashboardHome } from './DashboardHome';
@@ -41,7 +42,9 @@ function MainApp() {
     }
   });
   useEffect(() => {
-    initCloudSync();
+    void runSafeV12Migration().finally(() => {
+      initCloudSync();
+    });
   }, []);
   const { isRtl } = useLanguage();
 
