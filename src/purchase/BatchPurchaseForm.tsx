@@ -2,8 +2,17 @@
 import React, { useState, useMemo } from 'react';
 import { genererChronoAutomatique } from '../utils/chrono';
 import { useLanguage } from '../context/LanguageContext';
-import { computeExpectedLambingDate } from '../utils/gestation';
-import { buildBatchTags, createBatchPurchaseAtomic } from './batchPurchase';
+import { getTodayLocalYmd } from '../utils/gestation';
+import {
+  buildBatchTags,
+  createBatchPurchaseAtomic,
+  type BatchEweGestationOverride
+} from './batchPurchase';
+import {
+  GestationSection,
+  createInitialGestationFormValue,
+  type GestationFormValue
+} from '../components/GestationSection';
 
 export const BatchPurchaseForm: React.FC = () => {
   const { language } = useLanguage();
@@ -20,8 +29,11 @@ export const BatchPurchaseForm: React.FC = () => {
   // Composition : brebis, moutons, ou mixte
   const [nbBrebis, setNbBrebis] = useState<string>('0');
   const [poidsMoyenBrebis, setPoidsMoyenBrebis] = useState<string>('');
-  const [brebisGestantes, setBrebisGestantes] = useState(false);
-  const [moisGestation, setMoisGestation] = useState<string>('');
+  const [gestationForm, setGestationForm] = useState<GestationFormValue>(() =>
+    createInitialGestationFormValue()
+  );
+  const [customizePerEwe, setCustomizePerEwe] = useState(false);
+  const [eweOverrides, setEweOverrides] = useState<Record<number, BatchEweGestationOverride>>({});
 
   const [nbMoutons, setNbMoutons] = useState<string>('0');
   const [poidsMoyenMoutons, setPoidsMoyenMoutons] = useState<string>('');
@@ -92,8 +104,19 @@ export const BatchPurchaseForm: React.FC = () => {
         dateNaissance: dateNaissance || undefined,
         nbBrebis: countBrebis,
         poidsMoyenBrebis: parseFloat(poidsMoyenBrebis) || 0,
-        brebisGestantes,
-        moisGestation: brebisGestantes ? parseFloat(moisGestation) : undefined,
+        brebisGestantes: gestationForm.estGestante,
+        gestationMode: gestationForm.estGestante ? gestationForm.mode : undefined,
+        dateSaillie: gestationForm.estGestante ? gestationForm.dateSaillie || undefined : undefined,
+        dateConstatGestation: gestationForm.dateConstat || getTodayLocalYmd(),
+        moisGestation:
+          gestationForm.estGestante && gestationForm.mode === 'duree_estimee'
+            ? parseFloat(gestationForm.moisEstimes)
+            : undefined,
+        joursGestationSup:
+          gestationForm.estGestante && gestationForm.mode === 'duree_estimee'
+            ? parseInt(gestationForm.joursSup, 10) || 0
+            : 0,
+        eweGestationOverrides: customizePerEwe ? eweOverrides : undefined,
         nbMoutons: countMoutons,
         poidsMoyenMoutons: parseFloat(poidsMoyenMoutons) || 0,
         prixMode,
@@ -118,8 +141,9 @@ export const BatchPurchaseForm: React.FC = () => {
       }
       setNbBrebis('0');
       setPoidsMoyenBrebis('');
-      setBrebisGestantes(false);
-      setMoisGestation('');
+      setGestationForm(createInitialGestationFormValue());
+      setCustomizePerEwe(false);
+      setEweOverrides({});
       setNbMoutons('0');
       setPoidsMoyenMoutons('');
       setPrixSaisi('');
@@ -299,44 +323,91 @@ export const BatchPurchaseForm: React.FC = () => {
           </div>
 
           {countBrebis > 0 && (
-            <div className="pt-1 space-y-2 border-t border-pink-200/70">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={brebisGestantes}
-                  onChange={e => setBrebisGestantes(e.target.checked)}
-                  className="w-4 h-4 text-[#2C5E43] rounded"
-                />
-                <span className="text-xs font-bold text-pink-900">
-                  {isAr ? 'النعاج حامل (6 أشهر)؟' : 'Ces brebis sont gestantes (6 mois) ?'}
-                </span>
-              </label>
-              {brebisGestantes && (
-                <div className="space-y-1.5">
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    max="6"
-                    required={brebisGestantes}
-                    value={moisGestation}
-                    onChange={e => setMoisGestation(e.target.value)}
-                    placeholder="Nombre de mois de gestation (0 à 6)"
-                    className="w-full border border-pink-300 bg-white rounded-lg p-2 text-sm font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
-                  />
-                  {moisGestation !== '' &&
-                    !isNaN(parseFloat(moisGestation)) &&
-                    parseFloat(moisGestation) >= 0 &&
-                    parseFloat(moisGestation) <= 6 && (
-                      <p className="text-xs font-semibold text-pink-900">
-                        📅 Agnelage prévu (rappel auto) :{' '}
-                        <strong>
-                          {new Date(
-                            `${computeExpectedLambingDate(parseFloat(moisGestation))}T00:00:00`
-                          ).toLocaleDateString('fr-FR')}
-                        </strong>
-                      </p>
-                    )}
+            <div className="pt-1 space-y-2.5 border-t border-pink-200/70">
+              <GestationSection value={gestationForm} onChange={setGestationForm} compact />
+
+              {countBrebis > 1 && countBrebis <= 50 && (
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-pink-900">
+                    <input
+                      type="checkbox"
+                      checked={customizePerEwe}
+                      onChange={e => setCustomizePerEwe(e.target.checked)}
+                      className="w-4 h-4 text-[#2C5E43] rounded"
+                    />
+                    Personnaliser la gestation par brebis ({countBrebis} brebis)
+                  </label>
+
+                  {customizePerEwe && (
+                    <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                      {Array.from({ length: countBrebis }).map((_, idx) => {
+                        const ov = eweOverrides[idx] || {
+                          statut: gestationForm.estGestante ? 'gestante' : 'non_gestante',
+                          mode: gestationForm.mode,
+                          moisEstimes:
+                            gestationForm.moisEstimes !== ''
+                              ? parseFloat(gestationForm.moisEstimes)
+                              : undefined,
+                          joursSup: parseInt(gestationForm.joursSup, 10) || 0
+                        };
+                        const setOv = (partial: Partial<BatchEweGestationOverride>) =>
+                          setEweOverrides(prev => ({
+                            ...prev,
+                            [idx]: { ...ov, ...partial }
+                          }));
+                        return (
+                          <div
+                            key={idx}
+                            className="bg-white border border-pink-200 rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"
+                          >
+                            <span className="font-extrabold text-pink-900 w-20">Brebis #{idx + 1}</span>
+                            <select
+                              value={ov.statut}
+                              onChange={e =>
+                                setOv({ statut: e.target.value as BatchEweGestationOverride['statut'] })
+                              }
+                              className="border border-pink-200 rounded px-2 py-1 text-xs font-bold"
+                            >
+                              <option value="gestante">Gestante</option>
+                              <option value="non_gestante">Non gestante</option>
+                              <option value="inconnu">Statut inconnu</option>
+                            </select>
+                            {ov.statut === 'gestante' && (
+                              <>
+                                <select
+                                  value={ov.mode || 'duree_estimee'}
+                                  onChange={e =>
+                                    setOv({ mode: e.target.value as BatchEweGestationOverride['mode'] })
+                                  }
+                                  className="border border-pink-200 rounded px-1.5 py-1 text-[11px]"
+                                >
+                                  <option value="duree_estimee">Durée estimée</option>
+                                  <option value="duree_inconnue">Durée inconnue</option>
+                                </select>
+                                {(ov.mode || 'duree_estimee') === 'duree_estimee' && (
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="6"
+                                    step="1"
+                                    placeholder="Mois"
+                                    value={ov.moisEstimes ?? ''}
+                                    onChange={e =>
+                                      setOv({
+                                        moisEstimes:
+                                          e.target.value === '' ? undefined : parseFloat(e.target.value)
+                                      })
+                                    }
+                                    className="w-16 border border-pink-200 rounded px-1.5 py-1 text-xs font-bold"
+                                  />
+                                )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

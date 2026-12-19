@@ -1,51 +1,206 @@
 // src/utils/gestation.ts
-import type { Animal } from '../db';
+import type { Animal, GestationMode } from '../db';
 
-export const GESTATION_DURATION_MONTHS = 6;
-const DAYS_PER_MONTH = 30;
+/**
+ * Référence scientifique ovine :
+ * https://www.ontario.ca/page/assisting-ewe-lambing
+ *
+ * Durée moyenne de gestation : 147 jours.
+ * Fenêtre indicative d'agnelage : 144 jours (début) à 151 jours (fin).
+ * Ces valeurs constituent des estimations biologiques et peuvent varier selon les animaux.
+ */
+export const GESTATION_AVERAGE_DAYS = 147;
+export const GESTATION_EARLY_DAYS = 144;
+export const GESTATION_LATE_DAYS = 151;
+export const ESTIMATION_DAYS_PER_MONTH = 30;
 
-export const computeExpectedLambingDate = (
-  moisGestation: number,
-  refDateIso?: string
-): string => {
-  const clamped = Math.max(0, Math.min(GESTATION_DURATION_MONTHS, moisGestation));
-  const remainingDays = Math.max(0, Math.round((GESTATION_DURATION_MONTHS - clamped) * DAYS_PER_MONTH));
+export const GESTATION_REFERENCE_URL = 'https://www.ontario.ca/page/assisting-ewe-lambing';
 
-  let base: Date;
-  if (refDateIso && /^\d{4}-\d{2}-\d{2}/.test(refDateIso)) {
-    const [y, m, d] = refDateIso.slice(0, 10).split('-').map(Number);
-    base = new Date(Date.UTC(y, m - 1, d + remainingDays));
-  } else {
-    const now = new Date();
-    base = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + remainingDays));
+export const getTodayLocalYmd = (now: Date = new Date()): string => {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const addDaysYmd = (ymd: string, days: number): string => {
+  const clean = ymd.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    throw new Error(`Date calendaire invalide : ${ymd}`);
+  }
+  const [y, m, d] = clean.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+};
+
+export const diffDaysYmd = (fromYmd: string, toYmd: string): number => {
+  const [fy, fm, fd] = fromYmd.slice(0, 10).split('-').map(Number);
+  const [ty, tm, td] = toYmd.slice(0, 10).split('-').map(Number);
+  const fromUtc = Date.UTC(fy, fm - 1, fd);
+  const toUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((toUtc - fromUtc) / (1000 * 60 * 60 * 24));
+};
+
+export interface GestationCalculation {
+  mode: GestationMode;
+  dateSaillie?: string;
+  dateConstat: string;
+  dateAgnelagePrevue?: string;
+  dateAgnelageDebut?: string;
+  dateAgnelageFin?: string;
+  elapsedDays?: number;
+  remainingDays?: number; // Négatif si terme moyen dépassé (jamais remplacé par aujourd'hui)
+  isOverdue: boolean;
+  isPastLateWindow: boolean;
+  inconsistencyWarning?: string;
+}
+
+/**
+ * MODE A — Date de saillie connue
+ */
+export const computeGestationFromMating = (
+  dateSaillie: string,
+  todayYmd: string = getTodayLocalYmd()
+): GestationCalculation => {
+  const cleanSaillie = dateSaillie.slice(0, 10);
+  const dateAgnelagePrevue = addDaysYmd(cleanSaillie, GESTATION_AVERAGE_DAYS);
+  const dateAgnelageDebut = addDaysYmd(cleanSaillie, GESTATION_EARLY_DAYS);
+  const dateAgnelageFin = addDaysYmd(cleanSaillie, GESTATION_LATE_DAYS);
+  const elapsedDays = diffDaysYmd(cleanSaillie, todayYmd);
+  const remainingDays = diffDaysYmd(todayYmd, dateAgnelagePrevue);
+  const lateOffset = diffDaysYmd(todayYmd, dateAgnelageFin);
+
+  return {
+    mode: 'saillie_connue',
+    dateSaillie: cleanSaillie,
+    dateConstat: todayYmd,
+    dateAgnelagePrevue,
+    dateAgnelageDebut,
+    dateAgnelageFin,
+    elapsedDays,
+    remainingDays,
+    isOverdue: remainingDays < 0,
+    isPastLateWindow: lateOffset < 0
+  };
+};
+
+/**
+ * MODE B — Durée de gestation estimée (convention 30 jours par mois + jours supplémentaires)
+ * Ne remplace JAMAIS une date dépassée par la date du jour : conserve la date réelle calculée.
+ */
+export const computeGestationFromEstimate = (
+  dateConstat: string,
+  moisEstimes: number,
+  joursSup: number = 0,
+  todayYmd: string = getTodayLocalYmd()
+): GestationCalculation => {
+  const cleanConstat = dateConstat.slice(0, 10);
+  const elapsedAtConstat = Math.round(moisEstimes * ESTIMATION_DAYS_PER_MONTH + joursSup);
+  const remainingAtConstat = GESTATION_AVERAGE_DAYS - elapsedAtConstat;
+
+  const dateAgnelagePrevue = addDaysYmd(cleanConstat, remainingAtConstat);
+  const dateAgnelageDebut = addDaysYmd(
+    dateAgnelagePrevue,
+    GESTATION_EARLY_DAYS - GESTATION_AVERAGE_DAYS
+  );
+  const dateAgnelageFin = addDaysYmd(
+    dateAgnelagePrevue,
+    GESTATION_LATE_DAYS - GESTATION_AVERAGE_DAYS
+  );
+
+  const daysSinceConstat = diffDaysYmd(cleanConstat, todayYmd);
+  const elapsedDays = elapsedAtConstat + daysSinceConstat;
+  const remainingDays = diffDaysYmd(todayYmd, dateAgnelagePrevue);
+  const lateOffset = diffDaysYmd(todayYmd, dateAgnelageFin);
+
+  let inconsistencyWarning: string | undefined;
+  if (elapsedAtConstat > 155) {
+    inconsistencyWarning = `Durée estimée (${elapsedAtConstat} j) supérieure au terme biologique ovin (147 j) : incohérence à vérifier (dépassement de ${elapsedAtConstat - GESTATION_AVERAGE_DAYS} j).`;
+  } else if (elapsedAtConstat > GESTATION_AVERAGE_DAYS) {
+    inconsistencyWarning = `Terme moyen (147 j) déjà dépassé de ${elapsedAtConstat - GESTATION_AVERAGE_DAYS} jour(s) à la date du constat.`;
   }
 
-  const y = base.getUTCFullYear();
-  const m = String(base.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(base.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return {
+    mode: 'duree_estimee',
+    dateConstat: cleanConstat,
+    dateAgnelagePrevue,
+    dateAgnelageDebut,
+    dateAgnelageFin,
+    elapsedDays,
+    remainingDays,
+    isOverdue: remainingDays < 0,
+    isPastLateWindow: lateOffset < 0,
+    inconsistencyWarning
+  };
+};
+
+/**
+ * MODE C — Gestation confirmée, durée inconnue (aucune date inventée)
+ */
+export const computeGestationUnknownDuration = (
+  dateConstat: string
+): GestationCalculation => {
+  return {
+    mode: 'duree_inconnue',
+    dateConstat: dateConstat.slice(0, 10),
+    isOverdue: false,
+    isPastLateWindow: false
+  };
+};
+
+/**
+ * Compatibilité pour le calcul direct à partir d'un nombre de mois estimés (base 147j, 30j/mois).
+ */
+export const computeExpectedLambingDate = (
+  moisGestation: number,
+  refDateIso?: string,
+  joursSup: number = 0
+): string => {
+  const constat =
+    refDateIso && /^\d{4}-\d{2}-\d{2}/.test(refDateIso)
+      ? refDateIso.slice(0, 10)
+      : getTodayLocalYmd();
+  const calc = computeGestationFromEstimate(constat, moisGestation, joursSup, constat);
+  return calc.dateAgnelagePrevue!;
+};
+
+/**
+ * Retourne les jours restants jusqu'à la date d'agnelage prévue stockée (sans la recalculer !).
+ */
+export const getDaysUntilLambing = (
+  dateAgnelagePrevue?: string,
+  todayYmd: string = getTodayLocalYmd()
+): number | null => {
+  if (!dateAgnelagePrevue || !/^\d{4}-\d{2}-\d{2}/.test(dateAgnelagePrevue)) return null;
+  return diffDaysYmd(todayYmd, dateAgnelagePrevue.slice(0, 10));
+};
+
+/**
+ * Retourne une estimation lisible des jours écoulés à partir de la date d'agnelage stockée.
+ */
+export const getElapsedGestationDays = (
+  animal: Pick<Animal, 'est_gestante' | 'date_saillie' | 'date_agnelage_prevue'>,
+  todayYmd: string = getTodayLocalYmd()
+): number | null => {
+  if (!animal.est_gestante) return null;
+  if (animal.date_saillie && /^\d{4}-\d{2}-\d{2}/.test(animal.date_saillie)) {
+    return diffDaysYmd(animal.date_saillie, todayYmd);
+  }
+  if (animal.date_agnelage_prevue && /^\d{4}-\d{2}-\d{2}/.test(animal.date_agnelage_prevue)) {
+    const remaining = diffDaysYmd(todayYmd, animal.date_agnelage_prevue);
+    return GESTATION_AVERAGE_DAYS - remaining;
+  }
+  return null;
 };
 
 export const getCurrentGestationMonths = (animal: Animal): number | null => {
   if (!animal.est_gestante) return null;
-  if (animal.date_agnelage_prevue) {
-    const due = new Date(`${animal.date_agnelage_prevue}T00:00:00`).getTime();
-    if (!isNaN(due)) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const remainingDays = (due - today.getTime()) / (1000 * 60 * 60 * 24);
-      const elapsedMonths = GESTATION_DURATION_MONTHS - remainingDays / DAYS_PER_MONTH;
-      return Math.max(0, Math.min(GESTATION_DURATION_MONTHS, parseFloat(elapsedMonths.toFixed(1))));
-    }
+  const elapsed = getElapsedGestationDays(animal);
+  if (elapsed !== null) {
+    return parseFloat((elapsed / ESTIMATION_DAYS_PER_MONTH).toFixed(1));
   }
-  return animal.mois_gestation ?? 0;
-};
-
-export const getDaysUntilLambing = (dateAgnelagePrevue?: string): number | null => {
-  if (!dateAgnelagePrevue) return null;
-  const due = new Date(`${dateAgnelagePrevue}T00:00:00`).getTime();
-  if (isNaN(due)) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.floor((due - today.getTime()) / (1000 * 60 * 60 * 24));
+  return animal.mois_gestation ?? null;
 };

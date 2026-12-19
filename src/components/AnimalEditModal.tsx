@@ -5,6 +5,12 @@ import { getAnimalDisplayTag } from '../utils/earTag';
 import { updateAnimalAndAssignLotAtomic, returnAnimalToStockAtomic } from '../utils/lotAssignment';
 import { declareAnimalDeceased } from '../utils/animalLifecycle';
 import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
+import {
+  GestationSection,
+  createInitialGestationFormValue,
+  buildAnimalGestationPatch,
+  type GestationFormValue
+} from './GestationSection';
 
 interface AnimalEditModalProps {
   animal: Animal;
@@ -45,6 +51,10 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
   const [editSignes, setEditSignes] = useState(animal.signes || '');
   const [editStatut, setEditStatut] = useState<Animal['statut']>(animal.statut);
   const [targetLotId, setTargetLotId] = useState<number | 'auto'>('auto');
+  const [gestationForm, setGestationForm] = useState<GestationFormValue>(() =>
+    createInitialGestationFormValue(animal)
+  );
+  const [rams, setRams] = useState<Animal[]>([]);
   const [saving, setSaving] = useState(false);
 
   // Actions rapides : Pesée & Soin
@@ -56,12 +66,14 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
   const [quickCareNotes, setQuickCareNotes] = useState('');
 
   const loadContext = async () => {
-    const [lots, p, h, hist] = await Promise.all([
+    const [lots, p, h, hist, allAnimals] = await Promise.all([
       db.lots.toArray(),
       db.pesees.where('animal_id').equals(animal.id).toArray(),
       db.health_records.where('animal_id').equals(animal.id).toArray(),
-      db.historique_identification.where('animal_id').equals(animal.id).toArray()
+      db.historique_identification.where('animal_id').equals(animal.id).toArray(),
+      db.animals.toArray()
     ]);
+    setRams(allAnimals.filter(a => a.sexe === 'male' && a.statut !== 'decede' && !a.est_mort_ne));
     setAvailableLots(lots);
     const currentLot = lots.find(l => l.animal_ids.includes(animal.id));
     if (currentLot?.id !== undefined && currentLot.type === animal.statut) {
@@ -100,6 +112,27 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
       return;
     }
 
+    let gestationPatch: Partial<Animal> = {
+      est_gestante: false,
+      gestation_mode: undefined,
+      date_saillie: undefined,
+      id_belier_saillie: undefined,
+      mois_gestation: undefined,
+      jours_gestation_sup: undefined,
+      date_constat_gestation: undefined,
+      date_agnelage_prevue: undefined,
+      origine_estimation_gestation: undefined,
+      observations_gestation: undefined
+    };
+    if (editSexe === 'femelle') {
+      const built = buildAnimalGestationPatch(gestationForm);
+      if (built.error) {
+        alert(built.error);
+        return;
+      }
+      gestationPatch = built.patch;
+    }
+
     setSaving(true);
     try {
       await updateAnimalAndAssignLotAtomic(
@@ -116,14 +149,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
           id_pere: editIdPere.trim() || undefined,
           signes: editSignes.trim() || undefined,
           statut: editStatut,
-          ...(editSexe === 'male'
-            ? {
-                est_gestante: false,
-                mois_gestation: undefined,
-                date_constat_gestation: undefined,
-                date_agnelage_prevue: undefined
-              }
-            : {})
+          ...gestationPatch
         },
         targetLotId
       );
@@ -435,6 +461,15 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   </select>
                 )}
               </div>
+
+              {editSexe === 'femelle' && (
+                <GestationSection
+                  value={gestationForm}
+                  onChange={setGestationForm}
+                  rams={rams}
+                  compact
+                />
+              )}
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 mb-1">Observations / Signes</label>
