@@ -6,6 +6,7 @@ import { updateAnimalAndAssignLotAtomic, returnAnimalToStockAtomic } from '../ut
 import { declareAnimalDeceased } from '../utils/animalLifecycle';
 import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
 import { GestationOutcomeModal } from './GestationOutcomeModal';
+import { recordAdoptionOrNursingAtomic } from '../utils/adoption';
 import {
   GestationSection,
   createInitialGestationFormValue,
@@ -56,8 +57,14 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
     createInitialGestationFormValue(animal)
   );
   const [rams, setRams] = useState<Animal[]>([]);
+  const [ewes, setEwes] = useState<Animal[]>([]);
   const [showOutcomeModal, setShowOutcomeModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [nursingMode, setNursingMode] = useState<'naturel_mere' | 'naturel_adoptive' | 'artificiel' | 'mixte'>(
+    animal.mode_allaitement || 'naturel_mere'
+  );
+  const [fosterMotherId, setFosterMotherId] = useState(animal.id_mere_adoptive || '');
+  const [adoptionMotif, setAdoptionMotif] = useState('');
 
   // Actions rapides : Pesée & Soin
   const [quickWeight, setQuickWeight] = useState('');
@@ -76,6 +83,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
       db.animals.toArray()
     ]);
     setRams(allAnimals.filter(a => a.sexe === 'male' && a.statut !== 'decede' && !a.est_mort_ne));
+    setEwes(allAnimals.filter(a => a.sexe === 'femelle' && a.id !== animal.id && a.statut !== 'decede' && !a.est_mort_ne));
     setAvailableLots(lots);
     const currentLot = lots.find(l => l.animal_ids.includes(animal.id));
     if (currentLot?.id !== undefined && currentLot.type === animal.statut) {
@@ -606,6 +614,66 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   className="w-full bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-lg"
                 >
                   Enregistrer le soin
+                </button>
+              </div>
+
+              {/* Adoption & Allaitement (sans modifier la généalogie biologique) */}
+              <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-3 space-y-2.5">
+                <h3 className="text-xs font-extrabold text-sky-900 uppercase">
+                  🍼 Adoption & Mode d'allaitement
+                </h3>
+                <select
+                  value={nursingMode}
+                  onChange={e => setNursingMode(e.target.value as any)}
+                  className="w-full border border-sky-300 bg-white rounded-lg p-2 text-xs font-bold"
+                >
+                  <option value="naturel_mere">Naturel (mère biologique)</option>
+                  <option value="naturel_adoptive">Naturel par une mère adoptive</option>
+                  <option value="artificiel">Allaitement artificiel (biberon)</option>
+                  <option value="mixte">Allaitement mixte</option>
+                </select>
+                {(nursingMode === 'naturel_adoptive' || nursingMode === 'mixte') && (
+                  <select
+                    value={fosterMotherId}
+                    onChange={e => setFosterMotherId(e.target.value)}
+                    className="w-full border border-sky-300 bg-white rounded-lg p-2 text-xs font-bold"
+                  >
+                    <option value="">Sélectionner la mère adoptive...</option>
+                    {ewes.map(e => (
+                      <option key={e.id} value={e.id}>
+                        {getAnimalDisplayTag(e)} ({e.race})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <input
+                  type="text"
+                  value={adoptionMotif}
+                  onChange={e => setAdoptionMotif(e.target.value)}
+                  placeholder="Motif (ex: refus maternel, décès mère, triplés...)"
+                  className="w-full border border-sky-200 bg-white rounded-lg p-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await recordAdoptionOrNursingAtomic({
+                        agneauId: animal.id,
+                        modeAllaitement: nursingMode,
+                        mereAdoptiveId: fosterMotherId || undefined,
+                        dateAdoption: getTodayLocal(),
+                        motif: adoptionMotif || undefined
+                      });
+                      setAdoptionMotif('');
+                      onSaved();
+                      alert('Mode d’allaitement / adoption enregistré (généalogie biologique conservée).');
+                    } catch (err: any) {
+                      alert(err?.message || 'Erreur lors de l’enregistrement.');
+                    }
+                  }}
+                  className="w-full bg-sky-700 text-white text-xs font-bold py-2.5 rounded-lg"
+                >
+                  Enregistrer l'allaitement / adoption
                 </button>
               </div>
             </div>
