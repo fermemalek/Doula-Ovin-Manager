@@ -39,7 +39,7 @@ export const updateAnimalAndAssignLotAtomic = async (
     throw new Error('Le numéro de boucle est obligatoire.');
   }
 
-  return db.transaction('rw', db.animals, db.lots, async () => {
+  return db.transaction('rw', db.animals, db.lots, db.historique_identification, async () => {
     const current = await db.animals.get(animalId);
     if (!current) {
       throw new Error('Animal introuvable.');
@@ -58,6 +58,9 @@ export const updateAnimalAndAssignLotAtomic = async (
       );
     }
 
+    const prevTag = getAnimalDisplayTag(current);
+    const nowIso = new Date().toISOString();
+
     const patch: Partial<Animal> = {
       ...otherUpdates,
       numero_boucle:
@@ -67,6 +70,35 @@ export const updateAnimalAndAssignLotAtomic = async (
     };
 
     await db.animals.update(animalId, patch);
+
+    // Historiser tout changement de numéro de boucle ou de filiation
+    if (normalizeEarTag(prevTag) !== normalizedTag) {
+      await db.historique_identification.add({
+        animal_id: animalId,
+        champ: 'numero_boucle',
+        ancienne_valeur: prevTag,
+        nouvelle_valeur: normalizedTag,
+        date_modification: nowIso
+      });
+    }
+    if (otherUpdates.id_pere !== undefined && otherUpdates.id_pere !== current.id_pere) {
+      await db.historique_identification.add({
+        animal_id: animalId,
+        champ: 'id_pere',
+        ancienne_valeur: current.id_pere || 'Inconnu',
+        nouvelle_valeur: otherUpdates.id_pere || 'Inconnu',
+        date_modification: nowIso
+      });
+    }
+    if (otherUpdates.id_mere !== undefined && otherUpdates.id_mere !== current.id_mere) {
+      await db.historique_identification.add({
+        animal_id: animalId,
+        champ: 'id_mere',
+        ancienne_valeur: current.id_mere || 'Inconnue',
+        nouvelle_valeur: otherUpdates.id_mere || 'Inconnue',
+        date_modification: nowIso
+      });
+    }
     const updatedAnimal: Animal = { ...current, ...patch };
     const newStatut = updatedAnimal.statut;
 
@@ -218,3 +250,20 @@ export const groupOrphanAnimalsIntoLotAtomic = async (
     return { lotId, lotNom: nom, addedCount: orphanIds.length };
   });
 };
+
+/**
+ * Remet atomiquement un animal en Réserve (statut 'stock') en le retirant de son lot
+ * et en recalculant l'effectif et le poids moyen du lot.
+ */
+export const returnAnimalToStockAtomic = async (animalId: string): Promise<Animal> => {
+  const current = await db.animals.get(animalId);
+  if (!current) throw new Error('Animal introuvable.');
+  const { animal } = await updateAnimalAndAssignLotAtomic(
+    animalId,
+    getAnimalDisplayTag(current),
+    { statut: 'stock' },
+    'auto'
+  );
+  return animal;
+};
+

@@ -1,0 +1,634 @@
+// src/components/AnimalEditModal.tsx
+import React, { useState, useEffect } from 'react';
+import { db, type Animal, type Lot, type Pesee, type HealthRecord, type IdentificationHistoryRecord, type HealthActionType } from '../db';
+import { getAnimalDisplayTag } from '../utils/earTag';
+import { updateAnimalAndAssignLotAtomic, returnAnimalToStockAtomic } from '../utils/lotAssignment';
+import { declareAnimalDeceased } from '../utils/animalLifecycle';
+import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
+
+interface AnimalEditModalProps {
+  animal: Animal;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+const getTodayLocal = (): string => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
+export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
+  animal,
+  onClose,
+  onSaved
+}) => {
+  const [activeTab, setActiveTab] = useState<'fiche' | 'actions' | 'historique'>('fiche');
+  const [availableLots, setAvailableLots] = useState<Lot[]>([]);
+  const [pesees, setPesees] = useState<Pesee[]>([]);
+  const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
+  const [idHistory, setIdHistory] = useState<IdentificationHistoryRecord[]>([]);
+
+  // Champs éditables de la fiche
+  const [editTag, setEditTag] = useState(getAnimalDisplayTag(animal));
+  const [editRace, setEditRace] = useState(animal.race || '');
+  const [editSexe, setEditSexe] = useState<'male' | 'femelle'>(animal.sexe);
+  const [editDateNaissance, setEditDateNaissance] = useState(
+    animal.date_naissance ? animal.date_naissance.slice(0, 10) : ''
+  );
+  const [editPoids, setEditPoids] = useState(String(animal.poids_initial ?? ''));
+  const [editPrixAchat, setEditPrixAchat] = useState(
+    animal.prix_achat !== undefined ? String(animal.prix_achat) : ''
+  );
+  const [editProvenance, setEditProvenance] = useState(animal.provenance || '');
+  const [editIdMere, setEditIdMere] = useState(animal.id_mere || '');
+  const [editIdPere, setEditIdPere] = useState(animal.id_pere || '');
+  const [editSignes, setEditSignes] = useState(animal.signes || '');
+  const [editStatut, setEditStatut] = useState<Animal['statut']>(animal.statut);
+  const [targetLotId, setTargetLotId] = useState<number | 'auto'>('auto');
+  const [saving, setSaving] = useState(false);
+
+  // Actions rapides : Pesée & Soin
+  const [quickWeight, setQuickWeight] = useState('');
+  const [quickWeightDate, setQuickWeightDate] = useState(getTodayLocal());
+  const [quickCareType, setQuickCareType] = useState<HealthActionType>('soin');
+  const [quickCareProduct, setQuickCareProduct] = useState('');
+  const [quickCareDate, setQuickCareDate] = useState(getTodayLocal());
+  const [quickCareNotes, setQuickCareNotes] = useState('');
+
+  const loadContext = async () => {
+    const [lots, p, h, hist] = await Promise.all([
+      db.lots.toArray(),
+      db.pesees.where('animal_id').equals(animal.id).toArray(),
+      db.health_records.where('animal_id').equals(animal.id).toArray(),
+      db.historique_identification.where('animal_id').equals(animal.id).toArray()
+    ]);
+    setAvailableLots(lots);
+    const currentLot = lots.find(l => l.animal_ids.includes(animal.id));
+    if (currentLot?.id !== undefined && currentLot.type === animal.statut) {
+      setTargetLotId(currentLot.id);
+    }
+    setPesees(p.sort((a, b) => b.date_pesee.localeCompare(a.date_pesee)));
+    setHealthRecords(h.sort((a, b) => b.date_intervention.localeCompare(a.date_intervention)));
+    setIdHistory(hist.sort((a, b) => b.date_modification.localeCompare(a.date_modification)));
+  };
+
+  useEffect(() => {
+    void loadContext();
+  }, [animal.id]);
+
+  const handleSave = async () => {
+    if (saving) return;
+    if (!editTag.trim()) {
+      alert('Le numéro de boucle est obligatoire.');
+      return;
+    }
+    const poidsNum = parseFloat(editPoids);
+    if (isNaN(poidsNum) || poidsNum <= 0) {
+      alert('Le poids doit être strictement supérieur à 0 kg.');
+      return;
+    }
+    if (editDateNaissance && editDateNaissance > getTodayLocal()) {
+      alert('La date de naissance ne peut pas être dans le futur.');
+      return;
+    }
+    if (editIdMere && editIdMere === animal.id) {
+      alert('Un animal ne peut pas être sa propre mère.');
+      return;
+    }
+    if (editIdPere && editIdPere === animal.id) {
+      alert('Un animal ne peut pas être son propre père.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateAnimalAndAssignLotAtomic(
+        animal.id,
+        editTag,
+        {
+          race: editRace.trim() || animal.race,
+          sexe: editSexe,
+          date_naissance: editDateNaissance || undefined,
+          poids_initial: poidsNum,
+          prix_achat: editPrixAchat ? parseFloat(editPrixAchat) : undefined,
+          provenance: editProvenance.trim() || undefined,
+          id_mere: editIdMere.trim() || undefined,
+          id_pere: editIdPere.trim() || undefined,
+          signes: editSignes.trim() || undefined,
+          statut: editStatut,
+          ...(editSexe === 'male'
+            ? {
+                est_gestante: false,
+                mois_gestation: undefined,
+                date_constat_gestation: undefined,
+                date_agnelage_prevue: undefined
+              }
+            : {})
+        },
+        targetLotId
+      );
+      alert('Fiche animale mise à jour avec succès !');
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      alert(err?.message || 'Erreur lors de la mise à jour.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReturnToStock = async () => {
+    if (!window.confirm(`Remettre l'animal ${getAnimalDisplayTag(animal)} en Réserve (Stock) ?`)) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await returnAnimalToStockAtomic(animal.id);
+      alert(`Animal ${getAnimalDisplayTag(animal)} remis en Réserve.`);
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      alert(err?.message || 'Erreur lors du retour en réserve.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeclareDeath = async () => {
+    const cause = window.prompt(
+      `Déclarer le décès de l'animal ${getAnimalDisplayTag(animal)} ?\nCause (optionnelle) :`,
+      ''
+    );
+    if (cause === null) return;
+    setSaving(true);
+    try {
+      await declareAnimalDeceased(animal.id, getTodayLocal(), cause);
+      alert(`Décès enregistré pour ${getAnimalDisplayTag(animal)}.`);
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      alert(err?.message || 'Erreur lors de la déclaration de décès.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickWeight = async () => {
+    const w = parseFloat(quickWeight);
+    if (isNaN(w) || w <= 0) {
+      alert('Veuillez saisir un poids strictement positif.');
+      return;
+    }
+    if (quickWeightDate > getTodayLocal()) {
+      alert('La date de pesée ne peut pas être dans le futur.');
+      return;
+    }
+    try {
+      const current = await db.animals.get(animal.id);
+      if (!current || current.statut === 'decede') {
+        alert('Impossible : cet animal est décédé.');
+        return;
+      }
+      await db.pesees.add({
+        animal_id: animal.id,
+        date_pesee: quickWeightDate,
+        poids: w,
+        type_pesee: 'controle'
+      });
+      await updateAnimalAndAssignLotAtomic(
+        animal.id,
+        getAnimalDisplayTag(current),
+        { poids_initial: w },
+        targetLotId
+      );
+      setEditPoids(String(w));
+      setQuickWeight('');
+      await loadContext();
+      onSaved();
+      alert(`Pesée de ${w} kg enregistrée !`);
+    } catch (err: any) {
+      alert(err?.message || 'Erreur lors de la pesée.');
+    }
+  };
+
+  const handleQuickCare = async () => {
+    if (!quickCareProduct.trim()) {
+      alert('Veuillez saisir le nom du produit / soin.');
+      return;
+    }
+    try {
+      const current = await db.animals.get(animal.id);
+      if (!current || current.statut === 'decede') {
+        alert('Impossible : cet animal est décédé.');
+        return;
+      }
+      await db.health_records.add({
+        animal_id: animal.id,
+        date_intervention: quickCareDate,
+        type: quickCareType,
+        produit: quickCareProduct.trim(),
+        notes: quickCareNotes.trim() || undefined
+      });
+      setQuickCareProduct('');
+      setQuickCareNotes('');
+      await loadContext();
+      alert('Soin enregistré dans le dossier vétérinaire !');
+    } catch (err: any) {
+      alert(err?.message || 'Erreur lors de l’enregistrement du soin.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose}></div>
+      <div className="relative bg-white rounded-t-3xl p-5 shadow-2xl max-h-[90vh] flex flex-col">
+        <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-3 flex-shrink-0"></div>
+
+        <div className="flex items-center justify-between mb-3 flex-shrink-0">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-800">
+              Fiche : {getAnimalDisplayTag(animal)}
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              ID interne : {animal.id}
+              {animal.numero_court ? ` • N° court : ${animal.numero_court}` : ''}
+              {animal.matricule_genealogique ? ` • Généal. : ${animal.matricule_genealogique}` : ''}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg"
+          >
+            Fermer
+          </button>
+        </div>
+
+        {/* Onglets */}
+        <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl mb-3 flex-shrink-0 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setActiveTab('fiche')}
+            className={`py-2 rounded-lg transition-colors ${activeTab === 'fiche' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
+          >
+            Fiche & Lot
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('actions')}
+            className={`py-2 rounded-lg transition-colors ${activeTab === 'actions' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
+          >
+            Pesée / Soin
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('historique')}
+            className={`py-2 rounded-lg transition-colors ${activeTab === 'historique' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
+          >
+            Historique ({pesees.length + healthRecords.length})
+          </button>
+        </div>
+
+        <div className="overflow-y-auto flex-1 space-y-3 pr-1 pb-4">
+          {activeTab === 'fiche' && (
+            <>
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 mb-1">
+                  Numéro de boucle (modifiable sans perdre l'historique) *
+                </label>
+                <input
+                  type="text"
+                  value={editTag}
+                  onChange={e => setEditTag(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Race</label>
+                  <input
+                    type="text"
+                    value={editRace}
+                    onChange={e => setEditRace(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Sexe</label>
+                  <select
+                    value={editSexe}
+                    onChange={e => setEditSexe(e.target.value as 'male' | 'femelle')}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  >
+                    <option value="femelle">Femelle (Brebis)</option>
+                    <option value="male">Mâle (Bélier / Mouton)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Poids (kg) *</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    value={editPoids}
+                    onChange={e => setEditPoids(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Date de naissance</label>
+                  <input
+                    type="date"
+                    max={getTodayLocal()}
+                    value={editDateNaissance}
+                    onChange={e => setEditDateNaissance(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Prix d'achat (DZD)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editPrixAchat}
+                    onChange={e => setEditPrixAchat(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Provenance</label>
+                  <input
+                    type="text"
+                    value={editProvenance}
+                    onChange={e => setEditProvenance(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Mère (ID / boucle)</label>
+                  <input
+                    type="text"
+                    value={editIdMere}
+                    onChange={e => setEditIdMere(e.target.value)}
+                    placeholder="Inconnue"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Père (ID / boucle)</label>
+                  <input
+                    type="text"
+                    value={editIdPere}
+                    onChange={e => setEditIdPere(e.target.value)}
+                    placeholder="Inconnu"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-green-50 border border-green-200 rounded-xl p-3 space-y-2">
+                <label className="block text-xs font-bold text-[#2C5E43]">Affectation & Lot</label>
+                <select
+                  value={editStatut}
+                  onChange={e => {
+                    setEditStatut(e.target.value as Animal['statut']);
+                    setTargetLotId('auto');
+                  }}
+                  className="w-full border border-green-300 bg-white rounded-lg p-2 text-xs font-bold outline-none"
+                >
+                  <option value="reproduction">Reproduction</option>
+                  <option value="engraissement">Engraissement</option>
+                  <option value="stock">Réserve (Stock)</option>
+                  <option value="revente">Revente</option>
+                  <option value="vendu">Vendu</option>
+                </select>
+                {(editStatut === 'reproduction' || editStatut === 'engraissement') && (
+                  <select
+                    value={targetLotId}
+                    onChange={e =>
+                      setTargetLotId(e.target.value === 'auto' ? 'auto' : Number(e.target.value))
+                    }
+                    className="w-full border border-green-300 bg-white rounded-lg p-2 text-xs font-bold outline-none"
+                  >
+                    <option value="auto">
+                      {availableLots.some(l => l.type === editStatut)
+                        ? `Automatique (${availableLots.find(l => l.type === editStatut)!.nom})`
+                        : `Créer automatiquement « ${editStatut === 'reproduction' ? 'Lot Reproduction' : 'Lot Engraissement'} »`}
+                    </option>
+                    {availableLots
+                      .filter(l => l.type === editStatut && l.id !== undefined)
+                      .map(l => (
+                        <option key={l.id} value={l.id}>
+                          {l.nom} ({l.effectif_N} têtes)
+                        </option>
+                      ))}
+                  </select>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 mb-1">Observations / Signes</label>
+                <textarea
+                  rows={2}
+                  value={editSignes}
+                  onChange={e => setEditSignes(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                />
+              </div>
+
+              <AnimalObservationsSection animalId={animal.id} />
+
+              <div className="space-y-2 pt-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSave}
+                  className="w-full bg-[#2C5E43] text-white font-bold py-3 rounded-xl hover:bg-[#245035] disabled:opacity-50"
+                >
+                  {saving ? 'Enregistrement...' : 'Valider les modifications'}
+                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleReturnToStock}
+                    className="bg-amber-50 text-amber-800 border border-amber-200 font-bold py-2.5 rounded-xl text-xs hover:bg-amber-100"
+                  >
+                    Retourner en Réserve
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleDeclareDeath}
+                    className="bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs hover:bg-slate-300"
+                  >
+                    Déclarer le décès
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'actions' && (
+            <div className="space-y-4">
+              {/* Pesée rapide */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                <h3 className="text-xs font-extrabold text-slate-700 uppercase">
+                  ⚖️ Enregistrer une pesée de contrôle
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    placeholder="Poids (kg)"
+                    value={quickWeight}
+                    onChange={e => setQuickWeight(e.target.value)}
+                    className="border border-gray-300 bg-white rounded-lg p-2 text-sm font-bold"
+                  />
+                  <input
+                    type="date"
+                    max={getTodayLocal()}
+                    value={quickWeightDate}
+                    onChange={e => setQuickWeightDate(e.target.value)}
+                    className="border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleQuickWeight}
+                  className="w-full bg-[#2C5E43] text-white text-xs font-bold py-2.5 rounded-lg"
+                >
+                  Enregistrer la pesée (met à jour le poids du lot)
+                </button>
+              </div>
+
+              {/* Soin rapide */}
+              <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+                <h3 className="text-xs font-extrabold text-emerald-900 uppercase">
+                  🩺 Enregistrer un soin vétérinaire
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={quickCareType}
+                    onChange={e => setQuickCareType(e.target.value as HealthActionType)}
+                    className="border border-emerald-300 bg-white rounded-lg p-2 text-xs font-bold"
+                  >
+                    <option value="soin">Soin individuel</option>
+                    <option value="vaccin">Vaccin</option>
+                    <option value="deparasitage">Déparasitage</option>
+                    <option value="consultation">Consultation</option>
+                    <option value="autre">Autre</option>
+                  </select>
+                  <input
+                    type="date"
+                    max={getTodayLocal()}
+                    value={quickCareDate}
+                    onChange={e => setQuickCareDate(e.target.value)}
+                    className="border border-emerald-300 bg-white rounded-lg p-2 text-xs font-semibold"
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Produit / Médicament *"
+                  value={quickCareProduct}
+                  onChange={e => setQuickCareProduct(e.target.value)}
+                  className="w-full border border-emerald-300 bg-white rounded-lg p-2 text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Notes / Observations (optionnel)"
+                  value={quickCareNotes}
+                  onChange={e => setQuickCareNotes(e.target.value)}
+                  className="w-full border border-emerald-300 bg-white rounded-lg p-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleQuickCare}
+                  className="w-full bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-lg"
+                >
+                  Enregistrer le soin
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'historique' && (
+            <div className="space-y-4 text-xs">
+              <div>
+                <h3 className="font-extrabold text-slate-700 uppercase mb-1.5">
+                  Historique d'identification ({idHistory.length})
+                </h3>
+                {idHistory.length === 0 ? (
+                  <p className="text-slate-400">Aucune modification de boucle ou filiation enregistrée.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {idHistory.map(h => (
+                      <div key={h.id} className="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                        <p className="font-bold text-slate-700">
+                          {h.champ} : <span className="line-through text-slate-400">{h.ancienne_valeur || '—'}</span> → <span className="text-[#2C5E43]">{h.nouvelle_valeur || '—'}</span>
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {new Date(h.date_modification).toLocaleString('fr-FR')}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="font-extrabold text-slate-700 uppercase mb-1.5">
+                  Pesées ({pesees.length})
+                </h3>
+                {pesees.length === 0 ? (
+                  <p className="text-slate-400">Aucune pesée enregistrée.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {pesees.map(p => (
+                      <div key={p.id} className="flex justify-between bg-slate-50 border border-slate-200 rounded-lg p-2">
+                        <span className="font-bold text-slate-700">{p.type_pesee} — {p.poids} kg</span>
+                        <span className="text-slate-500">{p.date_pesee.slice(0, 10)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="font-extrabold text-slate-700 uppercase mb-1.5">
+                  Soins & Interventions ({healthRecords.length})
+                </h3>
+                {healthRecords.length === 0 ? (
+                  <p className="text-slate-400">Aucun soin enregistré.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {healthRecords.map(r => (
+                      <div key={r.id} className="bg-emerald-50/50 border border-emerald-100 rounded-lg p-2">
+                        <div className="flex justify-between">
+                          <span className="font-bold text-emerald-900">{r.produit} ({r.type})</span>
+                          <span className="text-slate-500">{r.date_intervention}</span>
+                        </div>
+                        {r.notes && <p className="text-slate-600 mt-0.5">{r.notes}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -6,6 +6,7 @@ import { computeExpectedLambingDate, getCurrentGestationMonths } from './utils/g
 import { declareAnimalDeceased } from './utils/animalLifecycle';
 import { getAnimalDisplayTag } from './utils/earTag';
 import { updateAnimalAndAssignLotAtomic } from './utils/lotAssignment';
+import { formatAnimalCount } from './utils/pluralize';
 
 const getAgeText = (dateString: string | undefined, language: string): string => {
   if (!dateString) return language === 'ar' ? "العمر غير محدد" : "Âge N/C";
@@ -233,7 +234,7 @@ export const StockList = () => {
         <div>
           <h1 className="text-xl font-bold text-gray-800">{t('stock_title')}</h1>
           <p className="text-sm text-gray-500">
-            {language === 'ar' ? `${animaux.length} رأس في قائمة الانتظار` : `${animaux.length} animal${animaux.length > 1 ? 'x' : ''} en attente`}
+            {language === 'ar' ? `${animaux.length} رأس في قائمة الانتظار` : `${formatAnimalCount(animaux.length, 'fr')} en attente`}
           </p>
         </div>
         <input

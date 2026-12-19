@@ -5,6 +5,8 @@ import { db } from './db';
 import { useLanguage } from './context/LanguageContext';
 import { getCloudSyncState, type CloudSyncSnapshot } from './cloud/cloudSync';
 import { CloudSyncModal } from './cloud/CloudSyncModal';
+import { computeHerdSummary, type HerdSummary } from './utils/herdCounts';
+import { formatHeadCount, formatLotCount } from './utils/pluralize';
 
 interface DashboardHomeProps {
   onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations') => void;
@@ -22,7 +24,20 @@ const ActionCard = ({ icon, label, count, countColor, onClick }: {
 
 export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
   const [reminderCount, setReminderCount] = useState<number>(0);
-  const [stockCount, setStockCount] = useState<number>(0);
+  const [herdSummary, setHerdSummary] = useState<HerdSummary>({
+    totalVivantsPresents: 0,
+    enReserve: 0,
+    enReproduction: 0,
+    enEngraissement: 0,
+    enRevente: 0,
+    enSelection: 0,
+    agneaux: 0,
+    vendus: 0,
+    decedes: 0,
+    mortNes: 0,
+    lotsActifs: 0,
+    tetesDansLots: 0
+  });
   const [alertCount, setAlertCount] = useState<number>(0);
   const [formulaCount, setFormulaCount] = useState<number>(5);
   const [feedingPlanCount, setFeedingPlanCount] = useState<number>(0);
@@ -34,16 +49,21 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
 
   const fetchCounts = useCallback(async () => {
       try {
-        // 1. Calculer le nombre d'animaux en Réserve (statut 'stock')
-        const stockAnimals = await db.animals.where('statut').equals('stock').toArray();
-        setStockCount(stockAnimals.length);
+        // 1. Calculer les effectifs cohérents (sans double comptage) et le résumé des lots
+        const [allAnimalsRaw, allLotsRaw] = await Promise.all([
+          db.animals.toArray(),
+          db.lots.toArray()
+        ]);
+        const summary = computeHerdSummary(allAnimalsRaw, allLotsRaw);
+        setHerdSummary(summary);
 
         // 2. Calculer le nombre de rappels et d'alertes actifs
         const today = new Date();
         today.setHours(0,0,0,0);
         
-        const allBirthsRaw = await db.animals.where('origine').equals('naissance').toArray();
-        const allAnimals = allBirthsRaw.filter(a => a.statut !== 'decede');
+        const allAnimals = allAnimalsRaw.filter(
+          a => a.origine === 'naissance' && a.statut !== 'decede' && !a.est_mort_ne
+        );
         const allPesees = await db.pesees.toArray();
         const allOverrides = await db.reminder_overrides.toArray();
         const overrideMap = new Map(allOverrides.map(ov => [ov.id, ov]));
@@ -220,7 +240,13 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         <div className="space-y-3">
           <h3 className="font-bold text-sm text-slate-500 uppercase tracking-wider px-1">{t('actions_title')}</h3>
           <div className="grid grid-cols-3 gap-3">
-            <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>} label={t('card_info')} count={`${stockCount} ${t('tetes')}`} countColor="bg-blue-100 text-blue-700" onClick={() => onOpenForm('stock')} />
+            <ActionCard
+              icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>}
+              label={t('card_info')}
+              count={formatHeadCount(herdSummary.totalVivantsPresents, language)}
+              countColor="bg-blue-100 text-blue-700"
+              onClick={() => onOpenForm('stock')}
+            />
             
             <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg>} label={t('card_alerts')} count={alertCount > 0 ? `${alertCount} ${t('active')}` : `0 ${t('active')}`} countColor={alertCount > 0 ? 'bg-red-100 text-red-700 font-extrabold animate-pulse' : 'bg-slate-100 text-slate-500'} onClick={() => onOpenForm('growth')} />
             
@@ -247,6 +273,49 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
               countColor={pendingObsCount > 0 ? 'bg-amber-100 text-amber-800 font-extrabold' : 'bg-slate-100 text-slate-500'}
               onClick={() => onOpenForm('observations')}
             />
+
+            <ActionCard
+              icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" /></svg>}
+              label={t('card_lots')}
+              count={`${formatLotCount(herdSummary.lotsActifs, language)} • ${formatHeadCount(herdSummary.tetesDansLots, language)}`}
+              countColor={herdSummary.lotsActifs > 0 ? 'bg-emerald-100 text-emerald-800 font-extrabold' : 'bg-slate-100 text-slate-500'}
+              onClick={() => onOpenForm('lots')}
+            />
+          </div>
+
+          {/* Synthèse claire des effectifs (sans double comptage) */}
+          <div className="bg-white border border-slate-100 rounded-2xl p-3 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+              <span className="font-extrabold text-slate-700">
+                {language === 'ar' ? 'القطيع الحي' : 'Cheptel présent'} : {herdSummary.totalVivantsPresents}
+              </span>
+              <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
+                  {language === 'ar' ? 'الاحتياطي' : 'Réserve'} : {herdSummary.enReserve}
+                </span>
+                <span className="bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">
+                  {language === 'ar' ? 'التكاثر' : 'Repro'} : {herdSummary.enReproduction}
+                </span>
+                <span className="bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full">
+                  {language === 'ar' ? 'التسمين' : 'Engraiss.'} : {herdSummary.enEngraissement}
+                </span>
+                {herdSummary.agneaux > 0 && (
+                  <span className="bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                    {language === 'ar' ? 'حملان' : 'dont agneaux'} : {herdSummary.agneaux}
+                  </span>
+                )}
+                {herdSummary.vendus > 0 && (
+                  <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                    {language === 'ar' ? 'مباع' : 'Vendus'} : {herdSummary.vendus}
+                  </span>
+                )}
+                {herdSummary.decedes > 0 && (
+                  <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">
+                    {language === 'ar' ? 'نافق' : 'Décédés'} : {herdSummary.decedes}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 

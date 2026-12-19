@@ -25,6 +25,7 @@ export const translations = {
     card_tasks: "المهام اليومية",
     card_stats: "الإحصائيات",
     card_observations: "الملاحظات",
+    card_lots: "مجموعاتي",
 
     // Main Buttons
     btn_purchase: "شراء جديد",
@@ -154,6 +155,7 @@ export const translations = {
     card_tasks: "Tâches",
     card_stats: "Statistiques",
     card_observations: "Observations",
+    card_lots: "Mes Lots",
 
     // Main Buttons
     btn_purchase: "Nouvel Achat",

@@ -4,6 +4,8 @@ import { db, type Lot, type Animal } from '../db';
 import { LotRationSolver } from './LotRationSolver';
 import { getAnimalDisplayTag } from '../utils/earTag';
 import { findOrphanLotAnimals, groupOrphanAnimalsIntoLotAtomic } from '../utils/lotAssignment';
+import { formatAnimalCount, formatGroupedAnimalsMessage, formatHeadCount } from '../utils/pluralize';
+import { AnimalEditModal } from '../components/AnimalEditModal';
 
 export const LotListView = () => {
   const [lots, setLots] = useState<Lot[]>([]);
@@ -17,6 +19,7 @@ export const LotListView = () => {
   const [editNom, setEditNom] = useState('');
   const [editType, setEditType] = useState<'engraissement' | 'reproduction'>('engraissement');
   const [activeLotForSolver, setActiveLotForSolver] = useState<number | null>(null);
+  const [editingAnimal, setEditingAnimal] = useState<Animal | null>(null);
 
   const loadLotsAndOrphans = useCallback(async () => {
     const [allLots, orphanGroups] = await Promise.all([
@@ -35,7 +38,7 @@ export const LotListView = () => {
     try {
       const res = await groupOrphanAnimalsIntoLotAtomic(type);
       await loadLotsAndOrphans();
-      alert(`${res.addedCount} animal${res.addedCount > 1 ? 'x' : ''} regroupé${res.addedCount > 1 ? 's' : ''} dans « ${res.lotNom} » !`);
+      alert(formatGroupedAnimalsMessage(res.addedCount, res.lotNom));
     } catch (err: any) {
       alert(err?.message || 'Erreur lors du regroupement.');
     }
@@ -122,7 +125,7 @@ export const LotListView = () => {
             <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-extrabold text-purple-900">
-                  🐏 {orphans.reproduction.length} animal{orphans.reproduction.length > 1 ? 'x' : ''} affecté{orphans.reproduction.length > 1 ? 's' : ''} en Reproduction hors lot
+                  🐏 {formatAnimalCount(orphans.reproduction.length)} affecté{orphans.reproduction.length > 1 ? 's' : ''} en Reproduction hors lot
                 </p>
                 <p className="text-[11px] text-purple-700 mt-0.5">
                   Regroupez-les en 1 clic dans un lot Reproduction.
@@ -141,7 +144,7 @@ export const LotListView = () => {
             <div className="bg-orange-50 border border-orange-200 rounded-xl p-3 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-extrabold text-orange-900">
-                  🌾 {orphans.engraissement.length} animal{orphans.engraissement.length > 1 ? 'x' : ''} affecté{orphans.engraissement.length > 1 ? 's' : ''} en Engraissement hors lot
+                  🌾 {formatAnimalCount(orphans.engraissement.length)} affecté{orphans.engraissement.length > 1 ? 's' : ''} en Engraissement hors lot
                 </p>
                 <p className="text-[11px] text-orange-700 mt-0.5">
                   Regroupez-les en 1 clic dans un lot Engraissement.
@@ -175,7 +178,7 @@ export const LotListView = () => {
                 </span>
               </div>
               <div className="flex gap-4 text-sm text-gray-600">
-                <span>👥 {lot.effectif_N} têtes</span>
+                <span>👥 {formatHeadCount(lot.effectif_N)}</span>
                 <span>⚖️ {lot.poids_moyen_W.toFixed(1)} kg (Moy.)</span>
               </div>
               <p className="text-[10px] text-gray-400 mt-2">Créé le {new Date(lot.date_creation).toLocaleDateString('fr-FR')}</p>
@@ -258,22 +261,56 @@ export const LotListView = () => {
               </div>
             </div>
 
-            <p className="text-xs font-bold text-gray-500 uppercase mb-2">Animaux dans ce lot :</p>
+            <p className="text-xs font-bold text-gray-500 uppercase mb-2">
+              Animaux dans ce lot (touchez une ligne pour modifier) :
+            </p>
             <div className="overflow-y-auto flex-1 space-y-2 pr-1">
               {animauxDuLot.map(a => (
-                <div key={a.id} className="flex justify-between items-center bg-white border border-gray-100 p-2 rounded-lg">
+                <button
+                  type="button"
+                  key={a.id}
+                  onClick={() => setEditingAnimal(a)}
+                  className="w-full text-left flex justify-between items-center bg-white border border-gray-200 hover:border-[#2C5E43] active:bg-green-50 p-2.5 rounded-xl transition-colors"
+                >
                   <div>
                     <p className="font-bold text-sm text-slate-800">{getAnimalDisplayTag(a)}</p>
-                    <p className="text-[10px] text-gray-500">{a.race} • {a.poids_initial} kg</p>
+                    <p className="text-[10px] text-gray-500">
+                      {a.race} • {a.poids_initial} kg
+                      {a.est_gestante ? ' • 🤰 Gestante' : ''}
+                    </p>
                   </div>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.sexe === 'male' ? 'bg-blue-100 text-blue-700' : a.sexe === 'femelle' ? 'bg-pink-100 text-pink-700' : 'bg-gray-100 text-gray-500'}`}>
-                    {a.sexe === 'male' ? 'Mâle' : a.sexe === 'femelle' ? 'Femelle' : 'N/D'}
-                  </span>
-                </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.sexe === 'male' ? 'bg-blue-100 text-blue-700' : a.sexe === 'femelle' ? 'bg-pink-100 text-pink-700' : 'bg-gray-100 text-gray-500'}`}>
+                      {a.sexe === 'male' ? 'Mâle' : a.sexe === 'femelle' ? 'Femelle' : 'N/D'}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#2C5E43] bg-green-50 px-2 py-0.5 rounded">
+                      Modifier ›
+                    </span>
+                  </div>
+                </button>
               ))}
             </div>
           </div>
         </div>
+      )}
+      {editingAnimal && (
+        <AnimalEditModal
+          animal={editingAnimal}
+          onClose={() => setEditingAnimal(null)}
+          onSaved={async () => {
+            await loadLotsAndOrphans();
+            if (selectedLot?.id !== undefined) {
+              const refreshedLot = await db.lots.get(selectedLot.id);
+              if (refreshedLot) {
+                setSelectedLot(refreshedLot);
+                const refreshedMembers = await db.animals.where('id').anyOf(refreshedLot.animal_ids).toArray();
+                setAnimauxDuLot(refreshedMembers);
+              } else {
+                setSelectedLot(null);
+              }
+            }
+          }}
+        />
       )}
       {activeLotForSolver !== null && (
         <div className="fixed inset-0 z-[60] overflow-y-auto">
