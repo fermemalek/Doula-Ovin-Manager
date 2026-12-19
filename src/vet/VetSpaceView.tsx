@@ -13,6 +13,7 @@ import { db, type Animal, type HealthRecord, type HealthStatus } from '../db';
 import { useLanguage } from '../context/LanguageContext';
 import { SheepHealthPage } from './SheepHealthPage';
 import { getAnimalDisplayTag } from '../utils/earTag';
+import { VetKnowledgeHub, type VetHubTab } from './VetKnowledgeHub';
 
 interface VetSpaceViewProps {
   onBack: () => void;
@@ -27,6 +28,7 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | HealthStatus>('all');
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
+  const [activeSection, setActiveSection] = useState<'cheptel' | VetHubTab>('cheptel');
 
   const loadVetData = useCallback(async () => {
     setLoading(true);
@@ -164,9 +166,37 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
             <p className="text-xs text-green-100">{t('vet_subtitle')}</p>
           </div>
         </div>
+
+        {/* Navigation Espace Vétérinaire & Bibliothèques */}
+        <div className="grid grid-cols-5 gap-1 mt-3 bg-white/15 p-1 rounded-xl text-[10px] font-extrabold">
+          {(
+            [
+              ['cheptel', 'Cheptel'],
+              ['maladies', 'Maladies'],
+              ['declarer', 'Déclarer'],
+              ['produits', 'Produits'],
+              ['memoire', 'Mémoire']
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveSection(id)}
+              className={`py-1.5 rounded-lg transition-colors ${
+                activeSection === id ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-white/90 hover:bg-white/10'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="p-4 space-y-4">
+        {activeSection !== 'cheptel' ? (
+          <VetKnowledgeHub activeTab={activeSection} onDataChanged={() => void loadVetData()} />
+        ) : (
+        <>
         {/* KPI Filter Cards */}
         <div className="grid grid-cols-4 gap-2">
           <button
@@ -332,6 +362,8 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
               );
             })}
           </div>
+        )}
+        </>
         )}
       </div>
     </div>

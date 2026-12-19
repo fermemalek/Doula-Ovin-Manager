@@ -7,6 +7,7 @@ import { declareAnimalDeceased } from '../utils/animalLifecycle';
 import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
 import { GestationOutcomeModal } from './GestationOutcomeModal';
 import { recordAdoptionOrNursingAtomic } from '../utils/adoption';
+import { checkWithdrawalBeforeSale } from '../vet/vetProductsEngine';
 import {
   computeEweCareer,
   computeRamCareer,
@@ -139,6 +140,18 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
     if (editIdPere && editIdPere === animal.id) {
       alert('Un animal ne peut pas être son propre père.');
       return;
+    }
+
+    // Alerte délai d'attente viande/lait avant passage en vente / revente
+    if (editStatut === 'vendu' || editStatut === 'revente') {
+      const allInterventions = await db.vet_interventions.toArray();
+      const withdrawal = checkWithdrawalBeforeSale(animal.id, allInterventions);
+      if (withdrawal.hasAlert) {
+        const proceed = window.confirm(
+          `⚠️ ALERTE DÉLAI D'ATTENTE AVANT VENTE :\n${withdrawal.alerts.join('\n')}\n\nVoulez-vous tout de même enregistrer ce changement de statut ?`
+        );
+        if (!proceed) return;
+      }
     }
 
     let gestationPatch: Partial<Animal> = {
