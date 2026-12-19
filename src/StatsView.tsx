@@ -1,8 +1,20 @@
 // src/StatsView.tsx
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, BarChart3, Users, HeartPulse, Coins, Scale } from 'lucide-react';
-import { db, type Animal, type Lot, type FeedingPlan, type HealthRecord } from './db';
+import { ArrowLeft, BarChart3, Users, HeartPulse, Coins, Scale, Download, Upload, AlertTriangle } from 'lucide-react';
+import {
+  db,
+  type Animal,
+  type Lot,
+  type FeedingPlan,
+  type HealthRecord,
+  type GestationRecord,
+  type MiseBasRecord,
+  type IssueGestationRecord
+} from './db';
 import { useLanguage } from './context/LanguageContext';
+import { computeReproductiveKPIs } from './utils/reproductiveStats';
+import { evaluateCollectiveLossVigilance } from './utils/gestationOutcomes';
+import { downloadBackupJsonFile, restoreFullDatabaseBackup } from './utils/backupRestore';
 
 interface StatsViewProps {
   onBack: () => void;
@@ -16,22 +28,31 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
   const [lots, setLots] = useState<Lot[]>([]);
   const [plans, setPlans] = useState<FeedingPlan[]>([]);
   const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
+  const [gestations, setGestations] = useState<GestationRecord[]>([]);
+  const [misesBas, setMisesBas] = useState<MiseBasRecord[]>([]);
+  const [issues, setIssues] = useState<IssueGestationRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [a, l, p, h] = await Promise.all([
+        const [a, l, p, h, g, mb, iss] = await Promise.all([
           db.animals.toArray(),
           db.lots.toArray(),
           db.feeding_plans.toArray(),
-          db.health_records.toArray()
+          db.health_records.toArray(),
+          db.gestations.toArray(),
+          db.mises_bas.toArray(),
+          db.issues_gestation.toArray()
         ]);
         const lotIds = new Set(l.map(item => item.id));
         setAnimals(a);
         setLots(l);
         setPlans(p.filter(plan => lotIds.has(plan.lot_id)));
         setHealthRecords(h);
+        setGestations(g);
+        setMisesBas(mb);
+        setIssues(iss);
       } finally {
         setLoading(false);
       }
@@ -77,6 +98,31 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
   }
   const avgDailyFeedCostPerAnimal =
     totalFedAnimals > 0 ? totalDailyFeedCost / totalFedAnimals : null;
+
+  const reproKPIs = computeReproductiveKPIs({
+    misesBas,
+    agneaux: animals.filter(a => a.origine === 'naissance'),
+    gestations,
+    issues
+  });
+  const vigilance = evaluateCollectiveLossVigilance(issues);
+
+  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!window.confirm('Restaurer cette sauvegarde remplacera les données locales actuelles. Continuer ?')) {
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await restoreFullDatabaseBackup(parsed);
+      alert(`Sauvegarde restaurée avec succès (${res.restoredRows} enregistrements sur ${res.restoredTables} tables).`);
+      window.location.reload();
+    } catch (err: any) {
+      alert(err?.message || 'Erreur lors de la restauration de la sauvegarde.');
+    }
+  };
 
   return (
     <div className="bg-gray-50 min-h-screen pb-16">
@@ -238,6 +284,90 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                     </span>
                   </div>
                 )}
+              </div>
+            </section>
+
+            {/* Reproduction & Surveillance Collective */}
+            <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                {isAr ? 'مؤشرات التكاثر' : 'Indicateurs de Reproduction'}
+              </h2>
+
+              {vigilance.alertActive && (
+                <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs font-bold flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+                  <span>{vigilance.message}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Prolificité</p>
+                  <p className="text-lg font-black text-slate-800">
+                    {reproKPIs.prolificite !== null ? `${reproKPIs.prolificite} agn./MB` : 'N/D'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Mises bas multiples</p>
+                  <p className="text-lg font-black text-slate-800">
+                    {reproKPIs.tauxMultiplesPct !== null ? `${reproKPIs.tauxMultiplesPct} %` : 'N/D'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Mortinatalité</p>
+                  <p className="text-lg font-black text-slate-800">
+                    {reproKPIs.mortinatalitePct !== null ? `${reproKPIs.mortinatalitePct} %` : 'N/D'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Mortalité avant sevrage</p>
+                  <p className="text-lg font-black text-slate-800">
+                    {reproKPIs.mortaliteAvantSevragePct !== null
+                      ? `${reproKPIs.mortaliteAvantSevragePct} %`
+                      : 'N/D'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Intervalle mises bas</p>
+                  <p className="text-lg font-black text-slate-800">
+                    {reproKPIs.intervalleMoyenMisesBasJours !== null
+                      ? `${reproKPIs.intervalleMoyenMisesBasJours} j`
+                      : 'N/D'}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Pertes de gestation</p>
+                  <p className="text-lg font-black text-slate-800">
+                    {reproKPIs.tauxPertesGestationPct !== null
+                      ? `${reproKPIs.tauxPertesGestationPct} %`
+                      : 'N/D'}
+                  </p>
+                </div>
+              </div>
+              <p className="text-[10px] text-slate-400">
+                N/D = données insuffisantes (aucune division par zéro). Pertes confirmées (30 j) : {vigilance.confirmedCount} • Suspectées : {vigilance.suspectedCount}.
+              </p>
+            </section>
+
+            {/* Sauvegarde & Restauration complète */}
+            <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                {isAr ? 'النسخ الاحتياطي والاستعادة' : 'Sauvegarde & Restauration locale (JSON)'}
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void downloadBackupJsonFile('1.12')}
+                  className="bg-[#2C5E43] text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  Exporter sauvegarde
+                </button>
+                <label className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  Restaurer fichier
+                  <input type="file" accept="application/json,.json" onChange={handleRestoreFile} className="hidden" />
+                </label>
               </div>
             </section>
           </>

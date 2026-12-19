@@ -8,6 +8,12 @@ import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
 import { GestationOutcomeModal } from './GestationOutcomeModal';
 import { recordAdoptionOrNursingAtomic } from '../utils/adoption';
 import {
+  computeEweCareer,
+  computeRamCareer,
+  type EweCareerSummary,
+  type RamCareerSummary
+} from '../utils/reproductiveStats';
+import {
   GestationSection,
   createInitialGestationFormValue,
   buildAnimalGestationPatch,
@@ -30,7 +36,9 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
   onClose,
   onSaved
 }) => {
-  const [activeTab, setActiveTab] = useState<'fiche' | 'actions' | 'historique'>('fiche');
+  const [activeTab, setActiveTab] = useState<'fiche' | 'actions' | 'carriere' | 'historique'>('fiche');
+  const [eweCareer, setEweCareer] = useState<EweCareerSummary | null>(null);
+  const [ramCareer, setRamCareer] = useState<RamCareerSummary | null>(null);
   const [availableLots, setAvailableLots] = useState<Lot[]>([]);
   const [pesees, setPesees] = useState<Pesee[]>([]);
   const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
@@ -75,13 +83,24 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
   const [quickCareNotes, setQuickCareNotes] = useState('');
 
   const loadContext = async () => {
-    const [lots, p, h, hist, allAnimals] = await Promise.all([
+    const [lots, p, h, hist, allAnimals, allGestations, allMisesBas, allIssues, allPesees] = await Promise.all([
       db.lots.toArray(),
       db.pesees.where('animal_id').equals(animal.id).toArray(),
       db.health_records.where('animal_id').equals(animal.id).toArray(),
       db.historique_identification.where('animal_id').equals(animal.id).toArray(),
-      db.animals.toArray()
+      db.animals.toArray(),
+      db.gestations.toArray(),
+      db.mises_bas.toArray(),
+      db.issues_gestation.toArray(),
+      db.pesees.toArray()
     ]);
+    if (animal.sexe === 'femelle') {
+      setEweCareer(computeEweCareer(animal.id, allAnimals, allGestations, allMisesBas, allIssues));
+      setRamCareer(null);
+    } else {
+      setRamCareer(computeRamCareer(animal.id, allAnimals, allGestations, allMisesBas, allPesees));
+      setEweCareer(null);
+    }
     setRams(allAnimals.filter(a => a.sexe === 'male' && a.statut !== 'decede' && !a.est_mort_ne));
     setEwes(allAnimals.filter(a => a.sexe === 'femelle' && a.id !== animal.id && a.statut !== 'decede' && !a.est_mort_ne));
     setAvailableLots(lots);
@@ -301,27 +320,34 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
         </div>
 
         {/* Onglets */}
-        <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl mb-3 flex-shrink-0 text-xs font-bold">
+        <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl mb-3 flex-shrink-0 text-[11px] font-bold">
           <button
             type="button"
             onClick={() => setActiveTab('fiche')}
             className={`py-2 rounded-lg transition-colors ${activeTab === 'fiche' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
           >
-            Fiche & Lot
+            Fiche
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('actions')}
             className={`py-2 rounded-lg transition-colors ${activeTab === 'actions' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
           >
-            Pesée / Soin
+            Actions
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('carriere')}
+            className={`py-2 rounded-lg transition-colors ${activeTab === 'carriere' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
+          >
+            Carrière
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('historique')}
             className={`py-2 rounded-lg transition-colors ${activeTab === 'historique' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
           >
-            Historique ({pesees.length + healthRecords.length})
+            Historique
           </button>
         </div>
 
@@ -676,6 +702,115 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   Enregistrer l'allaitement / adoption
                 </button>
               </div>
+            </div>
+          )}
+
+          {activeTab === 'carriere' && (
+            <div className="space-y-3 text-xs">
+              {eweCareer && (
+                <>
+                  <div className="bg-pink-50 border border-pink-200 rounded-xl p-3 space-y-2">
+                    <h3 className="font-extrabold text-pink-900 uppercase">
+                      Carrière reproductive (Cumulé)
+                    </h3>
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="bg-white rounded-lg p-2">
+                        <p className="text-[10px] text-slate-500">Gestations</p>
+                        <p className="text-base font-black text-slate-800">{eweCareer.totals.gestations}</p>
+                      </div>
+                      <div className="bg-white rounded-lg p-2">
+                        <p className="text-[10px] text-slate-500">Mises bas</p>
+                        <p className="text-base font-black text-slate-800">{eweCareer.totals.misesBas}</p>
+                      </div>
+                      <div className="bg-white rounded-lg p-2">
+                        <p className="text-[10px] text-slate-500">Agneaux nés</p>
+                        <p className="text-base font-black text-emerald-700">{eweCareer.totals.agneauxNes}</p>
+                      </div>
+                      <div className="bg-white rounded-lg p-2">
+                        <p className="text-[10px] text-slate-500">Sevrés</p>
+                        <p className="text-base font-black text-emerald-700">{eweCareer.totals.sevres}</p>
+                      </div>
+                      <div className="bg-white rounded-lg p-2">
+                        <p className="text-[10px] text-slate-500">Mort-nés</p>
+                        <p className="text-base font-black text-rose-700">{eweCareer.totals.mortNes}</p>
+                      </div>
+                      <div className="bg-white rounded-lg p-2">
+                        <p className="text-[10px] text-slate-500">Avortements</p>
+                        <p className="text-base font-black text-rose-700">{eweCareer.totals.avortements}</p>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-pink-900 font-semibold">
+                      Prolificité : {eweCareer.kpis.prolificite ?? 'N/D'} • Multiples :{' '}
+                      {eweCareer.kpis.tauxMultiplesPct !== null ? `${eweCareer.kpis.tauxMultiplesPct} %` : 'N/D'} • Intervalle :{' '}
+                      {eweCareer.kpis.intervalleMoyenMisesBasJours !== null
+                        ? `${eweCareer.kpis.intervalleMoyenMisesBasJours} j`
+                        : 'N/D'}
+                    </p>
+                  </div>
+
+                  {eweCareer.annual.length > 0 && (
+                    <div className="space-y-1.5">
+                      <h4 className="font-extrabold text-slate-600 uppercase">Détail par année</h4>
+                      {eweCareer.annual.map(row => (
+                        <div key={row.year} className="bg-slate-50 border border-slate-200 rounded-lg p-2 flex justify-between">
+                          <span className="font-extrabold text-slate-800">{row.year}</span>
+                          <span className="text-slate-600">
+                            {row.gestations} gest. • {row.misesBas} MB • {row.agneauxNes} nés • {row.sevres} sevrés • {row.mortNes} MN • {row.avortements} avort.
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div>
+                    <h4 className="font-extrabold text-slate-600 uppercase mb-1">
+                      Descendants ({eweCareer.descendants.length})
+                    </h4>
+                    {eweCareer.descendants.length === 0 ? (
+                      <p className="text-slate-400">Aucun descendant enregistré.</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {eweCareer.descendants.map(d => (
+                          <div key={d.id} className="flex justify-between bg-white border border-slate-200 rounded-lg p-2">
+                            <span className="font-bold text-slate-800">{getAnimalDisplayTag(d)}</span>
+                            <span className="text-slate-500">
+                              {d.sexe === 'male' ? 'Mâle' : 'Femelle'} • {d.est_mort_ne ? 'Mort-né' : d.statut}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {ramCareer && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+                  <h3 className="font-extrabold text-blue-900 uppercase">
+                    Carrière reproductive du bélier (paternités connues)
+                  </h3>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-white rounded-lg p-2">
+                      <p className="text-[10px] text-slate-500">Brebis associées</p>
+                      <p className="text-base font-black text-slate-800">{ramCareer.brebisAssocieesCount}</p>
+                    </div>
+                    <div className="bg-white rounded-lg p-2">
+                      <p className="text-[10px] text-slate-500">Descendants</p>
+                      <p className="text-base font-black text-blue-800">{ramCareer.descendantsCount}</p>
+                    </div>
+                    <div className="bg-white rounded-lg p-2">
+                      <p className="text-[10px] text-slate-500">Vivants</p>
+                      <p className="text-base font-black text-emerald-700">{ramCareer.descendantsVivantsCount}</p>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-blue-900">
+                    Mâles : {ramCareer.malesCount} • Femelles : {ramCareer.femellesCount} • Multiples : {ramCareer.naissancesMultiplesCount} • Conservés repro : {ramCareer.conservesReproCount}
+                  </p>
+                  <p className="text-[11px] text-blue-900 font-semibold">
+                    Poids moyens descendants — P0 : {ramCareer.avgP0 ?? 'N/D'} kg • P30 : {ramCareer.avgP30 ?? 'N/D'} kg • P90 : {ramCareer.avgP90 ?? 'N/D'} kg
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
