@@ -1,23 +1,52 @@
 // src/birth/BirthDeclarationForm.tsx
 import React, { useState, useEffect, useMemo } from 'react';
-import { db, type Animal } from '../db';
-import { genererChronoAutomatique } from '../utils/chrono';
+import { db, type Animal, type Lot, type MiseBasRecord } from '../db';
 import { useLanguage } from '../context/LanguageContext';
-import { findAnimalByEarTag, getAnimalDisplayTag, normalizeEarTag } from '../utils/earTag';
+import { getAnimalDisplayTag } from '../utils/earTag';
+import { getTodayLocalYmd } from '../utils/gestation';
+import {
+  UNKNOWN_PARENT_CODE,
+  formatGenealogicalMatricule,
+  getParentShortCode,
+  peekNextAnnualSequence
+} from '../utils/genealogy';
+import {
+  registerMultipleBirthAtomic,
+  type NewLambInput
+} from './birthTransaction';
 
 const UNKNOWN_MOTHER_VALUE = '__INCONNUE__';
+const UNKNOWN_FATHER_VALUE = '__INCONNU__';
+const MIN_BREEDING_AGE_DAYS = 180;
 
-const MIN_BREEDING_AGE_DAYS = 180; // 6 mois minimum pour être parent
-
-const isEligibleParent = (a: Animal): boolean => {
-  if (a.statut === 'decede') return false;
+const isEligibleParent = (a: Animal, includeHistorical = false): boolean => {
+  if (a.est_mort_ne) return false;
+  if (!includeHistorical && (a.statut === 'decede' || a.statut === 'vendu')) return false;
   const refDateStr = a.date_naissance || (a.origine === 'naissance' ? a.date_arrivee : undefined);
-  if (!refDateStr) return true; // Adulte acheté sans date de naissance renseignée
+  if (!refDateStr) return true;
   const birth = new Date(refDateStr);
   if (isNaN(birth.getTime())) return true;
   const ageDays = (Date.now() - birth.getTime()) / (1000 * 60 * 60 * 24);
   return ageDays >= MIN_BREEDING_AGE_DAYS;
 };
+
+interface LambDraft {
+  sexe: 'male' | 'femelle' | '';
+  etatNaissance: 'vivant' | 'mort_ne';
+  poidsType: 'mesure_naissance' | 'estime_naissance' | 'mesure_ulterieur' | 'inconnu';
+  poidsKg: string;
+  race: string;
+  observations: string;
+}
+
+const createEmptyLambDraft = (): LambDraft => ({
+  sexe: '',
+  etatNaissance: 'vivant',
+  poidsType: 'mesure_naissance',
+  poidsKg: '',
+  race: '',
+  observations: ''
+});
 
 interface BirthDeclarationFormProps {
   initialMotherId?: string | null;
@@ -30,71 +59,47 @@ export const BirthDeclarationForm = ({
 }: BirthDeclarationFormProps = {}) => {
   const { language, isRtl } = useLanguage();
   const isAr = language === 'ar';
+  const today = getTodayLocalYmd();
 
-  const [idMere, setIdMere] = useState(initialMotherId || '');
-  const [closeMotherGestation, setCloseMotherGestation] = useState(true);
-  const [idPere, setIdPere] = useState('');
-  const [poidsNaissance, setPoidsNaissance] = useState<string>('');
-  const [sexe, setSexe] = useState<'male' | 'femelle' | ''>('');
-  const [brixValue, setBrixValue] = useState<string>('');
-  const [checklist, setChecklist] = useState([false, false, false, false]);
   const [animauxList, setAnimauxList] = useState<Animal[]>([]);
-  const [anneeAgneau, setAnneeAgneau] = useState(new Date().getFullYear().toString().slice(-2));
-  const [wilayaAgneau, setWilayaAgneau] = useState('00');
-  const [chronoAgneau, setChronoAgneau] = useState('00001');
+  const [lotsList, setLotsList] = useState<Lot[]>([]);
+
+  // Partie commune de la mise bas
+  const [dateNaissance, setDateNaissance] = useState(today);
+  const [heureNaissance, setHeureNaissance] = useState('');
+  const [idMere, setIdMere] = useState(initialMotherId || '');
+  const [idPere, setIdPere] = useState(UNKNOWN_FATHER_VALUE);
+  const [motherSearch, setMotherSearch] = useState('');
+  const [fatherSearch, setFatherSearch] = useState('');
+  const [includeHistoricalParents, setIncludeHistoricalParents] = useState(false);
+  const [justificationInconnus, setJustificationInconnus] = useState('');
+  const [origineEntree, setOrigineEntree] = useState<'naissance_exploitation' | 'recueilli_origine_inconnue'>(
+    'naissance_exploitation'
+  );
+  const [closeMotherGestation, setCloseMotherGestation] = useState(true);
+  const [deroulement, setDeroulement] = useState<MiseBasRecord['deroulement']>('normale');
+  const [interventionVet, setInterventionVet] = useState(false);
+  const [brixValue, setBrixValue] = useState('');
+  const [observationsGenerales, setObservationsGenerales] = useState('');
+  const [checklist, setChecklist] = useState([false, false, false, false]);
+
+  // Portée (simple ou multiple)
+  const [litterCount, setLitterCount] = useState<number>(1);
+  const [lambs, setLambs] = useState<LambDraft[]>([createEmptyLambDraft()]);
+  const [nextSeqPreview, setNextSeqPreview] = useState<number>(1);
+
+  const [submissionId, setSubmissionId] = useState(() => `mb-ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const meresList = useMemo(
-    () => animauxList.filter(a => a.sexe === 'femelle' && isEligibleParent(a)),
-    [animauxList]
-  );
-  const selectedMother = useMemo(
-    () => meresList.find(a => a.id === idMere) || null,
-    [meresList, idMere]
-  );
-  const peresList = useMemo(
-    () => animauxList.filter(a => a.sexe === 'male' && isEligibleParent(a)),
-    [animauxList]
-  );
-
-  const colostrumData = useMemo(() => {
-    const poids = parseFloat(poidsNaissance);
-    const brix = parseFloat(brixValue);
-
-    if (isNaN(poids) || poids <= 0 || isNaN(brix) || brix < 0) return null;
-
-    let status = 'Excellent';
-    let isAlert = false;
-    let alertMsg = '';
-
-    if (brix < 22) {
-      status = 'Mauvais';
-      isAlert = true;
-      alertMsg = 'Colostrum de faible qualité. Pensez à utiliser une banque de colostrum ou un substitut.';
-    } else if (brix >= 22 && brix <= 25) {
-      status = 'Moyen (Surveillance)';
-      isAlert = false;
-    } else if (brix > 25 && brix <= 30) {
-      status = 'Bon';
-    }
-
-    const quantiteMl = Math.round(poids * 100);
-    const repas = Math.round(quantiteMl / 3.5);
-
-    return { status, isAlert, alertMsg, quantiteMl, repas, brix };
-  }, [poidsNaissance, brixValue]);
 
   useEffect(() => {
     const loadInitial = async () => {
-      const [animaux, nextChrono] = await Promise.all([
-        db.animals.toArray(),
-        genererChronoAutomatique(anneeAgneau, '00')
-      ]);
+      const [animaux, lots] = await Promise.all([db.animals.toArray(), db.lots.toArray()]);
       setAnimauxList(animaux);
-      setChronoAgneau(nextChrono);
+      setLotsList(lots);
     };
-    loadInitial();
-  }, [anneeAgneau]);
+    void loadInitial();
+  }, []);
 
   useEffect(() => {
     if (initialMotherId) {
@@ -104,133 +109,189 @@ export const BirthDeclarationForm = ({
     }
   }, [initialMotherId, onConsumeInitialMother]);
 
-  const handleWilayaAgneauChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setWilayaAgneau(val);
-    if (val.length === 2) {
-      const nouveauChrono = await genererChronoAutomatique(anneeAgneau, val);
-      setChronoAgneau(nouveauChrono);
-    } else {
-      setChronoAgneau('00000');
+  const animalLotMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const l of lotsList) {
+      for (const aid of l.animal_ids) m.set(aid, l.nom);
     }
+    return m;
+  }, [lotsList]);
+
+  const meresList = useMemo(() => {
+    const q = motherSearch.trim().toLowerCase();
+    return animauxList.filter(a => {
+      if (a.sexe !== 'femelle') return false;
+      if (!isEligibleParent(a, includeHistoricalParents)) return false;
+      if (!q) return true;
+      return (
+        getAnimalDisplayTag(a).toLowerCase().includes(q) ||
+        a.id.toLowerCase().includes(q) ||
+        (a.numero_court || '').includes(q)
+      );
+    });
+  }, [animauxList, motherSearch, includeHistoricalParents]);
+
+  const peresList = useMemo(() => {
+    const q = fatherSearch.trim().toLowerCase();
+    return animauxList.filter(a => {
+      if (a.sexe !== 'male') return false;
+      if (!isEligibleParent(a, includeHistoricalParents)) return false;
+      if (!q) return true;
+      return (
+        getAnimalDisplayTag(a).toLowerCase().includes(q) ||
+        a.id.toLowerCase().includes(q) ||
+        (a.numero_court || '').includes(q)
+      );
+    });
+  }, [animauxList, fatherSearch, includeHistoricalParents]);
+
+  const selectedMother = useMemo(
+    () => animauxList.find(a => a.id === idMere) || null,
+    [animauxList, idMere]
+  );
+  const selectedFather = useMemo(
+    () => animauxList.find(a => a.id === idPere) || null,
+    [animauxList, idPere]
+  );
+
+  // Recalculer l'aperçu du compteur séquentiel annuel
+  useEffect(() => {
+    const year2 = (dateNaissance || today).slice(2, 4);
+    const motherKey =
+      idMere && idMere !== UNKNOWN_MOTHER_VALUE ? idMere : undefined;
+    void peekNextAnnualSequence(motherKey, year2).then(setNextSeqPreview);
+  }, [idMere, dateNaissance, today, animauxList.length]);
+
+  const handleLitterCountChange = (count: number) => {
+    const clamped = Math.max(1, Math.min(10, count));
+    setLitterCount(clamped);
+    setLambs(prev => {
+      if (prev.length === clamped) return prev;
+      if (prev.length < clamped) {
+        return [...prev, ...Array.from({ length: clamped - prev.length }, createEmptyLambDraft)];
+      }
+      return prev.slice(0, clamped);
+    });
   };
 
-  const handleCheck = (index: number) => {
-    const newChecklist = [...checklist];
-    newChecklist[index] = !newChecklist[index];
-    setChecklist(newChecklist);
+  const updateLamb = (idx: number, patch: Partial<LambDraft>) => {
+    setLambs(prev => prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
   };
+
+  const previewMatricules = useMemo(() => {
+    const year2 = (dateNaissance || today).slice(2, 4);
+    const mCode =
+      idMere && idMere !== UNKNOWN_MOTHER_VALUE && selectedMother
+        ? getParentShortCode(selectedMother)
+        : UNKNOWN_PARENT_CODE;
+    const pCode =
+      idPere && idPere !== UNKNOWN_FATHER_VALUE && selectedFather
+        ? getParentShortCode(selectedFather)
+        : UNKNOWN_PARENT_CODE;
+    try {
+      return lambs.map((_, i) =>
+        formatGenealogicalMatricule({
+          birthYearTwoDigits: year2,
+          motherShortCode: mCode,
+          fatherShortCode: pCode,
+          sequenceNumber: nextSeqPreview + i,
+          litterSize: lambs.length
+        })
+      );
+    } catch {
+      return lambs.map(() => 'Erreur compteur (>99)');
+    }
+  }, [dateNaissance, today, idMere, idPere, selectedMother, selectedFather, lambs, nextSeqPreview]);
+
+  const bothParentsUnknown =
+    idMere === UNKNOWN_MOTHER_VALUE && idPere === UNKNOWN_FATHER_VALUE;
+
+  const colostrumBrix = useMemo(() => {
+    const brix = parseFloat(brixValue);
+    if (isNaN(brix) || brix < 0) return null;
+    if (brix < 22) return { status: 'Mauvais (banque de colostrum conseillée)', isAlert: true, brix };
+    if (brix <= 25) return { status: 'Moyen (Surveillance)', isAlert: false, brix };
+    if (brix <= 30) return { status: 'Bon', isAlert: false, brix };
+    return { status: 'Excellent', isAlert: false, brix };
+  }, [brixValue]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg(null);
 
     if (!idMere) {
-      setErrorMsg(
-        isAr
-          ? 'يرجى اختيار الأم أو تحديد "أم غير معروفة".'
-          : 'Veuillez sélectionner la mère ou choisir « Mère inconnue ».'
-      );
+      setErrorMsg('Veuillez sélectionner la mère ou choisir « Mère inconnue ».');
       return;
     }
 
-    const poidsNum = parseFloat(poidsNaissance);
-    if (isNaN(poidsNum) || poidsNum <= 0) {
-      setErrorMsg(
-        isAr
-          ? 'يجب أن يكون وزن الولادة أكبر من 0 كغ.'
-          : 'Le poids de naissance doit être strictement supérieur à 0 kg.'
-      );
-      return;
-    }
-
-    if (!colostrumData) {
-      setErrorMsg(
-        isAr
-          ? 'يرجى إدخال قيمة Brix صالحة (0 أو أكثر).'
-          : 'Veuillez saisir un score Brix valide (0 ou plus).'
-      );
-      return;
-    }
-
-    if (!sexe) {
-      setErrorMsg(isAr ? 'يرجى تحديد جنس الحمل.' : "Veuillez sélectionner le sexe de l'agneau.");
-      return;
-    }
-
-    const cleanChrono = chronoAgneau.trim();
-    if (!cleanChrono) {
-      setErrorMsg(isAr ? 'يرجى إدخال الرقم التسلسلي.' : 'Veuillez saisir le numéro séquentiel.');
-      return;
-    }
-
-    const idAgneau = normalizeEarTag(`${anneeAgneau.trim()}-${wilayaAgneau.trim()}-${cleanChrono}`);
-    const existant = await findAnimalByEarTag(idAgneau);
-    if (existant) {
-      setErrorMsg(
-        isAr
-          ? `الرقم التسلسلي ${idAgneau} موجود بالفعل في القطيع.`
-          : `Le numéro de boucle ${idAgneau} existe déjà dans le troupeau.`
-      );
-      return;
-    }
-    const isUnknownMother = idMere === UNKNOWN_MOTHER_VALUE;
-    const nowIso = new Date().toISOString();
-
-    try {
-      await db.animals.add({
-        id: idAgneau,
-        origine: 'naissance',
-        date_naissance: nowIso,
-        id_mere: isUnknownMother ? 'Inconnue' : idMere,
-        id_pere: idPere || undefined,
-        race: 'Né sur place',
-        sexe: sexe as 'male' | 'femelle',
-        poids_initial: poidsNum,
-        date_arrivee: nowIso,
-        brix_mere: colostrumData.brix,
-        statut: 'stock',
-        etat_sante: 'sain',
-        date_creation: nowIso
-      });
-
-      await db.pesees.add({
-        animal_id: idAgneau,
-        date_pesee: nowIso,
-        poids: poidsNum,
-        type_pesee: 'P0'
-      });
-
-      if (!isUnknownMother) {
-        const mere = await db.animals.get(idMere);
-        if (mere) {
-          const motherPatch: Partial<Animal> = { brix_mere: colostrumData.brix };
-          if (mere.est_gestante && closeMotherGestation) {
-            motherPatch.est_gestante = false;
-            motherPatch.mois_gestation = undefined;
-            motherPatch.date_constat_gestation = undefined;
-            motherPatch.date_agnelage_prevue = undefined;
-          }
-          await db.animals.update(idMere, motherPatch);
-        }
+    const preparedLambs: NewLambInput[] = [];
+    for (let i = 0; i < lambs.length; i++) {
+      const l = lambs[i];
+      if (l.sexe !== 'male' && l.sexe !== 'femelle') {
+        setErrorMsg(`Veuillez sélectionner le sexe de l'agneau #${i + 1}.`);
+        return;
       }
+      const w = l.poidsType === 'inconnu' ? undefined : parseFloat(l.poidsKg);
+      if (l.poidsType !== 'inconnu' && (w === undefined || isNaN(w) || w <= 0)) {
+        setErrorMsg(`Veuillez saisir un poids valide (> 0 kg) pour l'agneau #${i + 1} ou choisir « Poids inconnu ».`);
+        return;
+      }
+      preparedLambs.push({
+        sexe: l.sexe,
+        etatNaissance: l.etatNaissance,
+        poidsType: l.poidsType,
+        poidsKg: w,
+        race: l.race.trim() || undefined,
+        observations: l.observations.trim() || undefined
+      });
+    }
 
-      alert(`Agneau ${idAgneau} et sa pesée P0 sauvegardés dans la base !`);
+    setIsSubmitting(true);
+    try {
+      const result = await registerMultipleBirthAtomic({
+        miseBasId: submissionId,
+        dateNaissance,
+        heureNaissance: heureNaissance || undefined,
+        motherId: idMere === UNKNOWN_MOTHER_VALUE ? undefined : idMere,
+        fatherId: idPere === UNKNOWN_FATHER_VALUE ? undefined : idPere,
+        justificationParentsInconnus: bothParentsUnknown ? justificationInconnus : undefined,
+        origineEntree: bothParentsUnknown ? origineEntree : 'naissance_exploitation',
+        deroulement,
+        interventionVet,
+        observationsGenerales: observationsGenerales || undefined,
+        brixMere: colostrumBrix ? colostrumBrix.brix : undefined,
+        closeMotherGestation,
+        lambs: preparedLambs
+      });
 
-      const nextYear = new Date().getFullYear().toString().slice(-2);
-      const nextChrono = await genererChronoAutomatique(nextYear, '00');
+      const mats = result.createdLambs.map(l => l.matricule_genealogique || l.id).join(', ');
+      alert(
+        `Mise bas enregistrée !\n` +
+          `• ${result.createdLambs.length} agneau(x) : ${result.livingCount} vivant(s), ${result.stillbornCount} mort-né(s)\n` +
+          `• Matricule(s) : ${mats}`
+      );
+
+      // Réinitialiser le formulaire et générer un nouvel ID d'idempotence
+      const refreshedAnimals = await db.animals.toArray();
+      setAnimauxList(refreshedAnimals);
+      setSubmissionId(`mb-ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
+      setDateNaissance(today);
+      setHeureNaissance('');
       setIdMere('');
-      setIdPere('');
-      setPoidsNaissance('');
+      setIdPere(UNKNOWN_FATHER_VALUE);
+      setJustificationInconnus('');
+      setLitterCount(1);
+      setLambs([createEmptyLambDraft()]);
       setBrixValue('');
-      setAnneeAgneau(nextYear);
-      setWilayaAgneau('00');
-      setChronoAgneau(nextChrono);
+      setObservationsGenerales('');
+      setInterventionVet(false);
+      setDeroulement('normale');
       setChecklist([false, false, false, false]);
-      setSexe('');
-    } catch (error) {
-      console.error('Erreur de sauvegarde :', error);
-      setErrorMsg('Erreur lors de la sauvegarde (vérifiez que ce matricule n\'existe pas déjà).');
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Erreur lors de l'enregistrement de la naissance.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -242,17 +303,13 @@ export const BirthDeclarationForm = ({
   ];
 
   return (
-    <div className="bg-gray-50 min-h-screen pb-8 overflow-x-hidden">
-      <header
-        className={`bg-[#2C5E43] text-white p-4 sticky top-0 z-10 shadow-md ${
-          isRtl ? 'pr-14' : 'pl-14'
-        }`}
-      >
+    <div className="bg-gray-50 min-h-screen pb-10 overflow-x-hidden">
+      <header className={`bg-[#2C5E43] text-white p-4 sticky top-0 z-10 shadow-md ${isRtl ? 'pr-14' : 'pl-14'}`}>
         <h1 className="text-lg font-bold">
-          {isAr ? 'بروتوكول الولادة' : 'Protocole Agnelage'}
+          {isAr ? 'بروتوكول الولادة' : 'Protocole Agnelage & Naissances'}
         </h1>
         <p className="text-xs text-green-200">
-          {isAr ? 'تصريح بولادة جديدة' : 'Déclaration de naissance'}
+          {isAr ? 'تصريح بولادة مفردة أو متعددة' : 'Déclaration simple ou multiple • Matricule généalogique'}
         </p>
       </header>
 
@@ -263,234 +320,367 @@ export const BirthDeclarationForm = ({
           </div>
         )}
 
-        {/* SECTION PARENTÉ */}
-        <div className="bg-white p-4 rounded-xl shadow-sm space-y-4">
+        {/* 1. Date & Heure réelles de naissance */}
+        <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
           <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-            Parenté & Identification Agneau
+            1. Date réelle de mise bas
           </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                Date réelle de naissance *
+              </label>
+              <input
+                type="date"
+                required
+                max={today}
+                value={dateNaissance}
+                onChange={e => setDateNaissance(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                Heure de naissance (facultative)
+              </label>
+              <input
+                type="time"
+                value={heureNaissance}
+                onChange={e => setHeureNaissance(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 2. Identification de la mère et du père */}
+        <div className="bg-white p-4 rounded-xl shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
+              2. Parenté & Filiation
+            </h2>
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeHistoricalParents}
+                onChange={e => setIncludeHistoricalParents(e.target.checked)}
+                className="rounded"
+              />
+              Inclure parents vendus / décédés
+            </label>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="min-w-0">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Mère *</label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">Mère *</label>
+              <input
+                type="text"
+                value={motherSearch}
+                onChange={e => setMotherSearch(e.target.value)}
+                placeholder="Rechercher par boucle ou matricule..."
+                className="w-full border border-gray-200 bg-gray-50 rounded-lg px-2.5 py-1.5 text-xs"
+              />
               <select
                 required
                 value={idMere}
                 onChange={e => setIdMere(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg p-3 bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
               >
                 <option value="">Sélectionner la mère</option>
-                <option value={UNKNOWN_MOTHER_VALUE}>Mère inconnue</option>
-                {meresList.map(a => (
-                  <option key={a.id} value={a.id}>
-                    {getAnimalDisplayTag(a)} ({a.race || 'Race N/C'}){a.est_gestante ? ' • Gestante' : ''}
-                  </option>
-                ))}
+                {meresList.map(a => {
+                  const lotNom = animalLotMap.get(a.id);
+                  return (
+                    <option key={a.id} value={a.id}>
+                      {getAnimalDisplayTag(a)} ({a.race || 'N/C'})
+                      {lotNom ? ` · ${lotNom}` : ''}
+                      {a.est_gestante ? ' · Gestante' : ''}
+                    </option>
+                  );
+                })}
+                <option value={UNKNOWN_MOTHER_VALUE}>Mère inconnue (cas exceptionnel)</option>
               </select>
-              {selectedMother?.est_gestante && (
-                <label className="mt-2 flex items-center gap-2 bg-pink-50 border border-pink-200 rounded-lg p-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={closeMotherGestation}
-                    onChange={e => setCloseMotherGestation(e.target.checked)}
-                    className="w-4 h-4 text-[#2C5E43] rounded"
-                  />
-                  <span className="text-xs font-semibold text-pink-900">
-                    Clôturer le suivi de gestation de cette mère (agnelage effectué)
-                  </span>
-                </label>
+
+              {selectedMother && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-[11px] text-emerald-900 space-y-1">
+                  <p className="font-bold">
+                    Brebis {getAnimalDisplayTag(selectedMother)} • Lot : {animalLotMap.get(selectedMother.id) || 'Réserve'}
+                  </p>
+                  {selectedMother.est_gestante && (
+                    <label className="flex items-center gap-2 cursor-pointer pt-1">
+                      <input
+                        type="checkbox"
+                        checked={closeMotherGestation}
+                        onChange={e => setCloseMotherGestation(e.target.checked)}
+                        className="w-4 h-4 text-[#2C5E43] rounded"
+                      />
+                      <span className="font-semibold text-pink-900">
+                        Clôturer le suivi de gestation (agnelage effectué)
+                      </span>
+                    </label>
+                  )}
+                </div>
               )}
             </div>
-            <div className="min-w-0">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Père</label>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">Père</label>
+              <input
+                type="text"
+                value={fatherSearch}
+                onChange={e => setFatherSearch(e.target.value)}
+                placeholder="Rechercher bélier par boucle..."
+                className="w-full border border-gray-200 bg-gray-50 rounded-lg px-2.5 py-1.5 text-xs"
+              />
               <select
                 value={idPere}
                 onChange={e => setIdPere(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg p-3 bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
               >
-                <option value="">Sélectionner le père (optionnel)</option>
+                <option value={UNKNOWN_FATHER_VALUE}>Père inconnu (code 0)</option>
                 {peresList.map(a => (
                   <option key={a.id} value={a.id}>
-                    {getAnimalDisplayTag(a)} ({a.race || 'Race N/C'})
+                    {getAnimalDisplayTag(a)} ({a.race || 'N/C'})
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Matricule de l'Agneau
-            </label>
-            <div className="flex items-center gap-1.5 min-w-0">
+          {bothParentsUnknown && (
+            <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2">
+              <p className="text-xs font-extrabold text-amber-900">
+                ⚠️ Procédure exceptionnelle : les deux parents sont inconnus
+              </p>
+              <select
+                value={origineEntree}
+                onChange={e => setOrigineEntree(e.target.value as any)}
+                className="w-full border border-amber-300 bg-white rounded-lg p-2 text-xs font-bold"
+              >
+                <option value="naissance_exploitation">Naissance dans l'exploitation (confusion / sans identification)</option>
+                <option value="recueilli_origine_inconnue">Entrée d'un animal recueilli d'origine inconnue</option>
+              </select>
               <input
                 type="text"
-                maxLength={2}
-                value={anneeAgneau}
-                onChange={e => setAnneeAgneau(e.target.value)}
-                className="w-14 flex-shrink-0 text-center border border-gray-300 rounded-lg p-2.5 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
-              />
-              <span className="text-gray-500 font-bold">-</span>
-              <input
-                type="text"
-                maxLength={2}
-                value={wilayaAgneau}
-                onChange={handleWilayaAgneauChange}
-                className="w-14 flex-shrink-0 text-center border border-gray-300 rounded-lg p-2.5 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
-                placeholder="00"
-              />
-              <span className="text-gray-500 font-bold">-</span>
-              <input
-                type="text"
-                required
-                value={chronoAgneau}
-                onChange={e => setChronoAgneau(e.target.value)}
-                placeholder="00001"
-                className="flex-1 min-w-0 text-center border border-gray-300 bg-white rounded-lg p-2.5 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-[#2C5E43]"
+                required={bothParentsUnknown}
+                value={justificationInconnus}
+                onChange={e => setJustificationInconnus(e.target.value)}
+                placeholder="Justification obligatoire (ex: agneau retrouvé sans boucle, confusion de mise bas...)"
+                className="w-full border border-amber-300 bg-white rounded-lg p-2 text-xs"
               />
             </div>
-            <p className="text-[10px] text-gray-400 mt-1">
-              Laisser 00 pour la Wilaya si l'agneau est né sur l'exploitation • Numéro séquentiel modifiable
-            </p>
-          </div>
+          )}
         </div>
 
-        {/* SECTION NÉONATALE */}
+        {/* 3. Taille de la portée & Fiches individuelles */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-4">
           <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-            Données Néonatales
+            3. Portée (Simple ou Multiple)
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="min-w-0">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Poids Naissance (kg) *
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                min="0.1"
-                required
-                value={poidsNaissance}
-                onChange={e => setPoidsNaissance(e.target.value)}
-                className="w-full border-2 border-[#2C5E43] rounded-lg p-3 font-bold text-lg text-center outline-none"
-                placeholder="0.0"
-              />
-            </div>
-            <div className="min-w-0">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Test Brix (Chiffre) *
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                required
-                value={brixValue}
-                onChange={e => setBrixValue(e.target.value)}
-                className="w-full border-2 border-gray-300 rounded-lg p-3 font-bold text-lg text-center outline-none focus:ring-2 focus:ring-[#2C5E43]"
-                placeholder="0.0"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Sexe de l'agneau *
-            </label>
-            <div className="flex gap-6 mt-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="sexeNaissance"
-                  value="male"
-                  checked={sexe === 'male'}
-                  onChange={() => setSexe('male')}
-                  className="w-4 h-4 text-[#2C5E43] focus:ring-[#2C5E43] border-gray-300"
-                  required
-                />
-                <span className="text-sm font-medium text-gray-700">Mâle</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="sexeNaissance"
-                  value="femelle"
-                  checked={sexe === 'femelle'}
-                  onChange={() => setSexe('femelle')}
-                  className="w-4 h-4 text-[#2C5E43] focus:ring-[#2C5E43] border-gray-300"
-                  required
-                />
-                <span className="text-sm font-medium text-gray-700">Femelle</span>
-              </label>
-            </div>
-          </div>
-
-          {colostrumData?.isAlert && (
-            <div className="bg-red-100 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg animate-pulse">
-              <p className="font-extrabold text-sm">⚠️ ALERTE COLOSTRUM</p>
-              <p className="text-xs mt-1">{colostrumData.alertMsg}</p>
-            </div>
-          )}
-
-          {colostrumData && !colostrumData.isAlert && (
-            <div className="bg-green-50 border border-green-200 text-green-800 p-4 rounded-lg">
-              <p className="font-bold text-sm text-green-700 mb-1">
-                Qualité : {colostrumData.status}
-              </p>
-            </div>
-          )}
-
-          {colostrumData && (
-            <div className="bg-[#2C5E43] text-white p-4 rounded-xl shadow-lg mt-2">
-              <p className="text-green-200 text-xs font-bold mb-2">
-                QUANTITÉ MINIMALE À DISTRIBUER
-              </p>
-              <p className="text-3xl font-black">
-                {colostrumData.quantiteMl} <span className="text-base font-normal">ml</span>
-              </p>
-              <p className="text-green-200 text-xs mt-1">
-                À diviser en 3 ou 4 repas d'environ {colostrumData.repas} ml
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* CHECK-LIST SANTÉ */}
-        <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
-          <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-            Gestes Sanitaires Immédiats
-          </h2>
-
-          {gestes.map((geste, index) => (
-            <label
-              key={index}
-              className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                checklist[index] ? 'bg-green-50 border-green-300' : 'bg-gray-50 border-gray-200'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={checklist[index]}
-                onChange={() => handleCheck(index)}
-                className="mt-1 w-5 h-5 flex-shrink-0 text-[#2C5E43] rounded focus:ring-[#2C5E43]"
-              />
-              <span
-                className={`text-sm ${
-                  checklist[index] ? 'text-green-800 line-through' : 'text-gray-700'
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-xs font-bold">
+            {[
+              { n: 1, label: 'Simple (1)' },
+              { n: 2, label: 'Jumeaux (2)' },
+              { n: 3, label: 'Triplés (3)' },
+              { n: 4, label: 'Quadruplés (4)' },
+              { n: 5, label: 'Quintuplés (5)' }
+            ].map(opt => (
+              <button
+                key={opt.n}
+                type="button"
+                onClick={() => handleLitterCountChange(opt.n)}
+                className={`py-2 px-2 rounded-lg border transition-colors ${
+                  litterCount === opt.n
+                    ? 'bg-[#2C5E43] text-white border-[#2C5E43]'
+                    : 'bg-white text-slate-700 border-gray-200'
                 }`}
               >
-                {geste}
-              </span>
-            </label>
-          ))}
+                {opt.label}
+              </button>
+            ))}
+            <input
+              type="number"
+              min="1"
+              max="10"
+              value={litterCount}
+              onChange={e => handleLitterCountChange(parseInt(e.target.value, 10) || 1)}
+              className="border border-gray-300 rounded-lg p-2 text-center font-bold"
+              title="Autre nombre"
+            />
+          </div>
+
+          <div className="space-y-3">
+            {lambs.map((lamb, idx) => (
+              <div key={idx} className="border border-gray-200 bg-gray-50/70 rounded-xl p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-800">
+                    Agneau #{idx + 1}
+                  </span>
+                  <span className="text-xs font-mono font-extrabold bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-full">
+                    {previewMatricules[idx]}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 mb-1">Sexe *</label>
+                    <select
+                      required
+                      value={lamb.sexe}
+                      onChange={e => updateLamb(idx, { sexe: e.target.value as any })}
+                      className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-bold"
+                    >
+                      <option value="">Choisir...</option>
+                      <option value="male">Mâle</option>
+                      <option value="femelle">Femelle</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 mb-1">État à la naissance *</label>
+                    <select
+                      value={lamb.etatNaissance}
+                      onChange={e => updateLamb(idx, { etatNaissance: e.target.value as any })}
+                      className={`w-full border rounded-lg p-2 text-xs font-bold ${
+                        lamb.etatNaissance === 'mort_ne'
+                          ? 'border-red-300 bg-red-50 text-red-800'
+                          : 'border-gray-300 bg-white text-emerald-800'
+                      }`}
+                    >
+                      <option value="vivant">Vivant</option>
+                      <option value="mort_ne">Mort-né (historique sans stock)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 mb-1">Type de poids</label>
+                    <select
+                      value={lamb.poidsType}
+                      onChange={e => updateLamb(idx, { poidsType: e.target.value as any })}
+                      className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold"
+                    >
+                      <option value="mesure_naissance">Mesuré à la naissance</option>
+                      <option value="estime_naissance">Estimé à la naissance</option>
+                      <option value="mesure_ulterieur">Mesuré ultérieurement</option>
+                      <option value="inconnu">Poids inconnu</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 mb-1">
+                      Poids (kg) {lamb.poidsType !== 'inconnu' ? '*' : ''}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      disabled={lamb.poidsType === 'inconnu'}
+                      required={lamb.poidsType !== 'inconnu'}
+                      value={lamb.poidsKg}
+                      onChange={e => updateLamb(idx, { poidsKg: e.target.value })}
+                      placeholder={lamb.poidsType === 'inconnu' ? 'Inconnu' : 'Ex: 3.5'}
+                      className="w-full border border-gray-300 bg-white disabled:bg-gray-100 rounded-lg p-2 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  value={lamb.observations}
+                  onChange={e => updateLamb(idx, { observations: e.target.value })}
+                  placeholder={`Observations pour l'agneau #${idx + 1} (optionnel)`}
+                  className="w-full border border-gray-200 bg-white rounded-lg p-2 text-xs"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 4. Déroulement, Colostrum & Gestes */}
+        <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
+          <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
+            4. Déroulement & Colostrum (facultatif)
+          </h2>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Déroulement</label>
+              <select
+                value={deroulement}
+                onChange={e => setDeroulement(e.target.value as any)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-bold bg-white"
+              >
+                <option value="normale">Mise bas normale</option>
+                <option value="assistee">Assistée par l'éleveur</option>
+                <option value="dystocie">Difficile (dystocie)</option>
+                <option value="cesarienne">Césarienne</option>
+                <option value="autre">Autre</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Score Brix (%)</label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="50"
+                value={brixValue}
+                onChange={e => setBrixValue(e.target.value)}
+                placeholder="Ex: 26"
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-bold"
+              />
+            </div>
+          </div>
+
+          {colostrumBrix && (
+            <p className={`text-xs font-bold p-2 rounded-lg ${colostrumBrix.isAlert ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
+              Colostrum Brix {colostrumBrix.brix}% : {colostrumBrix.status}
+            </p>
+          )}
+
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={interventionVet}
+              onChange={e => setInterventionVet(e.target.checked)}
+              className="w-4 h-4 text-[#2C5E43] rounded"
+            />
+            Intervention du vétérinaire lors de la mise bas
+          </label>
+
+          <textarea
+            rows={2}
+            value={observationsGenerales}
+            onChange={e => setObservationsGenerales(e.target.value)}
+            placeholder="Observations générales sur la mise bas..."
+            className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+          />
+
+          <div className="pt-1 space-y-1.5">
+            <p className="text-[11px] font-bold text-gray-500 uppercase">Gestes d'urgence néonatale</p>
+            {gestes.map((g, i) => (
+              <label key={i} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={checklist[i]}
+                  onChange={() =>
+                    setChecklist(prev => prev.map((v, idx) => (idx === i ? !v : v)))
+                  }
+                  className="w-4 h-4 text-[#2C5E43] rounded"
+                />
+                <span>{g}</span>
+              </label>
+            ))}
+          </div>
         </div>
 
         <button
           type="submit"
-          disabled={!checklist.every(c => c) || !colostrumData || !idMere}
-          className="w-full bg-[#2C5E43] hover:bg-[#245035] disabled:bg-gray-400 active:bg-[#1a3b28] text-white font-bold py-4 rounded-xl shadow-lg active:scale-[0.98] transition-all"
+          disabled={isSubmitting}
+          className="w-full bg-[#2C5E43] hover:bg-[#245035] disabled:bg-gray-300 text-white font-bold py-4 rounded-xl shadow-md transition-colors"
         >
-          Valider et Programmer Alerte T+35h
+          {isSubmitting
+            ? 'Enregistrement atomique en cours...'
+            : `Enregistrer la mise bas (${litterCount} agneau${litterCount > 1 ? 'x' : ''})`}
         </button>
       </form>
     </div>
