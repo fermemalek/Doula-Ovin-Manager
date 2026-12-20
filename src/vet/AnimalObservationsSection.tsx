@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/vet/AnimalObservationsSection.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { Camera, Plus, Trash2, CheckCircle2, X, Eye, RotateCcw } from 'lucide-react';
@@ -73,7 +74,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
 
   const handleDelete = async (id?: number) => {
     if (!id) return;
-    if (!window.confirm('Supprimer cette remarque ?')) return;
+    if (!window.confirm(uiText('Supprimer cette remarque ?'))) return;
     await db.vet_observations.delete(id);
     await loadObservations();
   };
@@ -83,7 +84,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-2">
           <Eye className="w-4 h-4 text-[#2C5E43]" />
-          Remarques & Photos pour le Vétérinaire
+          {uiText("Remarques & Photos pour le Vétérinaire")}
         </h2>
         <button
           type="button"
@@ -91,7 +92,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
           className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#2C5E43] text-white hover:bg-[#245035] flex items-center gap-1 flex-shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
-          Ajouter
+          {uiText("Ajouter")}
         </button>
       </div>
 
@@ -105,13 +106,13 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
             rows={2}
             value={remarque}
             onChange={e => setRemarque(e.target.value)}
-            placeholder="Remarque à montrer au vétérinaire lors de sa visite (symptôme, plaie, boiterie...)"
+            placeholder={uiText("Remarque à montrer au vétérinaire lors de sa visite (symptôme, plaie, boiterie...)")}
             className="w-full border border-slate-300 bg-white rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
           />
 
           {photo ? (
             <div className="relative rounded-xl overflow-hidden border border-slate-200">
-              <img src={photo} alt="Aperçu" className="w-full max-h-40 object-cover" />
+              <img src={photo} alt={uiText("Aperçu")} className="w-full max-h-40 object-cover" />
               <button
                 type="button"
                 onClick={() => setPhoto(undefined)}
@@ -124,7 +125,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
             <label className="w-full border border-dashed border-slate-300 bg-white rounded-xl p-3 flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50 text-xs font-bold text-slate-600">
               <Camera className="w-4 h-4 text-[#2C5E43]" />
               <span>
-                {photoLoading ? 'Traitement...' : 'Joindre une photo (optionnel)'}
+                {photoLoading ? uiText('Traitement...') : uiText('Joindre une photo (optionnel)')}
               </span>
               <input
                 type="file"
@@ -146,14 +147,14 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
               }}
               className="py-2 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs"
             >
-              Annuler
+              {uiText("Annuler")}
             </button>
             <button
               type="submit"
               disabled={photoLoading}
               className="py-2 rounded-xl bg-[#2C5E43] text-white font-bold text-xs hover:bg-[#245035]"
             >
-              Enregistrer
+              {uiText("Enregistrer")}
             </button>
           </div>
         </form>
@@ -161,7 +162,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
 
       {observations.length === 0 ? (
         <p className="text-xs text-slate-400 text-center py-3">
-          Aucune remarque enregistrée pour le vétérinaire sur cette fiche.
+          {uiText("Aucune remarque enregistrée pour le vétérinaire sur cette fiche.")}
         </p>
       ) : (
         <div className="space-y-2.5">
@@ -185,7 +186,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
                           : 'bg-amber-100 text-amber-800'
                       }`}
                     >
-                      {obs.transmis_vet ? 'Vu par le vétérinaire' : 'À montrer au vétérinaire'}
+                      {obs.transmis_vet ? uiText('Vu par le vétérinaire') : uiText('À montrer au vétérinaire')}
                     </span>
                     <span className="text-[10px] text-slate-400">
                       {d.toLocaleDateString('fr-FR')}
@@ -195,7 +196,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
                     type="button"
                     onClick={() => handleDelete(obs.id)}
                     className="text-slate-400 hover:text-red-600 p-0.5"
-                    aria-label="Supprimer"
+                    aria-label={uiText("Supprimer")}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -211,7 +212,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
                   >
                     <img
                       src={obs.photo}
-                      alt="Photo observation"
+                      alt={uiText("Photo observation")}
                       className="w-full max-h-40 object-cover"
                     />
                   </button>
@@ -225,11 +226,11 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
                   >
                     {obs.transmis_vet ? (
                       <>
-                        <RotateCcw className="w-3 h-3" /> Remettre à montrer
+                        <RotateCcw className="w-3 h-3" /> {uiText("Remettre à montrer")}
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="w-3 h-3" /> Marquer vu par le vétérinaire
+                        <CheckCircle2 className="w-3 h-3" /> {uiText("Marquer vu par le vétérinaire")}
                       </>
                     )}
                   </button>
@@ -254,7 +255,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
           </button>
           <img
             src={zoomPhoto}
-            alt="Zoom"
+            alt={uiText("Zoom")}
             className="max-w-full max-h-[85vh] rounded-xl object-contain"
           />
         </div>

@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import {scaleMix} from './scale';
 import {useLanguage} from '../context/LanguageContext';
 // src/nutrition/FormulaFactory.tsx
@@ -334,16 +335,16 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
 
   return (
     <div className="bg-gray-50 min-h-screen pb-8">
-      <header className="bg-white border-b border-gray-200 p-4 sticky top-0 z-10 flex justify-between items-center">
+      <header className="bg-white border-b border-gray-200 p-4 ps-14 sticky top-0 z-10 flex flex-wrap gap-2 justify-between items-center">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Usine à Formules</h1>
-          <p className="text-sm text-gray-500">Espace Nutritionniste (Concentrés)</p>
+          <h1 className="text-xl font-bold text-gray-800">{uiText("Usine à Formules")}</h1>
+          <p className="text-sm text-gray-500">{uiText("Espace Nutritionniste (Concentrés)")}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => onNavigate('nutrition-lib')} className="bg-gray-800 text-white px-4 py-2 rounded-lg font-bold text-sm active:scale-95 transition-transform">
-            Ingrédients
+            {uiText("Ingrédients")}
           </button>
-          <button onClick={() => setIsCreating(true)} className="bg-[#2C5E43] text-white px-4 py-2 rounded-lg font-bold text-sm active:scale-95 transition-transform">+ Nouvelle Formule</button>
+          <button onClick={() => setIsCreating(true)} className="bg-[#2C5E43] text-white px-4 py-2 rounded-lg font-bold text-sm active:scale-95 transition-transform">{uiText("+ Nouvelle Formule")}</button>
         </div>
       </header>
 
@@ -354,9 +355,9 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
           <div key={f.id} onClick={() => handleEditFormula(f)} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 cursor-pointer active:bg-gray-50 hover:border-gray-200 transition-all space-y-3">
             <div className="flex justify-between items-start">
               <div>
-                <h3 className="font-extrabold text-lg text-slate-800">{f.nom}</h3>
+                <h3 className="font-extrabold text-lg text-slate-800">{uiText(f.nom)}</h3>
                 <span className="text-xs font-bold text-emerald-800">{f.statut_formule?states[f.statut_formule]:(ar?'غير مصنفة':'Non classée')}</span>
-                <p className="text-xs text-gray-500">Mélange de concentré • {f.total_poids_kg} kg • {f.prix_incomplet?'—':f.cout_dzd_kg} DZD/kg</p>
+                <p className="text-xs text-gray-500">{uiText("Mélange de concentré •")} {f.total_poids_kg} {uiText("kg •")} {f.prix_incomplet?'—':f.cout_dzd_kg} {uiText("DZD/kg")}</p>
               </div>
               <button onClick={(e) => { e.stopPropagation(); handleDeleteFormula(f.id!); }} className="text-red-500 hover:text-red-700 p-1">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -368,15 +369,15 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
               <table className="w-full text-[10px] text-left text-gray-500">
                 <thead className="bg-gray-50 text-gray-700 font-bold uppercase text-[8px]">
                   <tr>
-                    <th className="px-2 py-1.5">Ingrédient</th>
-                    <th className="px-2 py-1.5 text-center">Qté (kg)</th>
+                    <th className="px-2 py-1.5">{uiText("Ingrédient")}</th>
+                    <th className="px-2 py-1.5 text-center">{uiText("Qté (kg)")}</th>
                     <th className="px-2 py-1.5 text-center">UFL</th>
                     <th className="px-2 py-1.5 text-center">PDI</th>
                     <th className="px-2 py-1.5 text-center">Ca</th>
                     <th className="px-2 py-1.5 text-center">P</th>
                     <th className="px-2 py-1.5 text-center">MAT%</th>
-                    <th className="px-2 py-1.5 text-center">Amid%</th>
-                    <th className="px-2 py-1.5 text-right">Coût (DZD)</th>
+                    <th className="px-2 py-1.5 text-center">{uiText("Amid%")}</th>
+                    <th className="px-2 py-1.5 text-right">{uiText("Coût (DZD)")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -418,7 +419,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
 
                       return (
                         <tr key={idx} className="bg-white hover:bg-gray-50/50">
-                          <td className="px-2 py-1 font-medium text-gray-900">{nom}</td>
+                          <td className="px-2 py-1 font-medium text-gray-900">{uiText(nom)}</td>
                           <td className="px-2 py-1 text-center font-bold text-slate-800">{ing.quantite_kg}</td>
                           <td className="px-2 py-1 text-center font-medium">
                             <span className="text-slate-800">{uflVal.toFixed(1)}</span>
@@ -437,11 +438,11 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                             <span className="text-[8px] text-gray-400 block font-normal">({p})</span>
                           </td>
                           <td className="px-2 py-1 text-center font-medium">
-                            <span className="text-slate-800">{matVal.toFixed(2)} kg</span>
+                            <span className="text-slate-800">{matVal.toFixed(2)} {uiText("kg")}</span>
                             <span className="text-[8px] text-gray-400 block font-normal">({mat}%)</span>
                           </td>
                           <td className="px-2 py-1 text-center font-medium">
-                            <span className="text-slate-800">{amidonVal.toFixed(2)} kg</span>
+                            <span className="text-slate-800">{amidonVal.toFixed(2)} {uiText("kg")}</span>
                             <span className="text-[8px] text-gray-400 block font-normal">({amidon}%)</span>
                           </td>
                           <td className="px-2 py-1 text-right font-medium">
@@ -457,19 +458,19 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                         {rows}
                         {/* LIGNE DES TOTAUX (SOMME ABSOLUE) */}
                         <tr className="bg-[#2C5E43]/5 font-bold text-[#2C5E43] border-t border-[#2C5E43]/20">
-                          <td className="px-2 py-1 uppercase text-[8px] font-extrabold">Total Mélange (Somme)</td>
+                          <td className="px-2 py-1 uppercase text-[8px] font-extrabold">{uiText("Total Mélange (Somme)")}</td>
                           <td className="px-2 py-1 text-center font-black">{f.total_poids_kg}</td>
                           <td className="px-2 py-1 text-center font-black">{totalUflSum.toFixed(1)}</td>
                           <td className="px-2 py-1 text-center font-black">{Math.round(totalPdiSum)}</td>
                           <td className="px-2 py-1 text-center font-black">{totalCaSum.toFixed(1)}</td>
                           <td className="px-2 py-1 text-center font-black">{totalPSum.toFixed(1)}</td>
-                          <td className="px-2 py-1 text-center font-black">{totalMatSum.toFixed(2)} kg</td>
-                          <td className="px-2 py-1 text-center font-black">{totalAmidonSum.toFixed(2)} kg</td>
-                          <td className="px-2 py-1 text-right font-black">{f.prix_incomplet?'—':totalCoutSum.toFixed(0)} DZD</td>
+                          <td className="px-2 py-1 text-center font-black">{totalMatSum.toFixed(2)} {uiText("kg")}</td>
+                          <td className="px-2 py-1 text-center font-black">{totalAmidonSum.toFixed(2)} {uiText("kg")}</td>
+                          <td className="px-2 py-1 text-right font-black">{f.prix_incomplet?'—':totalCoutSum.toFixed(0)} {uiText("DZD")}</td>
                         </tr>
                         {/* LIGNE DES MOYENNES (TAUX GLOBAL / KG DE RATION) */}
                         <tr className="bg-gray-50 font-bold text-gray-700 border-t border-gray-200">
-                          <td className="px-2 py-1.5 uppercase text-[8px] font-extrabold">Taux Global (/kg MS)</td>
+                          <td className="px-2 py-1.5 uppercase text-[8px] font-extrabold">{uiText("Taux Global (/kg MS)")}</td>
                           <td className="px-2 py-1.5 text-center font-black">-</td>
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{f.ufl_final}</td>
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{f.pdi_final}</td>
@@ -477,7 +478,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{(f.phosphore_final || 0).toFixed(2)}</td>
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{(f.mat_final || 0).toFixed(1)}%</td>
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{(f.amidon_final || 0).toFixed(1)}%</td>
-                          <td className="px-2 py-1.5 text-right font-black text-[#2C5E43]">{f.prix_incomplet?'—':f.cout_dzd_kg} DZD/kg</td>
+                          <td className="px-2 py-1.5 text-right font-black text-[#2C5E43]">{f.prix_incomplet?'—':f.cout_dzd_kg} {uiText("DZD/kg")}</td>
                         </tr>
                       </>
                     );
@@ -495,12 +496,12 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
           <div className="min-h-screen bg-gray-50 p-4 pb-8">
             <header className="bg-white p-4 rounded-xl shadow-sm flex justify-between items-center mb-4">
               <h2 className="text-lg font-bold">{selectedFormulaId ? 'Modifier la Formule' : 'Nouvelle Formule'}</h2>
-              <button onClick={resetForm} className="text-gray-500 font-bold">Annuler</button>
+              <button onClick={resetForm} className="text-gray-500 font-bold">{uiText("Annuler")}</button>
             </header>
 
             <div className="bg-white p-4 rounded-xl shadow-sm mb-4">
-              <label className="block text-sm font-bold text-gray-700 mb-1">Nom de la formule</label>
-              <input type="text" value={nomFormule} onChange={e => setNomFormule(e.target.value)} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Ex: Concentré Finition Agneaux" />
+              <label className="block text-sm font-bold text-gray-700 mb-1">{uiText("Nom de la formule")}</label>
+              <input type="text" value={nomFormule} onChange={e => setNomFormule(e.target.value)} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder={uiText("Ex: Concentré Finition Agneaux")} />
             </div>
 
             <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm space-y-2">
@@ -526,17 +527,17 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
             {/* SÉLECTEUR D'INGRÉDIENTS */}
             <div className="bg-white p-4 rounded-xl shadow-sm mb-4 flex gap-2">
               <select value={selectedIngredientToAdd || ''} onChange={e => setSelectedIngredientToAdd(Number(e.target.value))} className="flex-1 border border-gray-300 rounded-lg p-3 bg-white outline-none">
-                <option value="">Sélectionner un ingrédient...</option>
-                {ingredientsLib.map(i => <option key={i.id} value={i.id}>{i.nom}</option>)}
+                <option value="">{uiText("Sélectionner un ingrédient...")}</option>
+                {ingredientsLib.map(i => <option key={i.id} value={i.id}>{uiText(i.nom)}</option>)}
               </select>
-              <button onClick={addLigne} className="bg-gray-200 px-4 rounded-lg font-bold active:bg-gray-300">Ajouter</button>
+              <button onClick={addLigne} className="bg-gray-200 px-4 rounded-lg font-bold active:bg-gray-300">{uiText("Ajouter")}</button>
             </div>
 
             {/* TABLEAU DES QUANTITÉS */}
             <div className="bg-white rounded-xl shadow-sm overflow-hidden mb-4 p-3 space-y-4">
-              <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2">Ingrédients & Quantités</h3>
+              <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2">{uiText("Ingrédients & Quantités")}</h3>
               {lignes.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-4">Aucun ingrédient sélectionné. Utilisez le sélecteur ci-dessus.</p>
+                <p className="text-sm text-gray-400 text-center py-4">{uiText("Aucun ingrédient sélectionné. Utilisez le sélecteur ci-dessus.")}</p>
               ) : (
                 <div className="space-y-4">
                   {lignes.map(l => {
@@ -547,7 +548,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                     return (
                       <div key={l.tempId} className="border border-gray-200 rounded-xl p-3 bg-gray-50/50 space-y-2">
                         <div className="flex justify-between items-center">
-                          <span className="font-bold text-slate-800 text-base">{l.nom}</span>
+                          <span className="font-bold text-slate-800 text-base">{uiText(l.nom)}</span>
                           <button onClick={() => removeLigne(l.tempId)} className="text-red-500 hover:text-red-700 p-1">
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                           </button>
@@ -555,16 +556,16 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                         
                         <div className="grid grid-cols-12 gap-3 items-center">
                           <div className="col-span-5">
-                            <label className="block text-[10px] text-gray-500 font-bold mb-0.5">Quantité (kg)</label>
-                            <input type="number" step="0.1" value={l.quantite_kg || ''} onChange={e => updateQuantite(l.tempId, parseFloat(e.target.value) || 0)} className="w-full border border-gray-300 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43] text-sm text-center bg-white" placeholder="kg" />
+                            <label className="block text-[10px] text-gray-500 font-bold mb-0.5">{uiText("Quantité (kg)")}</label>
+                            <input type="number" step="0.1" value={l.quantite_kg || ''} onChange={e => updateQuantite(l.tempId, parseFloat(e.target.value) || 0)} className="w-full border border-gray-300 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43] text-sm text-center bg-white" placeholder={uiText("kg")} />
                           </div>
                           <div className="col-span-4 text-center">
-                            <label className="block text-[10px] text-gray-500 font-bold mb-0.5">Prix (DZD/kg)</label>
-                            <input type="number" step="any" min="0" value={l.prix_inconnu?'':l.prix_dzd_kg} onChange={e=>setLignes(lignes.map(x=>x===l?{...x,prix_inconnu:e.target.value==='',prix_dzd_kg:Number(e.target.value)}:x))} className="w-full border border-gray-300 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43] text-sm text-center bg-white" placeholder="DZD" />
+                            <label className="block text-[10px] text-gray-500 font-bold mb-0.5">{uiText("Prix (DZD/kg)")}</label>
+                            <input type="number" step="any" min="0" value={l.prix_inconnu?'':l.prix_dzd_kg} onChange={e=>setLignes(lignes.map(x=>x===l?{...x,prix_inconnu:e.target.value==='',prix_dzd_kg:Number(e.target.value)}:x))} className="w-full border border-gray-300 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43] text-sm text-center bg-white" placeholder={uiText("DZD")} />
                           </div>
                           <div className="col-span-3 text-right">
-                            <span className="block text-[10px] text-gray-500 font-bold mb-0.5">Total (DZD)</span>
-                            <span className="text-sm font-black text-[#2C5E43]">{l.prix_inconnu?'—':coutTotal.toFixed(2)} DZD</span>
+                            <span className="block text-[10px] text-gray-500 font-bold mb-0.5">{uiText("Total (DZD)")}</span>
+                            <span className="text-sm font-black text-[#2C5E43]">{l.prix_inconnu?'—':coutTotal.toFixed(2)} {uiText("DZD")}</span>
                           </div>
                         </div>
 
@@ -590,7 +591,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                             <input type="number" value={l.mat_percent || ''} onChange={e => updateLigneField(l.tempId, 'mat_percent', parseFloat(e.target.value) || 0)} className="w-full border border-gray-300 rounded text-center text-xs p-0.5 focus:border-[#2C5E43] outline-none bg-white" />
                           </div>
                           <div>
-                            <span className="block text-gray-400 font-semibold">Amid</span>
+                            <span className="block text-gray-400 font-semibold">{uiText("Amid")}</span>
                             <input type="number" value={l.amidon_percent || ''} onChange={e => updateLigneField(l.tempId, 'amidon_percent', parseFloat(e.target.value) || 0)} className="w-full border border-gray-300 rounded text-center text-xs p-0.5 focus:border-[#2C5E43] outline-none bg-white" />
                           </div>
                         </div>
@@ -604,47 +605,47 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
             {/* RÉSULTAT FINAL DU CALCUL */}
             {lignes.length > 0 && (
               <div className="bg-[#2C5E43] text-white p-4 rounded-xl shadow-lg space-y-3">
-                <h3 className="font-bold text-green-200">RÉSULTAT DE LA FORMULE</h3>
+                <h3 className="font-bold text-green-200">{uiText("RÉSULTAT DE LA FORMULE")}</h3>
                 <div className="grid grid-cols-2 gap-3 text-center">
                   <div className="bg-white/10 rounded-lg p-2">
-                    <p className="text-xs text-green-200">Poids Total</p>
-                    <p className="text-xl font-black">{calculs.totalPoids} kg</p>
+                    <p className="text-xs text-green-200">{uiText("Poids Total")}</p>
+                    <p className="text-xl font-black">{calculs.totalPoids} {uiText("kg")}</p>
                   </div>
                   <div className="bg-white/10 rounded-lg p-2">
-                    <p className="text-xs text-green-200">Coût / kg</p>
-                    <p className="text-xl font-black">{incomplete?'—':calculs.cout_dzd_kg} <span className="text-xs font-normal">DZD</span></p>
+                    <p className="text-xs text-green-200">{uiText("Coût / kg")}</p>
+                    <p className="text-xl font-black">{incomplete?'—':calculs.cout_dzd_kg} <span className="text-xs font-normal">{uiText("DZD")}</span></p>
                   </div>
                 </div>
                 <div className="border-t border-white/20 pt-3 grid grid-cols-2 gap-3 text-center">
                   <div>
-                    <p className="text-[10px] text-green-200">UFL / kg MS</p>
+                    <p className="text-[10px] text-green-200">{uiText("UFL / kg MS")}</p>
                     <p className="text-xl font-black">{calculs.ufl_final}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-green-200">PDI (g) / kg MS</p>
+                    <p className="text-[10px] text-green-200">{uiText("PDI (g) / kg MS")}</p>
                     <p className="text-xl font-black">{calculs.pdi_final}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-green-200">Calcium (Ca)</p>
-                    <p className="text-xl font-black">{calculs.calcium_final} g/kg</p>
+                    <p className="text-[10px] text-green-200">{uiText("Calcium (Ca)")}</p>
+                    <p className="text-xl font-black">{calculs.calcium_final} {uiText("g/kg")}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-green-200">Phosphore (P)</p>
-                    <p className="text-xl font-black">{calculs.phosphore_final} g/kg</p>
+                    <p className="text-[10px] text-green-200">{uiText("Phosphore (P)")}</p>
+                    <p className="text-xl font-black">{calculs.phosphore_final} {uiText("g/kg")}</p>
                   </div>
                   <div>
                     <p className="text-[10px] text-green-200">MAT</p>
                     <p className="text-xl font-black">{calculs.mat_final} %</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-green-200">Amidon</p>
+                    <p className="text-[10px] text-green-200">{uiText("Amidon")}</p>
                     <p className="text-xl font-black">{calculs.amidon_final} %</p>
                   </div>
                 </div>
-                <p className="text-[10px] text-green-300 text-center">(Calcul : Sommes des apports divisées par le poids total)</p>
+                <p className="text-[10px] text-green-300 text-center">{uiText("(Calcul : Sommes des apports divisées par le poids total)")}</p>
                 
                 <button onClick={handleSaveFormula} disabled={calculs.totalPoids === 0} className="w-full bg-white text-[#2C5E43] font-extrabold py-4 rounded-xl mt-2 disabled:bg-gray-400 active:scale-[0.98] transition-transform">
-                  SAUVEGARDER CETTE FORMULE
+                  {uiText("SAUVEGARDER CETTE FORMULE")}
                 </button>
               </div>
             )}

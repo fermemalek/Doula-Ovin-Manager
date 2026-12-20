@@ -1,3 +1,4 @@
+import { uiText } from './utils/uiText';
 import { groupLots } from './quarantine';
 // src/DailyTasksView.tsx
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -613,7 +614,7 @@ export const DailyTasksView = () => {
                           </div>
                           <p className="text-sm font-extrabold text-slate-900">{task.titre}</p>
                           <p className="text-xs text-slate-500 mt-0.5">
-                            Échéance : {due.toLocaleDateString('fr-FR')} à {fmtTime(due)}
+                            {uiText("Échéance :")} {due.toLocaleDateString('fr-FR')} à {fmtTime(due)}
                           </p>
                           {task.notes && (
                             <p className="text-xs text-slate-500 italic mt-1">{task.notes}</p>
@@ -669,20 +670,20 @@ export const DailyTasksView = () => {
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Vos tâches programmées ({farmTasks.filter(ft => ft.actif).length})
+                  {uiText("Vos tâches programmées (")}{farmTasks.filter(ft => ft.actif).length})
                 </h2>
                 <button
                   type="button"
                   onClick={() => setTaskModalInitial({})}
                   className="text-xs font-bold text-[#2C5E43] flex items-center gap-1"
                 >
-                  <Plus className="w-4 h-4" /> Créer
+                  <Plus className="w-4 h-4" /> {uiText("Créer")}
                 </button>
               </div>
 
               {farmTasks.filter(ft => ft.actif).length === 0 ? (
                 <div className="bg-white border border-slate-100 rounded-2xl p-6 text-center text-xs text-slate-400">
-                  Aucune tâche périodique créée. Choisissez un modèle ci-dessous ou cliquez sur « Créer ».
+                  {uiText("Aucune tâche périodique créée. Choisissez un modèle ci-dessous ou cliquez sur « Créer ».")}
                 </div>
               ) : (
                 farmTasks
@@ -705,7 +706,7 @@ export const DailyTasksView = () => {
                               : ''}
                           </p>
                           <p className="text-xs font-semibold text-[#2C5E43] mt-1">
-                            Prochaine : {due.toLocaleDateString('fr-FR')} à {fmtTime(due)}
+                            {uiText("Prochaine :")} {due.toLocaleDateString('fr-FR')} à {fmtTime(due)}
                           </p>
                         </div>
                         <SlidersHorizontal className="w-4 h-4 text-slate-400 flex-shrink-0" />
@@ -718,7 +719,7 @@ export const DailyTasksView = () => {
             {/* Modèles rapides modifiables */}
             <section className="space-y-2.5">
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                Modèles recommandés (1 clic, 100 % modifiables)
+                {uiText("Modèles recommandés (1 clic, 100 % modifiables)")}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {FARM_TASK_TEMPLATES.map((tpl, idx) => (
@@ -932,13 +933,13 @@ export const DailyTasksView = () => {
             className="relative bg-white rounded-t-3xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <h3 className="text-base font-extrabold text-slate-800 text-center">
-              Modifier la distribution — {editPlanTarget.lot_nom}
+              {uiText("Modifier la distribution —")} {editPlanTarget.lot_nom}
             </h3>
 
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                  1ʳᵉ distribution
+                  {uiText("1ʳᵉ distribution")}
                 </label>
                 <input
                   type="time"
@@ -951,7 +952,7 @@ export const DailyTasksView = () => {
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                  Délai (min)
+                  {uiText("Délai (min)")}
                 </label>
                 <input
                   type="number"
@@ -968,7 +969,7 @@ export const DailyTasksView = () => {
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                  Intervalle (h)
+                  {uiText("Intervalle (h)")}
                 </label>
                 <input
                   type="number"
@@ -988,7 +989,7 @@ export const DailyTasksView = () => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Fourrage / animal / session (kg)
+                  {uiText("Fourrage / animal / session (kg)")}
                 </label>
                 <input
                   type="number"
@@ -1006,7 +1007,7 @@ export const DailyTasksView = () => {
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Concentré / animal / session (g)
+                  {uiText("Concentré / animal / session (g)")}
                 </label>
                 <input
                   type="number"
@@ -1038,7 +1039,7 @@ export const DailyTasksView = () => {
               className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-2"
             >
               <ArrowLeftRight className="w-4 h-4" />
-              Ordre :{' '}
+              {uiText("Ordre :")}{' '}
               {editPlanTarget.ordre_aliments === 'concentre_puis_fourrage'
                 ? 'Concentré → Fourrage'
                 : 'Fourrage → Concentré'}
@@ -1054,7 +1055,7 @@ export const DailyTasksView = () => {
                 className="mt-0.5 w-4 h-4 text-[#2C5E43] rounded"
               />
               <span>
-                Déclencher le 2ᵉ aliment {editPlanTarget.delai_min} min après confirmation effective du 1ᵉʳ
+                {uiText("Déclencher le 2ᵉ aliment")} {editPlanTarget.delai_min} {uiText("min après confirmation effective du 1ᵉʳ")}
               </span>
             </label>
 
@@ -1067,7 +1068,7 @@ export const DailyTasksView = () => {
                 }
                 className="w-4 h-4 text-[#2C5E43] rounded"
               />
-              <span>Notification sonore activée</span>
+              <span>{uiText("Notification sonore activée")}</span>
             </label>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1082,7 +1083,7 @@ export const DailyTasksView = () => {
                 type="submit"
                 className="py-3 rounded-xl bg-[#2C5E43] text-white font-bold text-sm hover:bg-[#245035]"
               >
-                Enregistrer
+                {uiText("Enregistrer")}
               </button>
             </div>
           </form>

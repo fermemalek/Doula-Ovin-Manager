@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import { groupLots } from '../quarantine';
 // src/lot/LotListView.tsx
 import { useState, useEffect, useCallback } from 'react';
@@ -213,11 +214,11 @@ export const LotListView = () => {
                   <div className="flex gap-4">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="radio" name="editType" value="engraissement" checked={editType === 'engraissement'} onChange={() => setEditType('engraissement')} className="w-4 h-4 text-[#2C5E43]" />
-                      <span className="text-sm font-medium">Engraissement</span>
+                      <span className="text-sm font-medium">{uiText("Engraissement")}</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="radio" name="editType" value="reproduction" checked={editType === 'reproduction'} onChange={() => setEditType('reproduction')} className="w-4 h-4 text-[#2C5E43]" />
-                      <span className="text-sm font-medium">Reproduction</span>
+                      <span className="text-sm font-medium">{uiText("Reproduction")}</span>
                     </label>
                   </div>
                 </div>
@@ -231,7 +232,7 @@ export const LotListView = () => {
             <div className="flex gap-2 mb-4">
               {!isEditing ? (
                 <button onClick={() => setIsEditing(true)} className="flex-1 bg-blue-50 text-blue-700 font-bold py-2.5 rounded-xl text-sm hover:bg-blue-100 transition-colors">
-                  Modifier
+                  {uiText("Modifier")}
                 </button>
               ) : (
                 <button onClick={handleUpdateLot} className="flex-1 bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-sm hover:bg-[#245035] transition-colors">
@@ -249,7 +250,7 @@ export const LotListView = () => {
 
               <button onClick={handleDeleteLot} className="flex-1 bg-red-50 text-red-600 font-bold py-2.5 rounded-xl text-sm hover:bg-red-100 transition-colors flex items-center justify-center gap-1">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                Supprimer
+                {uiText("Supprimer")}
               </button>
             </div>
 
@@ -260,7 +261,7 @@ export const LotListView = () => {
               </div>
               <div>
                 <p className="text-xs text-gray-500">Poids Moyen</p>
-                <p className="font-bold text-sm">{selectedLot.poids_moyen_W.toFixed(1)} kg</p>
+                <p className="font-bold text-sm">{selectedLot.poids_moyen_W.toFixed(1)} {uiText("kg")}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">Effectif</p>
@@ -287,7 +288,7 @@ export const LotListView = () => {
                   <div>
                     <p className="font-bold text-sm text-slate-800">{getAnimalDisplayTag(a)}{a.etat_sante === 'quarantaine' && ' · Quarantaine — ration séparée'}</p>
                     <p className="text-[10px] text-gray-600">
-                      {a.race} • {a.poids_initial} kg
+                      {a.race} • {a.poids_initial} {uiText("kg")}
                       {a.est_gestante ? ' • 🤰 Gestante' : ''}
                     </p>
                   </div>

@@ -1,3 +1,4 @@
+import { uiText } from './utils/uiText';
 import { useState, useEffect } from 'react';
 import { db, type Animal, type Lot } from './db';
 import { useLanguage } from './context/LanguageContext';
@@ -105,7 +106,7 @@ export const StockList = () => {
   const handleDeclareDeath = async () => {
     if (!selectedAnimal) return;
     const cause = window.prompt(
-      `Déclarer le décès de l'animal ${selectedAnimal.id} ?\nIl sera retiré du cheptel vivant et ses rappels seront clôturés.\nCause (optionnelle, cliquez OK pour confirmer) :`,
+      language === 'ar' ? `تسجيل نفوق الحيوان ${selectedAnimal.id}؟ سيُزال من القطيع الحي وتُغلق تذكيراته. أدخل السبب اختياريًا ثم اضغط موافق للتأكيد.` : `Déclarer le décès de l'animal ${selectedAnimal.id} ?\nIl sera retiré du cheptel vivant et ses rappels seront clôturés.\nCause (optionnelle, cliquez OK pour confirmer) :`,
       ''
     );
     if (cause === null) return;
@@ -306,14 +307,14 @@ export const StockList = () => {
                   )}
                   {a.sexe === 'femelle' && a.est_gestante && (
                     <span className="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-extrabold">
-                      Gestante ({getCurrentGestationMonths(a) ?? a.mois_gestation ?? 0} mois)
+                      {uiText("Gestante (")}{getCurrentGestationMonths(a) ?? a.mois_gestation ?? 0} {uiText("mois)")}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-600">{a.race} • {a.poids_initial} kg • {getAgeText(a.date_naissance, language)}</p>
+                <p className="text-xs text-gray-600">{a.race} • {a.poids_initial} {uiText("kg •")} {getAgeText(a.date_naissance, language)}</p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.origine === 'achat' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>
-                    {a.origine === 'achat' ? 'Achat' : 'Né sur place'}
+                    {a.origine === 'achat' ? uiText('Achat') : uiText('Né sur place')}
                   </span>
                 </div>
               </div>
@@ -334,22 +335,22 @@ export const StockList = () => {
           <div className="relative bg-white rounded-t-3xl p-5 space-y-4 shadow-2xl animate-slide-up max-h-[90vh] flex flex-col">
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto flex-shrink-0"></div>
             
-            <h2 className="text-base font-extrabold text-gray-800 text-center flex-shrink-0">Fiche de l'animal : {getAnimalDisplayTag(selectedAnimal)}</h2>
+            <h2 className="text-base font-extrabold text-gray-800 text-center flex-shrink-0">{uiText("Fiche de l'animal :")} {getAnimalDisplayTag(selectedAnimal)}</h2>
             
             <div className="overflow-y-auto space-y-4 pr-1 flex-1 pb-4">
               
               {/* Numéro de boucle & Sexe */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Numéro de boucle *</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Numéro de boucle *")}</label>
                   <input type="text" value={editId} onChange={e => setEditId(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Sexe *</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Sexe *")}</label>
                   <select value={editSexe} onChange={e => setEditSexe(e.target.value as 'male' | 'femelle' | '')} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]">
-                    <option value="">Non défini</option>
-                    <option value="male">Mâle</option>
-                    <option value="femelle">Femelle</option>
+                    <option value="">{uiText("Non défini")}</option>
+                    <option value="male">{uiText("Mâle")}</option>
+                    <option value="femelle">{uiText("Femelle")}</option>
                   </select>
                 </div>
               </div>
@@ -357,14 +358,14 @@ export const StockList = () => {
               {/* Race & Origine */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Race</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Race")}</label>
                   <input type="text" value={editRace} onChange={e => setEditRace(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Origine</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Origine")}</label>
                   <select value={editOrigine} onChange={e => setEditOrigine(e.target.value as 'achat' | 'naissance')} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]">
-                    <option value="achat">Achat</option>
-                    <option value="naissance">Naissance</option>
+                    <option value="achat">{uiText("Achat")}</option>
+                    <option value="naissance">{uiText("Naissance")}</option>
                   </select>
                 </div>
               </div>
@@ -373,18 +374,18 @@ export const StockList = () => {
               {editOrigine === 'achat' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1">Poids Initial (kg) *</label>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Poids Initial (kg) *")}</label>
                     <input type="number" step="0.1" value={editPoids} onChange={e => setEditPoids(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold text-[#2C5E43] outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1">Date d'arrivée</label>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Date d'arrivée")}</label>
                     <input type="date" value={editDateArrivee} onChange={e => setEditDateArrivee(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                   </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-1">
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1">Poids Initial (kg) *</label>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Poids Initial (kg) *")}</label>
                     <input type="number" step="0.1" value={editPoids} onChange={e => setEditPoids(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold text-[#2C5E43] outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                   </div>
                 </div>
@@ -394,7 +395,7 @@ export const StockList = () => {
               {editOrigine === 'achat' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1">Ou saisir l'Âge (en mois)</label>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Ou saisir l'Âge (en mois)")}</label>
                     <div className="flex items-center gap-2">
                       <input 
                         type="number" 
@@ -403,14 +404,14 @@ export const StockList = () => {
                           setAgeEnMois(e.target.value);
                           setEditDateNaissance(calculerDateDepuisAge(e.target.value));
                         }} 
-                        placeholder="Ex: 14"
+                        placeholder={uiText("Ex: 14")}
                         className="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" 
                       />
-                      <span className="text-xs text-gray-500 font-bold">mois</span>
+                      <span className="text-xs text-gray-500 font-bold">{uiText("mois")}</span>
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1">Date de naissance</label>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Date de naissance")}</label>
                     <input type="date" value={editDateNaissance} onChange={e => {
                       setEditDateNaissance(e.target.value);
                       setAgeEnMois('');
@@ -420,7 +421,7 @@ export const StockList = () => {
               ) : (
                 <div className="grid grid-cols-1">
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1">Date de naissance</label>
+                    <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Date de naissance")}</label>
                     <input type="date" value={editDateNaissance} onChange={e => setEditDateNaissance(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                   </div>
                 </div>
@@ -431,11 +432,11 @@ export const StockList = () => {
                 <div className="bg-green-50/50 p-3 rounded-xl border border-green-100">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-green-700 mb-1">Prix (DZD)</label>
+                      <label className="block text-xs font-bold text-green-700 mb-1">{uiText("Prix (DZD)")}</label>
                       <input type="number" value={editPrixAchat} onChange={e => setEditPrixAchat(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-green-700 mb-1">Provenance</label>
+                      <label className="block text-xs font-bold text-green-700 mb-1">{uiText("Provenance")}</label>
                       <input type="text" value={editProvenance} onChange={e => setEditProvenance(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                     </div>
                   </div>
@@ -444,15 +445,15 @@ export const StockList = () => {
                 <div className="space-y-3 bg-yellow-50/50 p-3 rounded-xl border border-yellow-100">
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">Mère (ID)</label>
+                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">{uiText("Mère (ID)")}</label>
                       <input type="text" value={editIdMere} onChange={e => setEditIdMere(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">Père (ID)</label>
+                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">{uiText("Père (ID)")}</label>
                       <input type="text" value={editIdPere} onChange={e => setEditIdPere(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">Brix Mère</label>
+                      <label className="block text-[10px] font-bold text-yellow-800 mb-1">{uiText("Brix Mère")}</label>
                       <input type="number" step="0.1" value={editBrixMere} onChange={e => setEditBrixMere(e.target.value)} className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                     </div>
                   </div>
@@ -462,15 +463,15 @@ export const StockList = () => {
               {/* Gabarit & Statut */}
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-1">Hauteur (cm)</label>
+                  <label className="block text-[10px] font-bold text-gray-500 mb-1">{uiText("Hauteur (cm)")}</label>
                   <input type="number" value={editHauteur} onChange={e => setEditHauteur(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-1">Longueur (cm)</label>
+                  <label className="block text-[10px] font-bold text-gray-500 mb-1">{uiText("Longueur (cm)")}</label>
                   <input type="number" value={editLongueur} onChange={e => setEditLongueur(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-1">Affectation</label>
+                  <label className="block text-[10px] font-bold text-gray-500 mb-1">{uiText("Affectation")}</label>
                   <select
                     disabled={selectedAnimal.etat_sante === "quarantaine"}
                     value={editStatut}
@@ -480,10 +481,10 @@ export const StockList = () => {
                     }}
                     className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-bold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
                   >
-                    <option value="stock">Réserve (Stock)</option>
-                    <option value="engraissement">Engraissement</option>
-                    <option value="reproduction">Reproduction</option>
-                    <option value="revente">Revente</option>
+                    <option value="stock">{uiText("Réserve (Stock)")}</option>
+                    <option value="engraissement">{uiText("Engraissement")}</option>
+                    <option value="reproduction">{uiText("Reproduction")}</option>
+                    <option value="revente">{uiText("Revente")}</option>
                   </select>
                 </div>
               </div>
@@ -491,7 +492,7 @@ export const StockList = () => {
               {selectedAnimal.etat_sante !== 'quarantaine' && (editStatut === 'reproduction' || editStatut === 'engraissement') && (
                 <div className="bg-green-50 border border-green-200 rounded-xl p-2.5 space-y-1">
                   <label className="block text-[11px] font-bold text-[#2C5E43]">
-                    Lot de destination ({editStatut === 'reproduction' ? 'Reproduction' : 'Engraissement'}) :
+                    {uiText("Lot de destination (")}{editStatut === 'reproduction' ? 'Reproduction' : 'Engraissement'}) :
                   </label>
                   <select
                     value={selectedTargetLotId}
@@ -509,7 +510,7 @@ export const StockList = () => {
                       .filter(l => l.type === editStatut && l.id !== undefined)
                       .map(l => (
                         <option key={l.id} value={l.id}>
-                          {l.nom} ({l.effectif_N} têtes)
+                          {l.nom} ({l.effectif_N} {uiText("têtes)")}
                         </option>
                       ))}
                   </select>
@@ -518,8 +519,8 @@ export const StockList = () => {
 
               {/* Signes Particuliers */}
               <div>
-                <label className="block text-xs font-bold text-gray-500 mb-1">Signes Particuliers</label>
-                <textarea value={editSignes} onChange={e => setEditSignes(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Signes distinctifs, santé, observations..." />
+                <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Signes Particuliers")}</label>
+                <textarea value={editSignes} onChange={e => setEditSignes(e.target.value)} rows={2} className="w-full border border-gray-300 rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder={uiText("Signes distinctifs, santé, observations...")} />
               </div>
 
               {/* Suivi Gestation 147j — 3 modes (masqué et bloqué pour mâles, immatures et décédés) */}
@@ -555,14 +556,14 @@ export const StockList = () => {
             <div className="space-y-2 pt-1 flex-shrink-0">
               <button onClick={handleUpdate} className="w-full bg-[#2C5E43] text-white font-bold py-3 rounded-xl hover:bg-[#245035] transition-colors flex items-center justify-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                Valider les modifications
+                {uiText("Valider les modifications")}
               </button>
               
               <button 
                 onClick={handleDeclareDeath}
                 className="w-full bg-slate-200 text-slate-800 font-bold py-3 rounded-xl hover:bg-slate-300 transition-colors flex items-center justify-center gap-2 text-sm"
               >
-                Déclarer le décès (retirer du cheptel vivant)
+                {uiText("Déclarer le décès (retirer du cheptel vivant)")}
               </button>
 
               <button 
@@ -570,7 +571,7 @@ export const StockList = () => {
                 className="w-full bg-red-50 text-red-600 font-bold py-3 rounded-xl hover:bg-red-100 transition-colors flex items-center justify-center gap-2"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                Supprimer définitivement
+                {uiText("Supprimer définitivement")}
               </button>
             </div>
           </div>

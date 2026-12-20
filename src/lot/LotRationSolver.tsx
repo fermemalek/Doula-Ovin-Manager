@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import { groupById } from '../quarantine';
 // src/lot/LotRationSolver.tsx
 import React, { useState, useEffect, useMemo } from 'react';
@@ -308,11 +309,11 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
             <div className="border-t border-white/20 pt-4 grid grid-cols-2 gap-4 text-center">
               <div>
                 <p className="text-[10px] text-green-200">{t('solver_lot_need')}</p>
-                <p className="text-xl font-black">{calculs.kgConcentreLot} kg</p>
+                <p className="text-xl font-black">{calculs.kgConcentreLot} {uiText("kg")}</p>
               </div>
               <div>
                 <p className="text-[10px] text-green-200">{t('solver_lot_cost')}</p>
-                <p className="text-xl font-black">{formuleChoisie?.prix_incomplet?'—':calculs.coutTotalLot} <span className="text-sm font-normal">DZD</span></p>
+                <p className="text-xl font-black">{formuleChoisie?.prix_incomplet?'—':calculs.coutTotalLot} <span className="text-sm font-normal">{uiText("DZD")}</span></p>
               </div>
             </div>
 

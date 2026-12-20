@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/birth/BirthDeclarationForm.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import { db, type Animal, type Lot, type MiseBasRecord } from '../db';
@@ -523,7 +524,7 @@ export const BirthDeclarationForm = ({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1">Sexe *</label>
+                    <label className="block text-[10px] font-bold text-gray-500 mb-1">{uiText("Sexe *")}</label>
                     <select
                       required
                       value={lamb.sexe}
@@ -531,8 +532,8 @@ export const BirthDeclarationForm = ({
                       className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-bold"
                     >
                       <option value="">Choisir...</option>
-                      <option value="male">Mâle</option>
-                      <option value="femelle">Femelle</option>
+                      <option value="male">{uiText("Mâle")}</option>
+                      <option value="femelle">{uiText("Femelle")}</option>
                     </select>
                   </div>
                   <div>
@@ -568,7 +569,7 @@ export const BirthDeclarationForm = ({
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                      Poids (kg) {lamb.poidsType !== 'inconnu' ? '*' : ''}
+                      {uiText("Poids (kg)")} {lamb.poidsType !== 'inconnu' ? '*' : ''}
                     </label>
                     <input
                       type="number"
@@ -613,7 +614,7 @@ export const BirthDeclarationForm = ({
                 <option value="assistee">Assistée par l'éleveur</option>
                 <option value="dystocie">Difficile (dystocie)</option>
                 <option value="cesarienne">Césarienne</option>
-                <option value="autre">Autre</option>
+                <option value="autre">{uiText("Autre")}</option>
               </select>
             </div>
             <div>

@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/components/GestationOutcomeModal.tsx
 import React, { useState } from 'react';
 import type { Animal, IssueGestationType } from '../db';
@@ -93,7 +94,7 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
             onClick={onClose}
             className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg"
           >
-            Fermer
+            {uiText("Fermer")}
           </button>
         </div>
 

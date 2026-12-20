@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import { useLanguage } from '../context/LanguageContext';
 // src/birth/GrowthTrackingView.tsx
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -412,9 +413,9 @@ export const GrowthTrackingView = ({
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs text-gray-600 border-t pt-2 mt-2">
-                  <span>P0: {p0Rec?.poids ?? '?'} kg</span>
-                  <span>P30: {p30Rec?.poids ?? '...'} kg</span>
-                  <span>P90: {p90Rec?.poids ?? '...'} kg</span>
+                  <span>P0: {p0Rec?.poids ?? '?'} {uiText("kg")}</span>
+                  <span>P30: {p30Rec?.poids ?? '...'} {uiText("kg")}</span>
+                  <span>P90: {p90Rec?.poids ?? '...'} {uiText("kg")}</span>
                   {liveGrowth?.gmqGlobal !== null && liveGrowth?.gmqGlobal !== undefined ? (
                     <span className="font-bold text-[#2C5E43]">
                       GMQ: {liveGrowth.gmqGlobal} g/j ({liveGrowth.daysGlobal}j)
@@ -456,7 +457,7 @@ export const GrowthTrackingView = ({
 
                 <div className="bg-gray-50 p-4 rounded-xl mb-5 space-y-2 text-sm">
                   {selectedAgneau.pesees.length === 0 ? (
-                    <p className="text-center text-xs text-gray-400">Aucune pesée enregistrée.</p>
+                    <p className="text-center text-xs text-gray-400">{uiText("Aucune pesée enregistrée.")}</p>
                   ) : (
                     selectedAgneau.pesees.map((p, idx) => (
                       <div key={p.id ?? idx} className="flex justify-between items-center py-1 border-b border-gray-200/60 last:border-0">
@@ -464,7 +465,7 @@ export const GrowthTrackingView = ({
                         <span className="text-xs text-gray-400">
                           {new Date(p.date_pesee).toLocaleDateString('fr-FR')}
                         </span>
-                        <span className="font-extrabold text-slate-800">{p.poids} kg</span>
+                        <span className="font-extrabold text-slate-800">{p.poids} {uiText("kg")}</span>
                       </div>
                     ))
                   )}
@@ -475,7 +476,7 @@ export const GrowthTrackingView = ({
                   onClick={closeAndRefresh}
                   className="w-full bg-slate-800 text-white font-bold py-3.5 rounded-xl"
                 >
-                  Fermer
+                  {uiText("Fermer")}
                 </button>
               </>
             ) : !routingResult ? (

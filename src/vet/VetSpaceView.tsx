@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
@@ -333,7 +334,7 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
                       )}
                       {animal.statut === 'decede' ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300">
-                          Décédé
+                          {uiText("Décédé")}
                         </span>
                       ) : (
                         <span
@@ -350,7 +351,7 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
                       {animal.sexe === 'male'
                         ? language === 'ar' ? 'ذكر' : 'Mâle'
                         : language === 'ar' ? 'أنثى' : 'Femelle'}{' '}
-                      • {animal.poids_initial} kg
+                      • {animal.poids_initial} {uiText("kg")}
                     </p>
 
                     {lastRec && (

@@ -1,3 +1,4 @@
+import { uiText } from './utils/uiText';
 import { groupLots } from './quarantine';
 // src/StatsView.tsx
 import React, { useState, useEffect } from 'react';
@@ -176,7 +177,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
               </h2>
               <div className="grid grid-cols-3 gap-2.5 text-center">
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Vivants</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">{uiText("Vivants")}</p>
                   <p className="text-2xl font-black text-slate-800">{total}</p>
                 </div>
                 <div className="bg-blue-50 rounded-xl p-3">
@@ -198,7 +199,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   <span className="font-bold text-slate-800">{naissances}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
-                  <span className="text-slate-500">Réserve (Stock)</span>
+                  <span className="text-slate-500">{uiText("Réserve (Stock)")}</span>
                   <span className="font-bold text-slate-800">{enStock}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
@@ -206,11 +207,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   <span className="font-bold text-slate-800">{lots.length}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
-                  <span className="text-slate-500">Engraissement</span>
+                  <span className="text-slate-500">{uiText("Engraissement")}</span>
                   <span className="font-bold text-slate-800">{enEngraissement}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
-                  <span className="text-slate-500">Reproduction</span>
+                  <span className="text-slate-500">{uiText("Reproduction")}</span>
                   <span className="font-bold text-slate-800">{enReproduction}</span>
                 </div>
                 {deceasedCount > 0 && (
@@ -234,7 +235,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   <p className="text-2xl font-black text-emerald-700">{sains}</p>
                 </div>
                 <div className="bg-amber-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-amber-600 uppercase">Traitement</p>
+                  <p className="text-[10px] font-bold text-amber-600 uppercase">{uiText("Traitement")}</p>
                   <p className="text-2xl font-black text-amber-700">{enTraitement}</p>
                 </div>
                 <div className="bg-red-50 rounded-xl p-3">
@@ -259,19 +260,19 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                     <Scale className="w-4 h-4 text-slate-400" />
                     Poids moyen initial
                   </span>
-                  <span className="font-extrabold text-slate-800">{avgWeight.toFixed(1)} kg</span>
+                  <span className="font-extrabold text-slate-800">{avgWeight.toFixed(1)} {uiText("kg")}</span>
                 </div>
                 <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
                   <span className="text-slate-600">Total achats enregistrés</span>
                   <span className="font-extrabold text-slate-800">
-                    {totalPurchaseCost.toLocaleString('fr-FR')} DZD
+                    {totalPurchaseCost.toLocaleString('fr-FR')} {uiText("DZD")}
                   </span>
                 </div>
                 {totalVetCost > 0 && (
                   <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
                     <span className="text-slate-600">Dépenses vétérinaires</span>
                     <span className="font-extrabold text-slate-800">
-                      {totalVetCost.toLocaleString('fr-FR')} DZD
+                      {totalVetCost.toLocaleString('fr-FR')} {uiText("DZD")}
                     </span>
                   </div>
                 )}
@@ -281,7 +282,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                       Coût concentré / animal / jour
                     </span>
                     <span className="font-black text-emerald-700">
-                      {avgDailyFeedCostPerAnimal.toFixed(2)} DZD
+                      {avgDailyFeedCostPerAnimal.toFixed(2)} {uiText("DZD")}
                     </span>
                   </div>
                 )}

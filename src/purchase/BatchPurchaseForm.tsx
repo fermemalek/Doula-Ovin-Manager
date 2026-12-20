@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/purchase/BatchPurchaseForm.tsx
 import React, { useState, useMemo } from 'react';
 import { genererChronoAutomatique } from '../utils/chrono';
@@ -527,7 +528,7 @@ export const BatchPurchaseForm: React.FC = () => {
               <div className="flex justify-between">
                 <span className="text-green-100">Prix total :</span>
                 <span className="font-bold">
-                  {Math.round(priceSummary.total).toLocaleString('fr-FR')} DZD
+                  {Math.round(priceSummary.total).toLocaleString('fr-FR')} {uiText("DZD")}
                 </span>
               </div>
               <div className="flex justify-between">

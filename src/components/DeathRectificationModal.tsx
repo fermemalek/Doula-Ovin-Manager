@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/components/DeathRectificationModal.tsx
 import React, { useState, useEffect } from 'react';
 import { db, type Animal, type DeathCauseStatus, type DeathRecord, type DeathRectificationLog } from '../db';
@@ -95,11 +96,11 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
         suiviMereFratrie: suiviMereFratrie || undefined,
         coutDzd: coutDzd ? parseFloat(coutDzd) : undefined
       });
-      alert('Fiche de mortalité rectifiée avec succès (statut décédé et rappels clos préservés).');
+      alert(uiText('Fiche de mortalité rectifiée avec succès (statut décédé et rappels clos préservés).'));
       onSaved();
       onClose();
     } catch (err: any) {
-      alert(err?.message || 'Erreur lors de la rectification.');
+      alert(err?.message || uiText('Erreur lors de la rectification.'));
     } finally {
       setSaving(false);
     }
@@ -116,11 +117,11 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
         <div className="flex justify-between items-start mb-3">
           <div>
             <h2 className="text-base font-extrabold text-slate-800">
-              Compléter ou corriger le décès
+              {uiText("Compléter ou corriger le décès")}
             </h2>
             <p className="text-[11px] text-slate-500">
-              {getAnimalDisplayTag(animal)} • ID : {animal.id}
-              {ageAtDeath !== null ? ` • Âge au décès : ${ageAtDeath} j` : ' • Âge inconnu'}
+              {getAnimalDisplayTag(animal)} {uiText("• ID :")} {animal.id}
+              {ageAtDeath !== null ? ` • ${uiText('Âge au décès')} : ${ageAtDeath} ${uiText('j')}` : uiText(' • Âge inconnu')}
               {animal.id_mere ? ` • Mère : ${animal.id_mere}` : ''}
             </p>
           </div>
@@ -129,7 +130,7 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
             onClick={onClose}
             className="bg-slate-100 text-slate-600 font-bold px-3 py-1.5 rounded-lg"
           >
-            Annuler
+            {uiText("Annuler")}
           </button>
         </div>
 
@@ -137,7 +138,7 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
           {originalRawText && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 space-y-1.5">
               <p className="font-extrabold text-amber-900">
-                Texte d'origine enregistré (conservé tel quel) :
+                {uiText("Texte d'origine enregistré (conservé tel quel) :")}
               </p>
               <p className="text-slate-800 bg-white rounded-lg p-2 border border-amber-100">
                 « {originalRawText} »
@@ -150,25 +151,25 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
                 }}
                 className="text-[11px] font-bold text-amber-900 underline"
               >
-                Copier dans « Symptômes / Observations » et classer en « Cause inconnue »
+                {uiText("Copier dans « Symptômes / Observations » et classer en « Cause inconnue »")}
               </button>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block font-bold text-slate-600 mb-1">Auteur *</label>
+              <label className="block font-bold text-slate-600 mb-1">{uiText("Auteur *")}</label>
               <input required value={auteur} onChange={e => setAuteur(e.target.value)} className="w-full border rounded-lg p-2 font-semibold" />
             </div>
             <div>
-              <label className="block font-bold text-slate-600 mb-1">Motif de rectification *</label>
-              <input required value={motif} onChange={e => setMotif(e.target.value)} placeholder="Ex: préciser observation / date" className="w-full border rounded-lg p-2 font-semibold" />
+              <label className="block font-bold text-slate-600 mb-1">{uiText("Motif de rectification *")}</label>
+              <input required value={motif} onChange={e => setMotif(e.target.value)} placeholder={uiText("Ex: préciser observation / date")} className="w-full border rounded-lg p-2 font-semibold" />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block font-bold text-slate-600 mb-1">Date réelle du décès *</label>
+              <label className="block font-bold text-slate-600 mb-1">{uiText("Date réelle du décès *")}</label>
               <input
                 type="date"
                 required
@@ -180,27 +181,27 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-600 mb-1">Heure (facultative)</label>
+              <label className="block font-bold text-slate-600 mb-1">{uiText("Heure (facultative)")}</label>
               <input type="time" value={heureDeces} onChange={e => setHeureDeces(e.target.value)} className="w-full border rounded-lg p-2" />
             </div>
           </div>
 
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-            <label className="block font-extrabold text-slate-700">Qualification de la cause *</label>
+            <label className="block font-extrabold text-slate-700">{uiText("Qualification de la cause *")}</label>
             <select
               value={statutCause}
               onChange={e => setStatutCause(e.target.value as DeathCauseStatus)}
               className="w-full border rounded-lg p-2 bg-white font-bold"
             >
-              <option value="inconnue">Cause inconnue</option>
-              <option value="hypothese">Hypothèse (non confirmée)</option>
-              <option value="confirmee">Cause confirmée (avec justificatif obligatoire)</option>
+              <option value="inconnue">{uiText("Cause inconnue")}</option>
+              <option value="hypothese">{uiText("Hypothèse (non confirmée)")}</option>
+              <option value="confirmee">{uiText("Cause confirmée (avec justificatif obligatoire)")}</option>
             </select>
             {statutCause !== 'inconnue' && (
               <input
                 value={causeDetail}
                 onChange={e => setCauseDetail(e.target.value)}
-                placeholder="Libellé de la cause..."
+                placeholder={uiText("Libellé de la cause...")}
                 className="w-full border rounded-lg p-2 bg-white"
               />
             )}
@@ -209,38 +210,38 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
                 required
                 value={justificatifCause}
                 onChange={e => setJustificatifCause(e.target.value)}
-                placeholder="Justificatif obligatoire (autopsie, avis vétérinaire, laboratoire) *"
+                placeholder={uiText("Justificatif obligatoire (autopsie, avis vétérinaire, laboratoire) *")}
                 className="w-full border border-rose-300 rounded-lg p-2 bg-white"
               />
             )}
           </div>
 
           <div>
-            <label className="block font-bold text-slate-600 mb-1">Symptômes & Observations (séparés de la cause)</label>
-            <textarea rows={2} value={symptomesObs} onChange={e => setSymptomesObs(e.target.value)} placeholder="Ex: fièvre répétée, abattement..." className="w-full border rounded-lg p-2" />
+            <label className="block font-bold text-slate-600 mb-1">{uiText("Symptômes & Observations (séparés de la cause)")}</label>
+            <textarea rows={2} value={symptomesObs} onChange={e => setSymptomesObs(e.target.value)} placeholder={uiText("Ex: fièvre répétée, abattement...")} className="w-full border rounded-lg p-2" />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <input type="number" step="0.1" value={temperatureC} onChange={e => setTemperatureC(e.target.value)} placeholder="Température (°C)" className="border rounded-lg p-2" />
-            <input value={tetee} onChange={e => setTetee(e.target.value)} placeholder="Tétée observée" className="border rounded-lg p-2" />
+            <input type="number" step="0.1" value={temperatureC} onChange={e => setTemperatureC(e.target.value)} placeholder={uiText("Température (°C)")} className="border rounded-lg p-2" />
+            <input value={tetee} onChange={e => setTetee(e.target.value)} placeholder={uiText("Tétée observée")} className="border rounded-lg p-2" />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <input value={soinsRecus} onChange={e => setSoinsRecus(e.target.value)} placeholder="Soins reçus" className="border rounded-lg p-2" />
-            <input value={veterinaire} onChange={e => setVeterinaire(e.target.value)} placeholder="Vétérinaire" className="border rounded-lg p-2" />
+            <input value={soinsRecus} onChange={e => setSoinsRecus(e.target.value)} placeholder={uiText("Soins reçus")} className="border rounded-lg p-2" />
+            <input value={veterinaire} onChange={e => setVeterinaire(e.target.value)} placeholder={uiText("Vétérinaire")} className="border rounded-lg p-2" />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <input value={autopsie} onChange={e => setAutopsie(e.target.value)} placeholder="Autopsie / examens" className="border rounded-lg p-2" />
-            <input type="number" min="0" value={coutDzd} onChange={e => setCoutDzd(e.target.value)} placeholder="Coût (DZD)" className="border rounded-lg p-2" />
+            <input value={autopsie} onChange={e => setAutopsie(e.target.value)} placeholder={uiText("Autopsie / examens")} className="border rounded-lg p-2" />
+            <input type="number" min="0" value={coutDzd} onChange={e => setCoutDzd(e.target.value)} placeholder={uiText("Coût (DZD)")} className="border rounded-lg p-2" />
           </div>
 
-          <input value={suiviMereFratrie} onChange={e => setSuiviMereFratrie(e.target.value)} placeholder="Suivi de la mère et de la fratrie" className="w-full border rounded-lg p-2" />
+          <input value={suiviMereFratrie} onChange={e => setSuiviMereFratrie(e.target.value)} placeholder={uiText("Suivi de la mère et de la fratrie")} className="w-full border rounded-lg p-2" />
 
           {logs.length > 0 && (
             <div className="pt-2 space-y-1">
               <p className="font-extrabold text-slate-600 uppercase text-[10px]">
-                Journal des rectifications ({logs.length})
+                {uiText("Journal des rectifications (")}{logs.length})
               </p>
               {logs.map(l => (
                 <div key={l.id} className="bg-slate-50 border rounded-lg p-2 text-[10px]">
@@ -253,10 +254,10 @@ export const DeathRectificationModal: React.FC<DeathRectificationModalProps> = (
 
         <div className="grid grid-cols-2 gap-2 pt-2 flex-shrink-0">
           <button type="button" onClick={onClose} className="bg-slate-100 text-slate-700 font-bold py-3 rounded-xl">
-            Annuler
+            {uiText("Annuler")}
           </button>
           <button type="submit" disabled={saving} className="bg-[#2C5E43] text-white font-bold py-3 rounded-xl disabled:bg-gray-300">
-            {saving ? 'Enregistrement...' : 'Valider la rectification'}
+            {saving ? uiText('Enregistrement...') : uiText('Valider la rectification')}
           </button>
         </div>
       </form>

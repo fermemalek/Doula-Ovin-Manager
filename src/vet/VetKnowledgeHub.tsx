@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import {Atlas,Pharmacy} from './FieldTools';
 import { useLanguage } from '../context/LanguageContext';
 // src/vet/VetKnowledgeHub.tsx
@@ -188,7 +189,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         normalizeSearchText(d.nom_ar).includes(q) ||
         d.appellations_dz.some(a => normalizeSearchText(a).includes(q)) ||
         d.synonymes.some(s => normalizeSearchText(s).includes(q)) ||
-        d.signes.some(s => normalizeSearchText(s).includes(q))
+        d.signes.some(s => normalizeSearchText(s).includes(q) || normalizeSearchText(uiText(s)).includes(q))
       );
     });
 
@@ -247,41 +248,41 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
           <div className="flex justify-between items-center">
             <h2 className="text-xs font-extrabold uppercase text-slate-700">
-              Couverture Bibliothèque Ovine (Hors connexion)
+              {uiText("Couverture Bibliothèque Ovine (Hors connexion)")}
             </h2>
             <button
               type="button"
               onClick={() => setShowAddDisease(v => !v)}
               className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg"
             >
-              {showAddDisease ? 'Fermer' : '+ Nouvelle fiche'}
+              {showAddDisease ? uiText('Fermer') : uiText('+ Nouvelle fiche')}
             </button>
           </div>
           <p className="text-xs text-slate-600">
-            <strong>{coverage.totalActive}</strong> fiches actives sur l'objectif progressif{' '}
-            <strong>{coverage.targetMin}–{coverage.targetMax}</strong> ({coverage.progressPctMin} %) •{' '}
-            <span className="text-emerald-700 font-bold">{coverage.verifiedCount} vérifiée(s)</span> •{' '}
-            <span className="text-amber-700 font-bold">{coverage.draftCount} brouillon(s)</span> • 15/15 familles représentées.
+            <strong>{coverage.totalActive}</strong> {uiText("fiches actives sur l'objectif progressif")}{' '}
+            <strong dir="ltr">{coverage.targetMin}–{coverage.targetMax}</strong> ({coverage.progressPctMin} %) •{' '}
+            <span className="text-emerald-700 font-bold">{coverage.verifiedCount} {uiText("vérifiée(s)")}</span> •{' '}
+            <span className="text-amber-700 font-bold">{coverage.draftCount} {uiText("brouillon(s)")}</span> {uiText("• 15/15 familles représentées.")}
           </p>
         </div>
 
         {showAddDisease && (
           <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5 text-xs">
-            <h3 className="font-extrabold text-emerald-900">Ajouter une fiche maladie (hors connexion)</h3>
+            <h3 className="font-extrabold text-emerald-900">{uiText("Ajouter une fiche maladie (hors connexion)")}</h3>
             <div className="grid grid-cols-2 gap-2">
-              <input value={newDisNameFr} onChange={e => setNewDisNameFr(e.target.value)} placeholder="Nom français *" className="border rounded-lg p-2 bg-white" />
-              <input value={newDisNameAr} onChange={e => setNewDisNameAr(e.target.value)} placeholder="Nom arabe" className="border rounded-lg p-2 bg-white" />
+              <input value={newDisNameFr} onChange={e => setNewDisNameFr(e.target.value)} placeholder={uiText("Nom français *")} className="border rounded-lg p-2 bg-white" />
+              <input value={newDisNameAr} onChange={e => setNewDisNameAr(e.target.value)} placeholder={uiText("Nom arabe")} className="border rounded-lg p-2 bg-white" />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input value={newDisDz} onChange={e => setNewDisDz(e.target.value)} placeholder="Appellations algériennes (virgules)" className="border rounded-lg p-2 bg-white" />
+              <input value={newDisDz} onChange={e => setNewDisDz(e.target.value)} placeholder={uiText("Appellations algériennes (virgules)")} className="border rounded-lg p-2 bg-white" />
               <select value={newDisFamily} onChange={e => setNewDisFamily(e.target.value as DiseaseFamily)} className="border rounded-lg p-2 bg-white font-bold">
                 {ALL_DISEASE_FAMILIES.map(f => (
                   <option key={f.id} value={f.id}>{f.labelFr}</option>
                 ))}
               </select>
             </div>
-            <input value={newDisSigns} onChange={e => setNewDisSigns(e.target.value)} placeholder="Signes cliniques (séparés par des virgules)" className="w-full border rounded-lg p-2 bg-white" />
-            <input value={newDisSource} onChange={e => setNewDisSource(e.target.value)} placeholder="Source documentaire / vétérinaire" className="w-full border rounded-lg p-2 bg-white" />
+            <input value={newDisSigns} onChange={e => setNewDisSigns(e.target.value)} placeholder={uiText("Signes cliniques (séparés par des virgules)")} className="w-full border rounded-lg p-2 bg-white" />
+            <input value={newDisSource} onChange={e => setNewDisSource(e.target.value)} placeholder={uiText("Source documentaire / vétérinaire")} className="w-full border rounded-lg p-2 bg-white" />
             <button
               type="button"
               onClick={async () => {
@@ -320,7 +321,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
               }}
               className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl"
             >
-              Enregistrer la fiche (Brouillon)
+              {uiText("Enregistrer la fiche (Brouillon)")}
             </button>
           </div>
         )}
@@ -331,52 +332,52 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             type="text"
             value={diseaseSearch}
             onChange={e => setDiseaseSearch(e.target.value)}
-            placeholder="Rechercher (FR, arabe, nom algérien ex: Boufertitou, Djerab, signe...)"
+            placeholder={uiText("Rechercher (FR, arabe, nom algérien ex: Boufertitou, Djerab, signe...)")}
             className="w-full border border-slate-200 rounded-xl px-3 py-2 bg-slate-50"
           />
           <div className="grid grid-cols-2 gap-2">
             <select value={familyFilter} onChange={e => setFamilyFilter(e.target.value as any)} className="border rounded-lg p-2 bg-white font-semibold">
-              <option value="all">Toutes les familles (15)</option>
+              <option value="all">{uiText("Toutes les familles (15)")}</option>
               {ALL_DISEASE_FAMILIES.map(f => (
-                <option key={f.id} value={f.id}>{f.labelFr} ({f.labelAr})</option>
+                <option key={f.id} value={f.id}>{isAr ? f.labelAr : f.labelFr + ' (' + f.labelAr + ')'}</option>
               ))}
             </select>
             <select value={validationFilter} onChange={e => setValidationFilter(e.target.value as any)} className="border rounded-lg p-2 bg-white font-semibold">
-              <option value="all">Brouillons + Vérifiées</option>
-              <option value="verifie">Références vérifiées uniquement</option>
-              <option value="brouillon">Brouillons uniquement</option>
+              <option value="all">{uiText("Brouillons + Vérifiées")}</option>
+              <option value="verifie">{uiText("Références vérifiées uniquement")}</option>
+              <option value="brouillon">{uiText("Brouillons uniquement")}</option>
             </select>
           </div>
           <label className="flex items-center gap-2 text-[11px] text-slate-600">
             <input type="checkbox" checked={showArchivedDiseases} onChange={e => setShowArchivedDiseases(e.target.checked)} />
-            Afficher les fiches archivées ({coverage.totalArchived})
+            {uiText("Afficher les fiches archivées (")}{coverage.totalArchived})
           </label>
         </div>
 
         {/* Section 1 : Observées dans le cheptel */}
         <div className="space-y-2">
           <h3 className="text-xs font-extrabold uppercase text-rose-800 px-1">
-            Affections déjà observées dans le cheptel ({observedFiltered.length})
+            {uiText("Affections déjà observées dans le cheptel (")}{observedFiltered.length})
           </h3>
           {observedFiltered.length === 0 ? (
             <p className="text-xs text-slate-400 bg-white rounded-xl p-3 border border-slate-100">
-              Aucune affection correspondante n'a encore été observée dans le cheptel.
+              {uiText("Aucune affection correspondante n'a encore été observée dans le cheptel.")}
             </p>
           ) : (
             observedFiltered.map(d => (
               <div key={d.id} className="bg-rose-50/50 border border-rose-200 rounded-xl p-3 text-xs space-y-1">
                 <div className="flex justify-between items-start gap-2">
                   <div>
-                    <p className="font-extrabold text-slate-800">{d.nom_fr} • {d.nom_ar}</p>
+                    <p className="font-extrabold text-slate-800">{isAr ? d.nom_ar || d.nom_fr : d.nom_fr + ' • ' + d.nom_ar}</p>
                     {d.appellations_dz.length > 0 && (
-                      <p className="text-[11px] text-rose-700 font-semibold">DZ : {d.appellations_dz.join(', ')}</p>
+                      <p className="text-[11px] text-rose-700 font-semibold">{uiText("DZ :")} {d.appellations_dz.join(', ')}</p>
                     )}
                   </div>
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${d.statut_validation === 'verifie' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                    {d.statut_validation === 'verifie' ? 'Vérifiée' : 'Brouillon'}
+                    {d.statut_validation === 'verifie' ? uiText('Vérifiée') : uiText('Brouillon')}
                   </span>
                 </div>
-                <p className="text-slate-600">Signes : {d.signes.join(', ')}</p>
+                <p className="text-slate-600">{uiText("Signes :")} {d.signes.map(uiText).join(isAr ? '، ' : ', ')}</p>
               </div>
             ))
           )}
@@ -385,7 +386,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         {/* Section 2 : Catalogue général */}
         <div className="space-y-2">
           <h3 className="text-xs font-extrabold uppercase text-slate-600 px-1">
-            Catalogue général ({catalogFiltered.length}) — touchez une fiche pour l'ouvrir
+            {uiText("Catalogue général (")}{catalogFiltered.length}{uiText(") — touchez une fiche pour l'ouvrir")}
           </h3>
           {catalogFiltered.map(d => (
             <div
@@ -395,27 +396,27 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             >
               <div className="flex justify-between items-start gap-2">
                 <div>
-                  <p className="font-extrabold text-slate-800">{d.nom_fr} — {d.nom_ar}</p>
+                  <p className="font-extrabold text-slate-800">{isAr ? d.nom_ar || d.nom_fr : d.nom_fr + ' — ' + d.nom_ar}</p>
                   <p className="text-[10px] text-slate-500">
-                    ID : {d.id} • Famille : {d.famille}
-                    {d.appellations_dz.length > 0 ? ` • DZ : ${d.appellations_dz.join(', ')}` : ''}
+                    {uiText("ID :")} {d.id} {uiText("• Famille :")} {isAr ? ALL_DISEASE_FAMILIES.find(f => f.id === d.famille)?.labelAr || d.famille : d.famille}
+                    {d.appellations_dz.length > 0 ? ` • ${uiText('DZ :')} ${d.appellations_dz.join(', ')}` : ''}
                   </p>
                 </div>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${d.statut_validation === 'verifie' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                  {d.statut_validation === 'verifie' ? 'Vérifiée' : 'Brouillon'}
+                  {d.statut_validation === 'verifie' ? uiText('Vérifiée') : uiText('Brouillon')}
                 </span>
               </div>
-              <p className="text-slate-700"><strong>Signes :</strong> {d.signes.join(', ')}</p>
+              <p className="text-slate-700"><strong>{uiText("Signes :")}</strong> {d.signes.map(uiText).join(isAr ? '، ' : ', ')}</p>
               {selectedDiseaseDetail?.id === d.id && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1 text-[11px]">
-                  <p><strong>Gravité :</strong> {d.gravite} • <strong>Contagion :</strong> {d.contagion} • <strong>Urgence :</strong> {d.urgence}</p>
-                  {d.impact_gestation_agneaux && <p><strong>Gestation / Agneaux :</strong> {d.impact_gestation_agneaux}</p>}
-                  {d.examens_confirmation.length > 0 && <p><strong>Examens :</strong> {d.examens_confirmation.join(', ')}</p>}
-                  {d.prevention.length > 0 && <p><strong>Prévention :</strong> {d.prevention.join(', ')}</p>}
+                  <p><strong>{uiText("Gravité :")}</strong> {uiText(d.gravite)} • <strong>{uiText("Contagion :")}</strong> {uiText(d.contagion)} • <strong>{uiText("Urgence :")}</strong> {uiText(d.urgence)}</p>
+                  {d.impact_gestation_agneaux && <p><strong>{uiText("Gestation / Agneaux :")}</strong> {uiText(d.impact_gestation_agneaux)}</p>}
+                  {d.examens_confirmation.length > 0 && <p><strong>{uiText("Examens :")}</strong> {d.examens_confirmation.map(uiText).join(isAr ? '، ' : ', ')}</p>}
+                  {d.prevention.length > 0 && <p><strong>{uiText("Prévention :")}</strong> {d.prevention.map(uiText).join(isAr ? '، ' : ', ')}</p>}
                 </div>
               )}
-              {d.risque_humain && <p className="text-[11px] text-rose-700"><strong>Risque humain :</strong> {d.risque_humain}</p>}
-              <p className="text-[10px] text-slate-400">Source : {d.source} (v{d.version} · {d.date_reference})</p>
+              {d.risque_humain && <p className="text-[11px] text-rose-700"><strong>{uiText("Risque humain :")}</strong> {uiText(d.risque_humain)}</p>}
+              <p className="text-[10px] text-slate-400">{uiText("Source :")} {uiText(d.source)} (v{d.version} · {d.date_reference})</p>
               <div className="flex gap-2 pt-1" onClick={e => e.stopPropagation()}>
                 <button
                   type="button"
@@ -429,7 +430,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   }}
                   className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold text-[11px]"
                 >
-                  {d.statut_validation === 'verifie' ? 'Repasser en brouillon' : 'Marquer vérifiée'}
+                  {d.statut_validation === 'verifie' ? uiText('Repasser en brouillon') : uiText('Marquer vérifiée')}
                 </button>
                 <button
                   type="button"
@@ -439,7 +440,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   }}
                   className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg font-bold text-[11px]"
                 >
-                  {d.archivee ? 'Désarchiver' : 'Archiver'}
+                  {d.archivee ? uiText('Désarchiver') : uiText('Archiver')}
                 </button>
               </div>
             </div>
@@ -622,7 +623,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   key={a.id}
                   type="button"
                   onClick={() => setExcludedAnimalIds(prev => [...prev, a.id])}
-                  title="Cliquer pour exclure cet animal"
+                  title={uiText("Cliquer pour exclure cet animal")}
                   className="bg-white border border-slate-300 px-2 py-0.5 rounded-full text-[11px] font-bold hover:bg-rose-50"
                 >
                   {getAnimalDisplayTag(a)} ×
@@ -683,7 +684,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         {/* Liste des cas récents avec évolution & changement de statut historisé */}
         {cases.length > 0 && (
           <div className="space-y-2">
-            <h3 className="font-extrabold uppercase text-slate-600 px-1">Cas enregistrés ({cases.length})</h3>
+            <h3 className="font-extrabold uppercase text-slate-600 px-1">{uiText("Cas enregistrés (")}{cases.length})</h3>
             {cases.slice(0, 10).map(c => (
               <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-3 space-y-1.5">
                 <div className="flex justify-between">
@@ -691,7 +692,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   <span className="text-[10px] font-bold bg-slate-100 px-2 py-0.5 rounded-full">{c.statut_diagnostic}</span>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  {c.date_debut} • {c.animal_ids.length} animal(aux) • Évolution : <strong>{c.evolution}</strong>
+                  {c.date_debut} • {c.animal_ids.length} {uiText("animal(aux) • Évolution :")} <strong>{c.evolution}</strong>
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <button
@@ -716,13 +717,13 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                     }}
                     className="bg-emerald-50 text-emerald-800 px-2 py-1 rounded-lg font-bold text-[10px]"
                   >
-                    Confirmer (Vét.)
+                    {uiText("Confirmer (Vét.)")}
                   </button>
                   <button type="button" onClick={async () => { await updateCaseDiagnosticStatusAtomic(c.id, c.statut_diagnostic, 'Guérison constatée', 'gueri'); await loadAll(); }} className="bg-blue-50 text-blue-800 px-2 py-1 rounded-lg font-bold text-[10px]">
                     {isAr ? "تسجيل الشفاء" : "Marquer guéri"}
                   </button>
                   <button type="button" onClick={async () => { await updateCaseDiagnosticStatusAtomic(c.id, 'hypothese_ecartee', 'Hypothèse écartée'); await loadAll(); }} className="bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-bold text-[10px]">
-                    Écarter hypothèse
+                    {uiText("Écarter hypothèse")}
                   </button>
                 </div>
               </div>
@@ -740,9 +741,9 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
       if (!productSearch.trim()) return true;
       const q = normalizeSearchText(productSearch);
       return (
-        normalizeSearchText(p.nom_commercial).includes(q) ||
-        normalizeSearchText(p.substance_active).includes(q) ||
-        normalizeSearchText(p.categorie).includes(q)
+        normalizeSearchText(uiText(p.nom_commercial)).includes(q) || normalizeSearchText(p.nom_commercial).includes(q) ||
+        normalizeSearchText(uiText(p.substance_active)).includes(q) || normalizeSearchText(p.substance_active).includes(q) ||
+        normalizeSearchText(uiText(p.categorie)).includes(q) || normalizeSearchText(p.categorie).includes(q)
       );
     });
 
@@ -760,7 +761,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <div className="flex justify-between items-center">
             <h2 className="font-extrabold uppercase text-slate-700">
-              Bibliothèque Produits & Vaccins ({filteredProducts.length})
+              {uiText("Bibliothèque Produits & Vaccins (")}{filteredProducts.length})
             </h2>
             <button
               type="button"
@@ -775,7 +776,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
               }}
               className="bg-[#2C5E43] text-white font-bold px-3 py-1.5 rounded-lg"
             >
-              {showAddProduct ? 'Fermer' : '+ Produit'}
+              {showAddProduct ? uiText('Fermer') : uiText('+ Produit')}
             </button>
           </div>
 
@@ -783,32 +784,32 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             type="text"
             value={productSearch}
             onChange={e => setProductSearch(e.target.value)}
-            placeholder="Rechercher un produit dès les premières lettres (sans accents)..."
+            placeholder={uiText("Rechercher un produit dès les premières lettres (sans accents)...")}
             className="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2"
           />
 
           {showAddProduct && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
               <p className="font-extrabold text-emerald-900">
-                {editingProduct ? `Modifier : ${editingProduct.nom_commercial}` : 'Nouveau produit'}
+                {editingProduct ? `${uiText('Modifier')} : ${editingProduct.nom_commercial}` : uiText('Nouveau produit')}
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <input value={prodName} onChange={e => setProdName(e.target.value)} placeholder="Nom commercial *" className="border rounded-lg p-2 bg-white" />
-                <input value={prodSub} onChange={e => setProdSub(e.target.value)} placeholder="Substance active *" className="border rounded-lg p-2 bg-white" />
+                <input value={prodName} onChange={e => setProdName(e.target.value)} placeholder={uiText("Nom commercial *")} className="border rounded-lg p-2 bg-white" />
+                <input value={prodSub} onChange={e => setProdSub(e.target.value)} placeholder={uiText("Substance active *")} className="border rounded-lg p-2 bg-white" />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <select value={prodCat} onChange={e => setProdCat(e.target.value as any)} className="border rounded-lg p-2 bg-white font-bold">
-                  <option value="vaccin">Vaccin</option>
-                  <option value="antibiotique">Antibiotique</option>
-                  <option value="antiparasitaire">Antiparasitaire</option>
-                  <option value="anti_inflammatoire">Anti-inflammatoire</option>
-                  <option value="vitamine_mineral">Vitamine / Minéral</option>
-                  <option value="antiseptique">Antiseptique</option>
+                  <option value="vaccin">{uiText("Vaccin")}</option>
+                  <option value="antibiotique">{uiText("Antibiotique")}</option>
+                  <option value="antiparasitaire">{uiText("Antiparasitaire")}</option>
+                  <option value="anti_inflammatoire">{uiText("Anti-inflammatoire")}</option>
+                  <option value="vitamine_mineral">{uiText("Vitamine / Minéral")}</option>
+                  <option value="antiseptique">{uiText("Antiseptique")}</option>
                 </select>
-                <input type="number" min="0" value={prodMeatDays} onChange={e => setProdMeatDays(e.target.value)} placeholder="Délai viande (j)" className="border rounded-lg p-2 bg-white" />
-                <input type="number" min="0" value={prodMilkDays} onChange={e => setProdMilkDays(e.target.value)} placeholder="Délai lait (j)" className="border rounded-lg p-2 bg-white" />
+                <input type="number" min="0" value={prodMeatDays} onChange={e => setProdMeatDays(e.target.value)} placeholder={uiText("Délai viande (j)")} className="border rounded-lg p-2 bg-white" />
+                <input type="number" min="0" value={prodMilkDays} onChange={e => setProdMilkDays(e.target.value)} placeholder={uiText("Délai lait (j)")} className="border rounded-lg p-2 bg-white" />
               </div>
-              <input value={prodSource} onChange={e => setProdSource(e.target.value)} placeholder="Source notice Algérie (laisser délais vides si inconnus)" className="w-full border rounded-lg p-2 bg-white" />
+              <input value={prodSource} onChange={e => setProdSource(e.target.value)} placeholder={uiText("Source notice Algérie (laisser délais vides si inconnus)")} className="w-full border rounded-lg p-2 bg-white" />
               <button
                 type="button"
                 onClick={async () => {
@@ -840,7 +841,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 }}
                 className="w-full bg-[#2C5E43] text-white font-bold py-2 rounded-lg"
               >
-                {editingProduct ? 'Enregistrer les modifications' : 'Enregistrer le produit'}
+                {editingProduct ? uiText('Enregistrer les modifications') : uiText('Enregistrer le produit')}
               </button>
             </div>
           )}
@@ -849,9 +850,9 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             {filteredProducts.map(p => (
               <div key={p.id} className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex justify-between items-start gap-2">
                 <div>
-                  <p className="font-extrabold text-slate-800">{p.nom_commercial} ({p.categorie})</p>
+                  <p className="font-extrabold text-slate-800">{uiText(p.nom_commercial)} ({uiText(p.categorie)})</p>
                   <p className="text-[11px] text-slate-600">
-                    Substance : {p.substance_active} • Viande : {p.delai_viande_jours !== undefined ? `${p.delai_viande_jours} j` : 'Inconnu'} • Lait : {p.delai_lait_jours !== undefined ? `${p.delai_lait_jours} j` : 'Inconnu'}
+                    {uiText("Substance :")} {uiText(p.substance_active)} {uiText("• Viande :")} {p.delai_viande_jours !== undefined ? `${p.delai_viande_jours} ${isAr ? 'يوم' : 'j'}` : uiText('Inconnu')} {uiText("• Lait :")} {p.delai_lait_jours !== undefined ? `${p.delai_lait_jours} ${isAr ? 'يوم' : 'j'}` : uiText('Inconnu')}
                   </p>
                 </div>
                 <div className="flex gap-1 flex-shrink-0">
@@ -869,18 +870,18 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                     }}
                     className="bg-blue-50 text-blue-700 px-2 py-1 rounded-lg font-bold text-[10px]"
                   >
-                    Modifier
+                    {uiText("Modifier")}
                   </button>
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!window.confirm(`Archiver « ${p.nom_commercial} » ? Les actes passés seront conservés.`)) return;
+                      if (!window.confirm(isAr ? `أرشفة ${p.nom_commercial} مع حفظ التدخلات السابقة؟` : `Archiver « ${uiText(p.nom_commercial)} » ? Les actes passés seront conservés.`)) return;
                       await archiveVetProductAtomic(p.id, true);
                       await loadAll();
                     }}
                     className="bg-slate-200 text-slate-700 px-2 py-1 rounded-lg font-bold text-[10px]"
                   >
-                    Archiver
+                    {uiText("Archiver")}
                   </button>
                 </div>
               </div>
@@ -891,18 +892,18 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         {/* Enregistrer un acte (commence avec 0 animal sélectionné, type aligné au produit, sans MOUAFKI prérempli) */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <h2 className="font-extrabold uppercase text-slate-700">
-            Enregistrer un acte vétérinaire / Vaccination
+            {uiText("Enregistrer un acte vétérinaire / Vaccination")}
           </h2>
           <div className="grid grid-cols-2 gap-2">
             <select value={actStatus} onChange={e => setActStatus(e.target.value as any)} className="border rounded-lg p-2 font-bold bg-white">
-              <option value="realise">Acte RÉALISÉ</option>
-              <option value="prevu">Acte PRÉVU</option>
+              <option value="realise">{uiText("Acte RÉALISÉ")}</option>
+              <option value="prevu">{uiText("Acte PRÉVU")}</option>
             </select>
             <select value={actType} onChange={e => setActType(e.target.value as any)} className="border rounded-lg p-2 font-bold bg-white">
-              <option value="vaccin">Vaccin</option>
-              <option value="traitement">Traitement</option>
-              <option value="deparasitage">Déparasitage</option>
-              <option value="consultation">Consultation</option>
+              <option value="vaccin">{uiText("Vaccin")}</option>
+              <option value="traitement">{uiText("Traitement")}</option>
+              <option value="deparasitage">{uiText("Déparasitage")}</option>
+              <option value="consultation">{uiText("Consultation")}</option>
             </select>
           </div>
           <select
@@ -917,23 +918,23 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             }}
             className="w-full border rounded-lg p-2 bg-white font-semibold"
           >
-            <option value="">Choisir produit du catalogue (aligne automatiquement le type d'acte)</option>
+            <option value="">{uiText("Choisir produit du catalogue (aligne automatiquement le type d'acte)")}</option>
             {products.filter(p => !p.archive).map(p => (
-              <option key={p.id} value={p.id}>{p.nom_commercial} ({p.categorie})</option>
+              <option key={p.id} value={p.id}>{uiText(p.nom_commercial)} ({uiText(p.categorie)})</option>
             ))}
           </select>
-          <input value={actProdName} onChange={e => setActProdName(e.target.value)} placeholder="Nom produit / acte *" className="w-full border rounded-lg p-2" />
+          <input value={actProdName} onChange={e => setActProdName(e.target.value)} placeholder={uiText("Nom produit / acte *")} className="w-full border rounded-lg p-2" />
           <div className="grid grid-cols-2 gap-2">
-            <input value={actDose} onChange={e => setActDose(e.target.value)} placeholder="Dose administrée (ex: 2 mL)" className="border rounded-lg p-2" />
-            <input value={actPrescriber} onChange={e => setActPrescriber(e.target.value)} placeholder="Vétérinaire prescripteur" className="border rounded-lg p-2" />
+            <input value={actDose} onChange={e => setActDose(e.target.value)} placeholder={uiText("Dose administrée (ex: 2 mL)")} className="border rounded-lg p-2" />
+            <input value={actPrescriber} onChange={e => setActPrescriber(e.target.value)} placeholder={uiText("Vétérinaire prescripteur")} className="border rounded-lg p-2" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] font-bold text-slate-500">Date réelle de visite / acte</label>
+              <label className="text-[10px] font-bold text-slate-500">{uiText("Date réelle de visite / acte")}</label>
               <input type="date" value={actDateReelle} onChange={e => setActDateReelle(e.target.value)} className="w-full border rounded-lg p-2 font-bold" />
             </div>
             <div>
-              <label className="text-[10px] font-bold text-slate-500">Date de rappel (laisser vide si inconnue)</label>
+              <label className="text-[10px] font-bold text-slate-500">{uiText("Date de rappel (laisser vide si inconnue)")}</label>
               <input type="date" value={actDateRappel} onChange={e => setActDateRappel(e.target.value)} className="w-full border rounded-lg p-2 font-bold" />
             </div>
           </div>
@@ -941,7 +942,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
             <div className="flex justify-between items-center">
               <span className="font-extrabold text-slate-700">
-                Animaux sélectionnés : {actAnimalIds.length} (démarre à 0)
+                {uiText("Animaux sélectionnés :")} {actAnimalIds.length} {uiText("(démarre à 0)")}
               </span>
               <div className="flex gap-1.5">
                 {lots.map(l => (
@@ -956,7 +957,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 ))}
                 {actAnimalIds.length > 0 && (
                   <button type="button" onClick={() => setActAnimalIds([])} className="text-[10px] font-bold text-rose-700 underline">
-                    Vider
+                    {uiText("Vider")}
                   </button>
                 )}
               </div>
@@ -984,7 +985,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             type="button"
             onClick={async () => {
               if (actAnimalIds.length === 0) {
-                return alert('Sélectionnez au moins un animal avant de valider.');
+                return alert(isAr ? 'اختر حيوانًا واحدًا على الأقل.' : 'Sélectionnez au moins un animal avant de valider.');
               }
               // Vérifier la présence des animaux pour un acte ancien (date antérieure à aujourd'hui)
               if (actDateReelle && actDateReelle < today) {
@@ -1026,7 +1027,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             }}
             className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl"
           >
-            Enregistrer l'acte ({actAnimalIds.length} animal{actAnimalIds.length > 1 ? 'ux' : ''})
+            {uiText("Enregistrer l'acte (")}{actAnimalIds.length} {uiText("animal")}{!isAr && actAnimalIds.length > 1 ? 'ux' : ''})
           </button>
         </div>
       </div>
@@ -1048,10 +1049,10 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
         <div className="flex justify-between items-center gap-2">
           <h2 className="font-extrabold uppercase text-slate-700">
-            Tableau de bord — Mémoire Sanitaire Ferme Malek
+            {uiText("Tableau de bord — Mémoire Sanitaire Ferme Malek")}
           </h2>
           <select value={memLotFilter} onChange={e => setMemLotFilter(e.target.value)} className="border rounded-lg p-1.5 bg-white font-bold">
-            <option value="all">Tout le cheptel</option>
+            <option value="all">{uiText("Tout le cheptel")}</option>
             {lots.map(l => (
               <option key={l.id} value={String(l.id)}>{l.nom}</option>
             ))}
@@ -1060,28 +1061,28 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
 
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="bg-slate-50 rounded-xl p-2.5">
-            <p className="text-[10px] text-slate-500 font-bold">Animaux distincts touchés</p>
+            <p className="text-[10px] text-slate-500 font-bold">{uiText("Animaux distincts touchés")}</p>
             <p className="text-lg font-black text-slate-800">
-              {memoryStats.distinctAffectedAnimals} / {memoryStats.denominatorAnimals}
+              <bdi dir="ltr">{memoryStats.distinctAffectedAnimals} / {memoryStats.denominatorAnimals}</bdi>
             </p>
             <p className="text-[11px] font-extrabold text-[#2C5E43]">
               {memoryStats.affectedRatePct !== null ? `${memoryStats.affectedRatePct} %` : 'N/D'}
             </p>
           </div>
           <div className="bg-emerald-50 rounded-xl p-2.5">
-            <p className="text-[10px] text-emerald-700 font-bold">Vaccinés (distincts)</p>
+            <p className="text-[10px] text-emerald-700 font-bold">{uiText("Vaccinés (distincts)")}</p>
             <p className="text-lg font-black text-emerald-800">{memoryStats.vaccinatedDistinctAnimals}</p>
-            <p className="text-[10px] text-slate-500">Quarantaine : {memoryStats.quarantineCount}</p>
+            <p className="text-[10px] text-slate-500">{uiText("Quarantaine :")} {memoryStats.quarantineCount}</p>
           </div>
           <div className="bg-amber-50 rounded-xl p-2.5">
-            <p className="text-[10px] text-amber-800 font-bold">Coût sanitaire</p>
-            <p className="text-base font-black text-amber-900">{memoryStats.totalVetCostDzd} DZD</p>
-            <p className="text-[10px] text-slate-500">Rechutes : {memoryStats.recurrenceCount}</p>
+            <p className="text-[10px] text-amber-800 font-bold">{uiText("Coût sanitaire")}</p>
+            <p className="text-base font-black text-amber-900">{memoryStats.totalVetCostDzd} {uiText("DZD")}</p>
+            <p className="text-[10px] text-slate-500">{uiText("Rechutes :")} {memoryStats.recurrenceCount}</p>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl p-2">
-          <span className="font-bold text-slate-600">Seuil de vigilance configurable (%) :</span>
+          <span className="font-bold text-slate-600">{uiText("Seuil de vigilance configurable (%) :")}</span>
           <input
             type="number"
             min="1"
@@ -1102,7 +1103,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
       {/* Dossier vétérinaire partageable (option à soumettre au propriétaire) + Antécédents généalogiques */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
         <h2 className="font-extrabold uppercase text-slate-700">
-          Aperçu de dossier vétérinaire partageable & Antécédents
+          {uiText("Aperçu de dossier vétérinaire partageable & Antécédents")}
         </h2>
         <select
           value={shareAnimalId}
@@ -1114,6 +1115,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
               setSharePreviewText(
                 buildShareableVetDossierPreview({
                   animal: anim,
+                  arabic: isAr,
                   cases,
                   interventions,
                   healthRecords,
@@ -1128,7 +1130,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
           }}
           className="w-full border rounded-lg p-2 bg-white font-bold"
         >
-          <option value="">Sélectionner un animal pour générer l'aperçu...</option>
+          <option value="">{uiText("Sélectionner un animal pour générer l'aperçu...")}</option>
           {animals.map(a => (
             <option key={a.id} value={a.id}>{getAnimalDisplayTag(a)} ({a.race})</option>
           ))}
@@ -1136,16 +1138,16 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
 
         {withdrawalInfo && withdrawalInfo.hasAlert && (
           <div className="bg-rose-50 border border-rose-300 text-rose-800 rounded-xl p-2.5 font-bold">
-            🚫 Alerte délai d'attente avant vente : {withdrawalInfo.alerts.join(' ')}
+            {uiText("🚫 Alerte délai d'attente avant vente :")} {withdrawalInfo.alerts.join(' ')}
           </div>
         )}
 
         {antecedents && (
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1">
             <p className="font-bold text-slate-700">
-              Antécédents généalogiques ({antecedents.relativesChecked} parent(s)/descendant(s)) : {antecedents.relatedCasesCount} cas sanitaire(s), {antecedents.relatedGestationLossesCount} perte(s) de gestation.
+              {uiText("Antécédents généalogiques (")}{antecedents.relativesChecked} {uiText("parent(s)/descendant(s)) :")} {antecedents.relatedCasesCount} {uiText("cas sanitaire(s),")} {antecedents.relatedGestationLossesCount} {uiText("perte(s) de gestation.")}
             </p>
-            <p className="text-[10px] text-slate-500 italic">{antecedents.disclaimer}</p>
+            <p className="text-[10px] text-slate-500 italic">{isAr ? 'استعراض وثائقي للسوابق العائلية فقط، دون استنتاج وراثي تلقائي.' : antecedents.disclaimer}</p>
           </div>
         )}
 
@@ -1159,19 +1161,19 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 type="button"
                 onClick={() => {
                   void navigator.clipboard?.writeText(sharePreviewText);
-                  alert('Aperçu du dossier copié dans le presse-papiers (aucun envoi automatique).');
+                  alert(uiText('Aperçu du dossier copié dans le presse-papiers (aucun envoi automatique).'));
                 }}
                 className="flex-1 bg-[#2C5E43] text-white font-bold py-2 rounded-xl"
               >
-                Copier l'aperçu (partage manuel)
+                {uiText("Copier l'aperçu (partage manuel)")}
               </button>
               <button
                 type="button"
                 disabled
                 className="flex-1 bg-slate-100 text-slate-400 font-bold py-2 rounded-xl cursor-not-allowed"
-                title="Option soumise à validation du propriétaire — aucun envoi automatique"
+                title={uiText("Option soumise à validation du propriétaire — aucun envoi automatique")}
               >
-                WhatsApp (option à valider)
+                {uiText("WhatsApp (option à valider)")}
               </button>
             </div>
           </div>

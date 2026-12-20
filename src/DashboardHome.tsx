@@ -1,3 +1,4 @@
+import { uiText } from './utils/uiText';
 import { groupLots } from './quarantine';
 // src/DashboardHome.tsx
 import React, { useState, useEffect, useCallback } from 'react';
@@ -365,7 +366,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
               <div>
                 <p className="text-xs font-semibold text-slate-500 mb-1">{t('cost_optimization')}</p>
                 <p className="text-2xl font-black text-slate-800 tracking-tight">
-                  {avgDailyCost.toFixed(2).replace('.', ',')} <span className="text-sm font-bold text-slate-500">DZD</span>
+                  {avgDailyCost.toFixed(2).replace('.', ',')} <span className="text-sm font-bold text-slate-500">{uiText("DZD")}</span>
                 </p>
                 <p className="text-[10px] text-slate-400 font-medium mt-1">{t('average_cost_day')}</p>
               </div>

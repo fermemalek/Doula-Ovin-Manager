@@ -1,3 +1,4 @@
+import { uiText } from './utils/uiText';
 import { useLanguage } from './context/LanguageContext';
 // src/RemindersView.tsx
 import { useState, useEffect, useCallback } from 'react';
@@ -214,7 +215,22 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
     }
   };
 
+  const reminderTitle = (r: Reminder) => {
+    if (!isAr) return r.title;
+    if (r.type === 'P30' || r.type === 'P90') return r.title.replace(/^Pesée /, 'وزن ');
+    if (r.type === 'T+35h') return r.title.replace(/^Contrôle /, 'مراقبة ');
+    if (r.type === 'VET') return r.title.replace(/^Rappel /, 'تذكير ');
+    return r.title;
+  };
   const getStatusText = (r: Reminder) => {
+    if (isAr) {
+      const hours = r.heuresRestantes;
+      if (['T+35h','FEED','FARM'].includes(r.type) && hours !== undefined && Math.abs(hours) < 48)
+        return hours < 0 ? `متأخر بمقدار ${-hours} ساعة` : hours === 0 ? 'الآن' : `بعد ${hours} ساعة`;
+      if (r.status === 'overdue') return `متأخر بمقدار ${Math.abs(r.joursRestants)} يوم`;
+      if (!r.joursRestants) return 'اليوم';
+      return `${r.status === 'urgent' ? 'عاجل' : 'مطلوب'} خلال ${r.joursRestants} يوم`;
+    }
     if ((r.type === 'T+35h' || r.type === 'FEED' || r.type === 'FARM') && r.heuresRestantes !== undefined && Math.abs(r.heuresRestantes) < 48) {
       if (r.heuresRestantes < 0) return `EN RETARD (${Math.abs(r.heuresRestantes)} h)`;
       if (r.heuresRestantes === 0) return 'Maintenant !';
@@ -231,17 +247,17 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
     if (r.type === 'T+35h' || r.type === 'FEED' || r.type === 'FARM') {
       const datePart = d.toLocaleDateString('fr-FR');
       const timePart = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      return `${datePart} à ${timePart}`;
+      return isAr ? `${datePart}، ${timePart}` : `${datePart} à ${timePart}`;
     }
     return d.toLocaleDateString('fr-FR');
   };
 
   return (
     <div className="bg-gray-50 min-h-screen pb-8 relative">
-      <header className="bg-white border-b border-gray-200 p-4 pl-14 sticky top-0 z-10">
-        <h1 className="text-xl font-bold text-gray-800">Mes Rappels</h1>
+      <header className="bg-white border-b border-gray-200 p-4 ps-14 sticky top-0 z-10">
+        <h1 className="text-xl font-bold text-gray-800">{uiText("Mes Rappels")}</h1>
         <p className="text-sm text-gray-500">
-          {reminders.length} tâche{reminders.length > 1 ? 's' : ''} programmée{reminders.length > 1 ? 's' : ''}
+          {reminders.length} {uiText("tâche")}{!isAr && reminders.length > 1 ? 's' : ''} {uiText("programmée")}{!isAr && reminders.length > 1 ? 's' : ''}
         </p>
       </header>
       <AlarmControls />
@@ -250,8 +266,8 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
         {reminders.length === 0 ? (
           <div className="flex flex-col items-center justify-center pt-20 text-gray-400">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
-            <p className="font-bold">Aucun rappel</p>
-            <p className="text-sm">Tout est à jour !</p>
+            <p className="font-bold">{uiText("Aucun rappel")}</p>
+            <p className="text-sm">{uiText("Tout est à jour !")}</p>
           </div>
         ) : (
           reminders.map(r => (
@@ -262,7 +278,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
             >
               <div className="flex justify-between items-start gap-2">
                 <div className="min-w-0">
-                  <p className="font-bold text-sm">{r.title}</p>
+                  <p className="font-bold text-sm">{reminderTitle(r)}</p>
                   <p className="text-xs mt-1 opacity-80">{getStatusText(r)}</p>
                 </div>
                 <span
@@ -281,16 +297,16 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                   }`}
                 >
                   {r.type === 'VET'
-                    ? 'Vétérinaire'
+                    ? uiText('Vétérinaire')
                     : r.type === 'FEED'
                     ? 'Nourrissage'
                     : r.type === 'GESTATION'
                     ? r.isAdvanceReminder
-                      ? 'Pré-rappel'
+                      ? uiText('Pré-rappel')
                       : 'Gestation'
                     : r.type === 'FARM'
                     ? r.isAdvanceReminder
-                      ? 'Pré-rappel'
+                      ? uiText('Pré-rappel')
                       : 'Tâche ferme'
                     : r.type === 'STOCK'
                     ? 'Stock aliment'
@@ -299,7 +315,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
               </div>
               <div className="flex items-center justify-between gap-2 mt-2">
                 <p className="text-xs font-semibold opacity-75">
-                  Échéance : {formatDueDate(r)}
+                  {uiText("Échéance :")} {formatDueDate(r)}
                 </p>
                 {(r.type === 'P30' || r.type === 'P90') && onOpenGrowthForAnimal && (
                   <button
@@ -310,7 +326,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                     }}
                     className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm hover:bg-[#245035] active:scale-95 transition-all flex-shrink-0"
                   >
-                    Saisir la pesée
+                    {uiText("Saisir la pesée")}
                   </button>
                 )}
                 {r.type === 'STOCK' && onOpenFeedStock && (
@@ -322,7 +338,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                     }}
                     className="bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm hover:bg-rose-800 active:scale-95 transition-all flex-shrink-0"
                   >
-                    Ouvrir Stocks
+                    {uiText("Ouvrir Stocks")}
                   </button>
                 )}
                 {r.type === 'GESTATION' && onOpenBirthForMother && (
@@ -334,7 +350,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                     }}
                     className="bg-pink-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm hover:bg-pink-700 active:scale-95 transition-all flex-shrink-0"
                   >
-                    Déclarer la naissance
+                    {uiText("Déclarer la naissance")}
                   </button>
                 )}
               </div>
@@ -350,10 +366,10 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
           <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl">
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
 
-            <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">{selectedReminder.title}</h2>
+            <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">{reminderTitle(selectedReminder)}</h2>
             {selectedReminder.feedRecipientIds && <p className="text-xs text-center break-words">{isAr ? 'الحيوانات' : 'Animaux'} · {selectedReminder.feedRecipientIds.join(' · ')}</p>}
             <p className="text-center text-sm text-gray-500 mb-4">
-              Type : {selectedReminder.type === 'VET' ? 'Rappel Vétérinaire' : selectedReminder.type}
+              {uiText("Type :")} {selectedReminder.type === 'VET' ? uiText('Rappel Vétérinaire') : selectedReminder.type}
             </p>
 
             {modalError && (
@@ -390,7 +406,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                   }}
                   className="w-full bg-emerald-700 text-white font-bold py-3 rounded-xl hover:bg-emerald-800 transition-colors flex items-center justify-center gap-2"
                 >
-                  Saisir la pesée ({selectedReminder.type})
+                  {uiText("Saisir la pesée (")}{selectedReminder.type})
                 </button>
               )}
 
@@ -432,12 +448,12 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                 {selectedReminder.isAdvanceReminder ? (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                    Acquitter le pré-rappel (garder l'échéance ouverte)
+                    {uiText("Acquitter le pré-rappel (garder l'échéance ouverte)")}
                   </>
                 ) : selectedReminder.type === 'GESTATION' ? (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                    Marquer agnelage effectué (clôturer gestation)
+                    {uiText("Marquer agnelage effectué (clôturer gestation)")}
                   </>
                 ) : selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? (
                   <>
@@ -447,7 +463,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                 ) : (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                    Supprimer ce rappel
+                    {uiText("Supprimer ce rappel")}
                   </>
                 )}
               </button>

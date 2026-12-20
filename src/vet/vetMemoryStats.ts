@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/vet/vetMemoryStats.ts
 import type {
   Animal,
@@ -202,6 +203,7 @@ export const exploreGenealogicalHealthAntecedents = (
  * (Option à soumettre au propriétaire — aucun envoi WhatsApp automatique).
  */
 export const buildShareableVetDossierPreview = (params: {
+  arabic?: boolean;
   animal: Animal;
   cases: VetCaseRecord[];
   interventions: VetInterventionRecord[];
@@ -218,48 +220,48 @@ export const buildShareableVetDossierPreview = (params: {
   const isDeceased = animal.statut === 'decede' || Boolean(animal.est_mort_ne);
 
   const lines = [
-    `=== DOSSIER VÉTÉRINAIRE — FERME MALEK ===`,
-    `Animal : ${tag} (ID interne : ${animal.id})`,
-    `Sexe : ${animal.sexe === 'femelle' ? 'Femelle' : 'Mâle'} | Race : ${animal.race || 'N/C'} | Poids : ${animal.poids_initial} kg`
+    params.arabic ? `=== الملف البيطري — مزرعة مالك ===` : `=== DOSSIER VÉTÉRINAIRE — FERME MALEK ===`,
+    params.arabic ? `الحيوان ${tag} (المعرّف الداخلي ${animal.id})` : `Animal : ${tag} (ID interne : ${animal.id})`,
+    params.arabic ? `الجنس ${animal.sexe === 'femelle' ? 'أنثى' : 'ذكر'} | السلالة ${animal.race || 'غير معروفة'} | الوزن ${animal.poids_initial} كغ` : `Sexe : ${animal.sexe === 'femelle' ? 'Femelle' : 'Mâle'} | Race : ${animal.race || 'N/C'} | Poids : ${animal.poids_initial} kg`
   ];
 
   if (isDeceased) {
     // OV-ORDRE-007 : retirer 'sain' et mentions de vente pour un décès ; reprendre observations & soins de décès sans créer de diagnostic
-    lines.push(`Statut : Décédé (${deathRecord?.date_deces || animal.date_deces || 'date N/C'})`);
+    lines.push(params.arabic ? `الحالة نفوق (${deathRecord?.date_deces || animal.date_deces || 'تاريخ مجهول'})` : `Statut : Décédé (${deathRecord?.date_deces || animal.date_deces || 'date N/C'})`);
     lines.push(
-      `Qualification de la cause : ${deathRecord ? deathRecord.statut_cause : animal.cause_deces ? 'Texte initial (non qualifié)' : 'Cause inconnue'}`
+      params.arabic ? `تصنيف السبب ${deathRecord ? uiText(deathRecord.statut_cause) : animal.cause_deces ? 'نص أولي غير مصنّف' : 'سبب مجهول'}` : `Qualification de la cause : ${deathRecord ? deathRecord.statut_cause : animal.cause_deces ? 'Texte initial (non qualifié)' : 'Cause inconnue'}`
     );
     if (deathRecord?.cause_originale_brute || (!deathRecord && animal.cause_deces)) {
-      lines.push(`Texte initial enregistré : « ${deathRecord?.cause_originale_brute || animal.cause_deces} »`);
+      lines.push(params.arabic ? `النص الأصلي المسجل « ${deathRecord?.cause_originale_brute || animal.cause_deces} »` : `Texte initial enregistré : « ${deathRecord?.cause_originale_brute || animal.cause_deces} »`);
     }
     if (deathRecord?.symptomes_observations) {
-      lines.push(`Observations / Symptômes liés au décès : ${deathRecord.symptomes_observations}`);
+      lines.push(params.arabic ? `ملاحظات وأعراض مرتبطة بالنفوق ${deathRecord.symptomes_observations}` : `Observations / Symptômes liés au décès : ${deathRecord.symptomes_observations}`);
     }
     if (deathRecord?.soins_recus) {
-      lines.push(`Soins reçus avant décès : ${deathRecord.soins_recus}`);
+      lines.push(params.arabic ? `العلاجات قبل النفوق ${deathRecord.soins_recus}` : `Soins reçus avant décès : ${deathRecord.soins_recus}`);
     }
     if (deathLogs.length > 0) {
-      lines.push(`Journal des rectifications du décès (${deathLogs.length}) :`);
+      lines.push(params.arabic ? `سجل تصحيحات النفوق (${deathLogs.length})` : `Journal des rectifications du décès (${deathLogs.length}) :`);
       for (const l of deathLogs) {
         lines.push(
-          `  • ${l.date_rectification.slice(0, 10)} | ${l.auteur} | Motif : ${l.motif} | ${l.champ} : « ${l.ancienne_valeur || '—'} » → « ${l.nouvelle_valeur || '—'} »`
+          params.arabic ? `  • ${l.date_rectification.slice(0, 10)} | ${l.auteur} | السبب ${l.motif} | ${l.champ} « ${l.ancienne_valeur || '—'} » ← « ${l.nouvelle_valeur || '—'} »` : `  • ${l.date_rectification.slice(0, 10)} | ${l.auteur} | Motif : ${l.motif} | ${l.champ} : « ${l.ancienne_valeur || '—'} » → « ${l.nouvelle_valeur || '—'} »`
         );
       }
     }
   } else {
     const withdrawal = checkWithdrawalBeforeSale(animal.id, interventions);
-    lines.push(`Statut : ${animal.statut} | État santé : ${animal.etat_sante || 'sain'}`);
+    lines.push(params.arabic ? `الحالة ${uiText(animal.statut)} | الصحة ${uiText(animal.etat_sante || 'sain')}` : `Statut : ${animal.statut} | État santé : ${animal.etat_sante || 'sain'}`);
     lines.push(
-      `Délais d'attente avant vente : ${withdrawal.status === 'ok' ? 'Aucun délai bloquant connu' : withdrawal.alerts.join(' ; ')}`
+      params.arabic ? `فترات الانتظار قبل البيع ${withdrawal.status === 'ok' ? 'لا توجد فترة مانعة معروفة' : withdrawal.alerts.join(' ؛ ')}` : `Délais d'attente avant vente : ${withdrawal.status === 'ok' ? 'Aucun délai bloquant connu' : withdrawal.alerts.join(' ; ')}`
     );
   }
 
   lines.push(
-    `Cas sanitaires enregistrés : ${animalCases.length}`,
-    `Interventions / Soins : ${animalRecords.length}`,
-    `Observations terrain : ${animalObs.length}`,
+    params.arabic ? `الحالات الصحية المسجلة ${animalCases.length}` : `Cas sanitaires enregistrés : ${animalCases.length}`,
+    params.arabic ? `التدخلات والعلاجات ${animalRecords.length}` : `Interventions / Soins : ${animalRecords.length}`,
+    params.arabic ? `الملاحظات الميدانية ${animalObs.length}` : `Observations terrain : ${animalObs.length}`,
     `---`,
-    `Note : Aperçu préparé pour partage manuel autorisé uniquement (aucun envoi automatique).`
+    params.arabic ? `ملاحظة المعاينة للمشاركة اليدوية المصرح بها فقط دون إرسال تلقائي.` : `Note : Aperçu préparé pour partage manuel autorisé uniquement (aucun envoi automatique).`
   );
   return lines.join('\n');
 };

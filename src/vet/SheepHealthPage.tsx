@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import { setHealth } from '../quarantine';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -530,7 +531,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
           </span>
           <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1">
             <Scale className="w-3.5 h-3.5" />
-            {latestWeight} kg
+            {latestWeight} {uiText("kg")}
           </span>
           <span className="bg-white/15 px-2.5 py-1 rounded-lg font-semibold">
             {getAgeLabel(animal.date_naissance, language)}
@@ -795,7 +796,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                       type="button"
                       onClick={() => handleDeleteRecord(rec.id)}
                       className="text-slate-400 hover:text-red-600 p-1 rounded-lg transition-colors"
-                      aria-label="Supprimer"
+                      aria-label={uiText("Supprimer")}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -847,7 +848,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                     )}
                     {rec.cout_dzd !== undefined && rec.cout_dzd > 0 && (
                       <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md font-semibold">
-                        {rec.cout_dzd} DZD
+                        {rec.cout_dzd} {uiText("DZD")}
                       </span>
                     )}
                   </div>
@@ -918,7 +919,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                 onClick={() => setShowDeathModal(false)}
                 className="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
               >
-                Annuler
+                {uiText("Annuler")}
               </button>
               <button
                 type="submit"

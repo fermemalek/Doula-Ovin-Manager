@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/vet/DeceasedRegistryView.tsx
 import React, { useState, useEffect } from 'react';
 import { db, type Animal, type DeathRecord } from '../db';
@@ -41,20 +42,20 @@ export const DeceasedRegistryView: React.FC<{ onUpdated?: () => void }> = ({ onU
     <div className="space-y-3 text-xs">
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2 shadow-sm">
         <h2 className="font-extrabold uppercase text-slate-700">
-          Registre des animaux décédés ({deceased.length})
+          {uiText("Registre des animaux décédés (")}{deceased.length})
         </h2>
         <input
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Rechercher par matricule, boucle ou texte enregistré..."
+          placeholder={uiText("Rechercher par matricule, boucle ou texte enregistré...")}
           className="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2"
         />
       </div>
 
       {filtered.length === 0 ? (
         <p className="text-center text-slate-400 py-8 bg-white rounded-2xl border border-slate-100">
-          Aucun animal décédé trouvé.
+          {uiText("Aucun animal décédé trouvé.")}
         </p>
       ) : (
         <div className="space-y-2">
@@ -67,19 +68,19 @@ export const DeceasedRegistryView: React.FC<{ onUpdated?: () => void }> = ({ onU
                     <p className="font-extrabold text-slate-800 text-sm">
                       {getAnimalDisplayTag(a)}{' '}
                       <span className="text-[10px] font-bold text-slate-500">
-                        ({a.sexe === 'male' ? '♂ Mâle' : '♀ Femelle'})
+                        ({a.sexe === 'male' ? '♂ ' + uiText('Mâle') : '♀ ' + uiText('Femelle')})
                       </span>
                     </p>
                     <p className="text-[11px] text-slate-600">
-                      Décès : <strong>{dr?.date_deces || a.date_deces || 'Date N/C'}</strong> • Cause :{' '}
-                      <strong>{dr ? dr.statut_cause : a.cause_deces || 'Non précisée'}</strong>
+                      {uiText("Décès :")} <strong>{dr?.date_deces || a.date_deces || 'Date N/C'}</strong> {uiText("• Cause :")}{' '}
+                      <strong>{dr ? uiText(dr.statut_cause) : a.cause_deces || uiText('Non précisée')}</strong>
                     </p>
                     {dr?.symptomes_observations && (
-                      <p className="text-[11px] text-slate-500">Observations : {dr.symptomes_observations}</p>
+                      <p className="text-[11px] text-slate-500">{uiText("Observations :")} {dr.symptomes_observations}</p>
                     )}
                     {(dr?.cause_originale_brute || (!dr && a.cause_deces)) && (
                       <p className="text-[10px] text-amber-800">
-                        Texte d'origine : « {dr?.cause_originale_brute || a.cause_deces} »
+                        {uiText("Texte d'origine : «")} {dr?.cause_originale_brute || a.cause_deces} »
                       </p>
                     )}
                   </div>
@@ -88,7 +89,7 @@ export const DeceasedRegistryView: React.FC<{ onUpdated?: () => void }> = ({ onU
                     onClick={() => setSelected(a)}
                     className="bg-slate-800 text-white font-bold px-2.5 py-1.5 rounded-lg text-[11px] flex-shrink-0"
                   >
-                    Compléter ou corriger le décès
+                    {uiText("Compléter ou corriger le décès")}
                   </button>
                 </div>
               </div>

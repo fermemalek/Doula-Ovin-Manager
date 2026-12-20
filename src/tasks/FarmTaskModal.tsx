@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/tasks/FarmTaskModal.tsx
 import React, { useState, useMemo } from 'react';
 import { X, Bell, Trash2 } from 'lucide-react';
@@ -102,7 +103,7 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
       >
         <div className="flex items-center justify-between pb-2 border-b border-slate-100">
           <h3 className="text-base font-extrabold text-slate-800">
-            {initial?.id ? 'Modifier la tâche' : 'Nouvelle tâche de la ferme'}
+            {initial?.id ? uiText('Modifier la tâche') : uiText('Nouvelle tâche de la ferme')}
           </h3>
           <button
             type="button"
@@ -116,39 +117,39 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
         <div className="overflow-y-auto space-y-3 pr-1 flex-1">
           <div>
             <label className="block text-xs font-bold text-slate-600 mb-1">
-              Nom de la tâche *
+              {uiText("Nom de la tâche *")}
             </label>
             <input
               type="text"
               required
               value={titre}
               onChange={e => setTitre(e.target.value)}
-              placeholder="Ex: Nettoyage de la bergerie"
+              placeholder={uiText("Ex: Nettoyage de la bergerie")}
               className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Catégorie</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1">{uiText("Catégorie")}</label>
               <select
                 value={categorie}
                 onChange={e => setCategorie(e.target.value as TaskCategory)}
                 className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
               >
-                <option value="alimentation">Alimentation</option>
-                <option value="eau">Abreuvoirs / Eau</option>
-                <option value="observation">Observation troupeau</option>
-                <option value="nettoyage">Nettoyage</option>
-                <option value="sanitaire">Désinfection / Sanitaire</option>
-                <option value="pesee">Pesée de contrôle</option>
-                <option value="materiel">Entretien matériel</option>
-                <option value="autre">Autre</option>
+                <option value="alimentation">{uiText("Alimentation")}</option>
+                <option value="eau">{uiText("Abreuvoirs / Eau")}</option>
+                <option value="observation">{uiText("Observation troupeau")}</option>
+                <option value="nettoyage">{uiText("Nettoyage")}</option>
+                <option value="sanitaire">{uiText("Désinfection / Sanitaire")}</option>
+                <option value="pesee">{uiText("Pesée de contrôle")}</option>
+                <option value="materiel">{uiText("Entretien matériel")}</option>
+                <option value="autre">{uiText("Autre")}</option>
               </select>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-1">
-                Date et heure d'échéance *
+                {uiText("Date et heure d'échéance *")}
               </label>
               <input
                 type="datetime-local"
@@ -162,27 +163,27 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Répétition</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1">{uiText("Répétition")}</label>
               <select
                 value={repetitionType}
                 onChange={e => setRepetitionType(e.target.value as RepetitionType)}
                 className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
               >
-                <option value="unique">Une seule fois</option>
-                <option value="quotidien">Quotidienne (chaque jour)</option>
-                <option value="hebdomadaire">Hebdomadaire (chaque semaine)</option>
-                <option value="mensuel">Mensuelle (chaque mois)</option>
-                <option value="annuel">Annuelle (chaque année)</option>
-                <option value="intervalle_jours">Tous les X jours</option>
-                <option value="intervalle_heures">Toutes les X heures</option>
-                <option value="intervalle_mois">Tous les X mois</option>
+                <option value="unique">{uiText("Une seule fois")}</option>
+                <option value="quotidien">{uiText("Quotidienne (chaque jour)")}</option>
+                <option value="hebdomadaire">{uiText("Hebdomadaire (chaque semaine)")}</option>
+                <option value="mensuel">{uiText("Mensuelle (chaque mois)")}</option>
+                <option value="annuel">{uiText("Annuelle (chaque année)")}</option>
+                <option value="intervalle_jours">{uiText("Tous les X jours")}</option>
+                <option value="intervalle_heures">{uiText("Toutes les X heures")}</option>
+                <option value="intervalle_mois">{uiText("Tous les X mois")}</option>
               </select>
             </div>
 
             {needsCustomValue ? (
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Intervalle (X)
+                  {uiText("Intervalle (X)")}
                 </label>
                 <input
                   type="number"
@@ -196,14 +197,14 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
             ) : (
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Rappel anticipé (heures avant)
+                  {uiText("Rappel anticipé (heures avant)")}
                 </label>
                 <input
                   type="number"
                   min="0"
                   value={rappelAnticipe}
                   onChange={e => setRappelAnticipe(e.target.value)}
-                  placeholder="Ex: 24"
+                  placeholder={uiText("Ex: 24")}
                   className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
                 />
               </div>
@@ -213,14 +214,14 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
           {needsCustomValue && (
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-1">
-                Rappel anticipé (heures avant)
+                {uiText("Rappel anticipé (heures avant)")}
               </label>
               <input
                 type="number"
                 min="0"
                 value={rappelAnticipe}
                 onChange={e => setRappelAnticipe(e.target.value)}
-                placeholder="Ex: 24"
+                placeholder={uiText("Ex: 24")}
                 className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
               />
             </div>
@@ -228,18 +229,18 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
 
           {nextPreview && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800">
-              Prochaine échéance après réalisation : <strong>{nextPreview}</strong>
+              {uiText("Prochaine échéance après réalisation :")} <strong>{nextPreview}</strong>
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Responsable</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1">{uiText("Responsable")}</label>
               <input
                 type="text"
                 value={responsable}
                 onChange={e => setResponsable(e.target.value)}
-                placeholder="Ex: Exécutant"
+                placeholder={uiText("Ex: Exécutant")}
                 className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
               />
             </div>
@@ -252,18 +253,18 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
                   className="w-4 h-4 text-[#2C5E43] rounded"
                 />
                 <Bell className="w-4 h-4 text-[#2C5E43]" />
-                <span>Notification sonore</span>
+                <span>{uiText("Notification sonore")}</span>
               </label>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Notes</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">{uiText("Notes")}</label>
             <textarea
               rows={2}
               value={notes}
               onChange={e => setNotes(e.target.value)}
-              placeholder="Consignes particulières..."
+              placeholder={uiText("Consignes particulières...")}
               className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
             />
           </div>
@@ -275,7 +276,7 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
               type="button"
               onClick={() => onDelete(initial.id!)}
               className="px-3.5 py-3 rounded-xl bg-red-50 text-red-600 font-bold text-sm hover:bg-red-100"
-              aria-label="Supprimer"
+              aria-label={uiText("Supprimer")}
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -285,13 +286,13 @@ export const FarmTaskModal: React.FC<FarmTaskModalProps> = ({
             onClick={onClose}
             className="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
           >
-            Annuler
+            {uiText("Annuler")}
           </button>
           <button
             type="submit"
             className="flex-1 py-3 rounded-xl bg-[#2C5E43] text-white font-bold text-sm hover:bg-[#245035]"
           >
-            Enregistrer
+            {uiText("Enregistrer")}
           </button>
         </div>
       </form>

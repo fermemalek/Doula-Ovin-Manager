@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/vet/ObservationsView.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -333,7 +334,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                       type="button"
                       onClick={() => handleDelete(obs.id)}
                       className="text-slate-400 hover:text-red-600 p-1 rounded-lg"
-                      aria-label="Supprimer"
+                      aria-label={uiText("Supprimer")}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -483,7 +484,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                 onClick={() => setShowAddModal(false)}
                 className="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
               >
-                Annuler
+                {uiText("Annuler")}
               </button>
               <button
                 type="submit"

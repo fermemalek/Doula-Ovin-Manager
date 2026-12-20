@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/nutrition/IngredientLibrary.tsx
 import { useState, useEffect } from 'react';
 import { db, type Ingredient } from '../db';
@@ -125,18 +126,18 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
 
   return (
     <div className="bg-gray-50 min-h-screen pb-8 relative">
-      <header className="bg-white border-b border-gray-200 p-4 sticky top-0 z-10 flex justify-between items-center">
+      <header className="bg-white border-b border-gray-200 p-4 ps-14 sticky top-0 z-10 flex flex-wrap gap-2 justify-between items-center">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Bibliothèque Ingrédients</h1>
-          <p className="text-sm text-gray-500">Espace Nutritionniste (Matières Premières)</p>
+          <h1 className="text-xl font-bold text-gray-800">{uiText("Bibliothèque Ingrédients")}</h1>
+          <p className="text-sm text-gray-500">{uiText("Espace Nutritionniste (Matières Premières)")}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => onNavigate('formula-factory')} className="bg-gray-800 text-white px-4 py-2 rounded-lg font-bold text-sm active:scale-95 transition-transform">
-            Formules
+            {uiText("Formules")}
           </button>
           <button onClick={openAdd} className="bg-[#2C5E43] text-white px-4 py-2 rounded-lg font-bold text-sm active:scale-95 transition-transform flex items-center gap-1">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-            Ajouter
+            {uiText("Ajouter")}
           </button>
         </div>
       </header>
@@ -145,15 +146,15 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
         {ingredients.map(ing => (
           <div key={ing.id} onClick={() => openEdit(ing)} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 cursor-pointer active:bg-gray-50 flex justify-between items-center">
             <div>
-              <h3 className="font-extrabold text-slate-800">{ing.nom}</h3>
+              <h3 className="font-extrabold text-slate-800">{uiText(ing.nom)}</h3>
               <div className="flex gap-4 mt-1 text-sm text-gray-600">
                 <span><b>{ing.ufl_kg_ms}</b> UFL</span>
-                <span><b>{ing.pdi_g_kg_ms}</b> g PDI</span>
+                <span><b>{ing.pdi_g_kg_ms}</b> {uiText("g PDI")}</span>
               </div>
             </div>
-            {ing.prix_inconnu && <span>— DZD</span>}
+            {ing.prix_inconnu && <span>{uiText("— DZD")}</span>}
             {!ing.prix_inconnu && (
-              <span className="text-sm font-black text-[#2C5E43] bg-green-50 px-2 py-1 rounded">{ing.prix_dzd_kg} DZD</span>
+              <span className="text-sm font-black text-[#2C5E43] bg-green-50 px-2 py-1 rounded">{ing.prix_dzd_kg} {uiText("DZD")}</span>
             )}
           </div>
         ))}
@@ -169,26 +170,26 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
             
             <div className="space-y-4 mb-6">
               <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Nom de l'ingrédient *</label>
-                <input type="text" value={form.nom} onChange={e => setForm({...form, nom: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Ex: Tourteau de colza" />
+                <label className="block text-sm font-bold text-gray-700 mb-1">{uiText("Nom de l'ingrédient *")}</label>
+                <input type="text" value={form.nom} onChange={e => setForm({...form, nom: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder={uiText("Ex: Tourteau de colza")} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">UFL / kg MS</label>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">{uiText("UFL / kg MS")}</label>
                   <input type="number" step="0.01" value={form.ufl_kg_ms} onChange={e => setForm({...form, ufl_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="0.00" />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">PDI (g) / kg MS</label>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">{uiText("PDI (g) / kg MS")}</label>
                   <input type="number" step="1" value={form.pdi_g_kg_ms} onChange={e => setForm({...form, pdi_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Calcium (Ca)</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">{uiText("Calcium (Ca)")}</label>
                   <input type="number" step="0.1" value={form.calcium_g_kg_ms} onChange={e => setForm({...form, calcium_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Phosphore (P)</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">{uiText("Phosphore (P)")}</label>
                   <input type="number" step="0.1" value={form.phosphore_g_kg_ms} onChange={e => setForm({...form, phosphore_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
               </div>
@@ -198,14 +199,14 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
                   <input type="number" step="0.1" value={form.mat_percent} onChange={e => setForm({...form, mat_percent: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Amidon (%)</label>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">{uiText("Amidon (%)")}</label>
                   <input type="number" step="0.1" value={form.amidon_percent} onChange={e => setForm({...form, amidon_percent: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Prix d'achat (DZD / kg)</label>
-                <span className="block text-xs">Vide = inconnu · 0 = gratuit<br/>فارغ = غير معروف · 0 = مجاني</span>
-                <details className="text-xs"><summary>Historique · سجل الأسعار</summary>{selected.tarifs?.slice().reverse().map((h,i)=><p key={i}>{h.date?new Date(h.date).toLocaleString():'Ancien tarif'} · {h.prix??'—'} DZD/kg</p>)}</details>
+                <label className="block text-sm font-bold text-gray-700 mb-1">{uiText("Prix d'achat (DZD / kg)")}</label>
+                <span className="block text-xs">{uiText("Vide = inconnu · 0 = gratuit")}<br/>فارغ = غير معروف · 0 = مجاني</span>
+                <details className="text-xs"><summary>{uiText("Historique · سجل الأسعار")}</summary>{selected.tarifs?.slice().reverse().map((h,i)=><p key={i}>{h.date?new Date(h.date).toLocaleString():'Ancien tarif'} · {h.prix??'—'} {uiText("DZD/kg")}</p>)}</details>
                 <input type="number" min="0" step="any" value={form.prix_dzd_kg} onChange={e => setForm({...form, prix_dzd_kg: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 <p className="text-[10px] text-gray-400 mt-1"></p>
               </div>
@@ -218,7 +219,7 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
               {isEditing && (
                 <button onClick={handleDelete} className="flex-1 bg-red-50 text-red-600 font-bold py-3 rounded-xl flex items-center justify-center gap-1">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                  Supprimer
+                  {uiText("Supprimer")}
                 </button>
               )}
             </div>

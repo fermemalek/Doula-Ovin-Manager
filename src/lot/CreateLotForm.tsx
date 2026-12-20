@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import { useLanguage } from '../context/LanguageContext';
 // src/lot/CreateLotForm.tsx
 import { useState, useEffect, useMemo } from 'react';
@@ -194,7 +195,7 @@ export const CreateLotForm = () => {
             </div>
             <div>
               <p className="text-[10px] text-gray-500 font-bold uppercase">Poids Moyen (W)</p>
-              <p className="text-xl font-extrabold text-[#2C5E43]">{statsLot.poidsMoyen.toFixed(1)} kg</p>
+              <p className="text-xl font-extrabold text-[#2C5E43]">{statsLot.poidsMoyen.toFixed(1)} {uiText("kg")}</p>
             </div>
           </div>
 
@@ -275,7 +276,7 @@ export const CreateLotForm = () => {
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-gray-600">{a.race} • {a.poids_initial} kg</p>
+                        <p className="text-[11px] text-gray-600">{a.race} • {a.poids_initial} {uiText("kg")}</p>
                       </div>
                     </div>
                   </div>

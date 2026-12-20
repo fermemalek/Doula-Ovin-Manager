@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import { useLanguage } from '../context/LanguageContext';
 import { groupLots } from '../quarantine';
 // src/stock/FeedStockAndBoardingView.tsx
@@ -775,7 +776,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                         onClick={() => void handleReverseOutflow(m.id)}
                         className="text-[11px] bg-rose-100 text-rose-700 font-bold px-2 py-1 rounded-lg flex-shrink-0"
                       >
-                        Annuler
+                        {uiText("Annuler")}
                       </button>
                     )}
                   </div>

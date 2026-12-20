@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 import { useState } from 'react';
 import { db, type VetDiseaseRecord as Disease, type VetCaseRecord, type VetProductRecord as Product, type FieldPhoto } from '../db';
 import { useLanguage } from '../context/LanguageContext';
@@ -75,7 +76,7 @@ export function Atlas({items,cases,reload}:{items:Disease[];cases:VetCaseRecord[
             {items.filter(x=>!x.archivee&&x.id!==ids[1-i]).map(x=><option key={x.id} value={x.id}>{name(x)} ({x.atlas?.length||0})</option>)}
           </select>
           {d&&<div key={d.id} className="space-y-2 break-words">
-            <b>{name(d)}</b><p>{d.signes.join(' · ')}</p>
+            <b>{name(d)}</b><p>{d.signes.map(uiText).join(' · ')}</p>
             <p>{d.source}</p>
             <Photos photos={d.atlas||[]} save={async atlas=>{
               await db.transaction('rw',db.vet_diseases,async()=>{

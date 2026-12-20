@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/components/AnimalEditModal.tsx
 import React, { useState, useEffect } from 'react';
 import { db, type Animal, type Lot, type Pesee, type HealthRecord, type IdentificationHistoryRecord, type HealthActionType } from '../db';
@@ -333,10 +334,10 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
         <div className="flex items-center justify-between mb-3 flex-shrink-0">
           <div>
             <h2 className="text-base font-extrabold text-slate-800">
-              Fiche : {getAnimalDisplayTag(animal)}
+              {uiText("Fiche :")} {getAnimalDisplayTag(animal)}
             </h2>
             <p className="text-[11px] text-slate-500">
-              ID interne : {animal.id}
+              {uiText("ID interne :")} {animal.id}
               {animal.numero_court ? ` • N° court : ${animal.numero_court}` : ''}
               {animal.matricule_genealogique ? ` • Généal. : ${animal.matricule_genealogique}` : ''}
             </p>
@@ -346,7 +347,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
             onClick={onClose}
             className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg"
           >
-            Fermer
+            {uiText("Fermer")}
           </button>
         </div>
 
@@ -357,28 +358,28 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
             onClick={() => setActiveTab('fiche')}
             className={`py-2 rounded-lg transition-colors ${activeTab === 'fiche' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
           >
-            Fiche
+            {uiText("Fiche")}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('actions')}
             className={`py-2 rounded-lg transition-colors ${activeTab === 'actions' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
           >
-            Actions
+            {uiText("Actions")}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('carriere')}
             className={`py-2 rounded-lg transition-colors ${activeTab === 'carriere' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
           >
-            Carrière
+            {uiText("Carrière")}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('historique')}
             className={`py-2 rounded-lg transition-colors ${activeTab === 'historique' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-600'}`}
           >
-            Historique
+            {uiText("Historique")}
           </button>
         </div>
 
@@ -387,7 +388,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 mb-1">
-                  Numéro de boucle (modifiable sans perdre l'historique) *
+                  {uiText("Numéro de boucle (modifiable sans perdre l'historique) *")}
                 </label>
                 <input
                   type="text"
@@ -399,7 +400,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Race</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Race")}</label>
                   <input
                     type="text"
                     value={editRace}
@@ -408,21 +409,21 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Sexe</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Sexe")}</label>
                   <select
                     value={editSexe}
                     onChange={e => setEditSexe(e.target.value as 'male' | 'femelle')}
                     className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
                   >
-                    <option value="femelle">Femelle (Brebis)</option>
-                    <option value="male">Mâle (Bélier / Mouton)</option>
+                    <option value="femelle">{uiText("Femelle (Brebis)")}</option>
+                    <option value="male">{uiText("Mâle (Bélier / Mouton)")}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Poids (kg) *</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Poids (kg) *")}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -433,7 +434,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Date de naissance</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Date de naissance")}</label>
                   <input
                     type="date"
                     max={getTodayLocal()}
@@ -446,7 +447,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 mb-1">
-                  Date de sevrage (uniquement si sevrage réel effectué)
+                  {uiText("Date de sevrage (uniquement si sevrage réel effectué)")}
                 </label>
                 <input
                   type="date"
@@ -459,7 +460,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Prix d'achat (DZD)</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Prix d'achat (DZD)")}</label>
                   <input
                     type="number"
                     min="0"
@@ -469,7 +470,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Provenance</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Provenance")}</label>
                   <input
                     type="text"
                     value={editProvenance}
@@ -481,29 +482,29 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Mère (ID / boucle)</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Mère (ID / boucle)")}</label>
                   <input
                     type="text"
                     value={editIdMere}
                     onChange={e => setEditIdMere(e.target.value)}
-                    placeholder="Inconnue"
+                    placeholder={uiText("Inconnue")}
                     className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-1">Père (ID / boucle)</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Père (ID / boucle)")}</label>
                   <input
                     type="text"
                     value={editIdPere}
                     onChange={e => setEditIdPere(e.target.value)}
-                    placeholder="Inconnu"
+                    placeholder={uiText("Inconnu")}
                     className="w-full border border-gray-300 rounded-lg p-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]"
                   />
                 </div>
               </div>
 
               <div className="bg-green-50 border border-green-200 rounded-xl p-3 space-y-2">
-                <label className="block text-xs font-bold text-[#2C5E43]">Affectation & Lot</label>
+                <label className="block text-xs font-bold text-[#2C5E43]">{uiText("Affectation & Lot")}</label>
                 <select
                   disabled={animal.etat_sante === "quarantaine"}
                   value={editStatut}
@@ -513,11 +514,11 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   }}
                   className="w-full border border-green-300 bg-white rounded-lg p-2 text-xs font-bold outline-none"
                 >
-                  <option value="reproduction">Reproduction</option>
-                  <option value="engraissement">Engraissement</option>
-                  <option value="stock">Réserve (Stock)</option>
-                  <option value="revente">Revente</option>
-                  <option value="vendu">Vendu</option>
+                  <option value="reproduction">{uiText("Reproduction")}</option>
+                  <option value="engraissement">{uiText("Engraissement")}</option>
+                  <option value="stock">{uiText("Réserve (Stock)")}</option>
+                  <option value="revente">{uiText("Revente")}</option>
+                  <option value="vendu">{uiText("Vendu")}</option>
                 </select>
                 {animal.etat_sante !== 'quarantaine' && (editStatut === 'reproduction' || editStatut === 'engraissement') && (
                   <select
@@ -536,7 +537,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                       .filter(l => l.type === editStatut && l.id !== undefined)
                       .map(l => (
                         <option key={l.id} value={l.id}>
-                          {l.nom} ({l.effectif_N} têtes)
+                          {l.nom} ({l.effectif_N} {uiText("têtes)")}
                         </option>
                       ))}
                   </select>
@@ -574,7 +575,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                         onClick={() => setShowOutcomeModal(true)}
                         className="w-full bg-rose-50 text-rose-700 border border-rose-200 font-bold py-2 rounded-xl text-xs hover:bg-rose-100"
                       >
-                        Déclarer une issue de gestation (avortement, perte, vente...)
+                        {uiText("Déclarer une issue de gestation (avortement, perte, vente...)")}
                       </button>
                     )}
                   </div>
@@ -582,7 +583,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
               })()}
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-500 mb-1">Observations / Signes</label>
+                <label className="block text-[11px] font-bold text-gray-500 mb-1">{uiText("Observations / Signes")}</label>
                 <textarea
                   rows={2}
                   value={editSignes}
@@ -609,7 +610,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                     onClick={handleReturnToStock}
                     className="bg-amber-50 text-amber-800 border border-amber-200 font-bold py-2.5 rounded-xl text-xs hover:bg-amber-100"
                   >
-                    Retourner en Réserve
+                    {uiText("Retourner en Réserve")}
                   </button>
                   <button
                     type="button"
@@ -617,7 +618,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                     onClick={handleDeclareDeath}
                     className="bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs hover:bg-slate-300"
                   >
-                    Déclarer le décès
+                    {uiText("Déclarer le décès")}
                   </button>
                 </div>
               </div>
@@ -629,14 +630,14 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
               {/* Pesée rapide */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
                 <h3 className="text-xs font-extrabold text-slate-700 uppercase">
-                  ⚖️ Enregistrer une pesée de contrôle
+                  {uiText("⚖️ Enregistrer une pesée de contrôle")}
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="number"
                     step="0.1"
                     min="0.1"
-                    placeholder="Poids (kg)"
+                    placeholder={uiText("Poids (kg)")}
                     value={quickWeight}
                     onChange={e => setQuickWeight(e.target.value)}
                     className="border border-gray-300 bg-white rounded-lg p-2 text-sm font-bold"
@@ -654,14 +655,14 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   onClick={handleQuickWeight}
                   className="w-full bg-[#2C5E43] text-white text-xs font-bold py-2.5 rounded-lg"
                 >
-                  Enregistrer la pesée (met à jour le poids du lot)
+                  {uiText("Enregistrer la pesée (met à jour le poids du lot)")}
                 </button>
               </div>
 
               {/* Soin rapide */}
               <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2.5">
                 <h3 className="text-xs font-extrabold text-emerald-900 uppercase">
-                  🩺 Enregistrer un soin vétérinaire
+                  {uiText("🩺 Enregistrer un soin vétérinaire")}
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -669,11 +670,11 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                     onChange={e => setQuickCareType(e.target.value as HealthActionType)}
                     className="border border-emerald-300 bg-white rounded-lg p-2 text-xs font-bold"
                   >
-                    <option value="soin">Soin individuel</option>
-                    <option value="vaccin">Vaccin</option>
-                    <option value="deparasitage">Déparasitage</option>
-                    <option value="consultation">Consultation</option>
-                    <option value="autre">Autre</option>
+                    <option value="soin">{uiText("Soin individuel")}</option>
+                    <option value="vaccin">{uiText("Vaccin")}</option>
+                    <option value="deparasitage">{uiText("Déparasitage")}</option>
+                    <option value="consultation">{uiText("Consultation")}</option>
+                    <option value="autre">{uiText("Autre")}</option>
                   </select>
                   <input
                     type="date"
@@ -685,14 +686,14 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                 </div>
                 <input
                   type="text"
-                  placeholder="Produit / Médicament *"
+                  placeholder={uiText("Produit / Médicament *")}
                   value={quickCareProduct}
                   onChange={e => setQuickCareProduct(e.target.value)}
                   className="w-full border border-emerald-300 bg-white rounded-lg p-2 text-sm"
                 />
                 <input
                   type="text"
-                  placeholder="Notes / Observations (optionnel)"
+                  placeholder={uiText("Notes / Observations (optionnel)")}
                   value={quickCareNotes}
                   onChange={e => setQuickCareNotes(e.target.value)}
                   className="w-full border border-emerald-300 bg-white rounded-lg p-2 text-xs"
@@ -702,24 +703,24 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   onClick={handleQuickCare}
                   className="w-full bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-lg"
                 >
-                  Enregistrer le soin
+                  {uiText("Enregistrer le soin")}
                 </button>
               </div>
 
               {/* Adoption & Allaitement (sans modifier la généalogie biologique) */}
               <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-3 space-y-2.5">
                 <h3 className="text-xs font-extrabold text-sky-900 uppercase">
-                  🍼 Adoption & Mode d'allaitement
+                  {uiText("🍼 Adoption & Mode d'allaitement")}
                 </h3>
                 <select
                   value={nursingMode}
                   onChange={e => setNursingMode(e.target.value as any)}
                   className="w-full border border-sky-300 bg-white rounded-lg p-2 text-xs font-bold"
                 >
-                  <option value="naturel_mere">Naturel (mère biologique)</option>
-                  <option value="naturel_adoptive">Naturel par une mère adoptive</option>
-                  <option value="artificiel">Allaitement artificiel (biberon)</option>
-                  <option value="mixte">Allaitement mixte</option>
+                  <option value="naturel_mere">{uiText("Naturel (mère biologique)")}</option>
+                  <option value="naturel_adoptive">{uiText("Naturel par une mère adoptive")}</option>
+                  <option value="artificiel">{uiText("Allaitement artificiel (biberon)")}</option>
+                  <option value="mixte">{uiText("Allaitement mixte")}</option>
                 </select>
                 {(nursingMode === 'naturel_adoptive' || nursingMode === 'mixte') && (
                   <select
@@ -727,7 +728,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                     onChange={e => setFosterMotherId(e.target.value)}
                     className="w-full border border-sky-300 bg-white rounded-lg p-2 text-xs font-bold"
                   >
-                    <option value="">Sélectionner la mère adoptive...</option>
+                    <option value="">{uiText("Sélectionner la mère adoptive...")}</option>
                     {ewes.map(e => (
                       <option key={e.id} value={e.id}>
                         {getAnimalDisplayTag(e)} ({e.race})
@@ -739,7 +740,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   type="text"
                   value={adoptionMotif}
                   onChange={e => setAdoptionMotif(e.target.value)}
-                  placeholder="Motif (ex: refus maternel, décès mère, triplés...)"
+                  placeholder={uiText("Motif (ex: refus maternel, décès mère, triplés...)")}
                   className="w-full border border-sky-200 bg-white rounded-lg p-2 text-xs"
                 />
                 <button
@@ -762,7 +763,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   }}
                   className="w-full bg-sky-700 text-white text-xs font-bold py-2.5 rounded-lg"
                 >
-                  Enregistrer l'allaitement / adoption
+                  {uiText("Enregistrer l'allaitement / adoption")}
                 </button>
               </div>
             </div>
@@ -774,37 +775,37 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                 <>
                   <div className="bg-pink-50 border border-pink-200 rounded-xl p-3 space-y-2">
                     <h3 className="font-extrabold text-pink-900 uppercase">
-                      Carrière reproductive (Cumulé)
+                      {uiText("Carrière reproductive (Cumulé)")}
                     </h3>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="bg-white rounded-lg p-2">
-                        <p className="text-[10px] text-slate-500">Gestations</p>
+                        <p className="text-[10px] text-slate-500">{uiText("Gestations")}</p>
                         <p className="text-base font-black text-slate-800">{eweCareer.totals.gestations}</p>
                       </div>
                       <div className="bg-white rounded-lg p-2">
-                        <p className="text-[10px] text-slate-500">Mises bas</p>
+                        <p className="text-[10px] text-slate-500">{uiText("Mises bas")}</p>
                         <p className="text-base font-black text-slate-800">{eweCareer.totals.misesBas}</p>
                       </div>
                       <div className="bg-white rounded-lg p-2">
-                        <p className="text-[10px] text-slate-500">Agneaux nés</p>
+                        <p className="text-[10px] text-slate-500">{uiText("Agneaux nés")}</p>
                         <p className="text-base font-black text-emerald-700">{eweCareer.totals.agneauxNes}</p>
                       </div>
                       <div className="bg-white rounded-lg p-2">
-                        <p className="text-[10px] text-slate-500">Sevrés</p>
+                        <p className="text-[10px] text-slate-500">{uiText("Sevrés")}</p>
                         <p className="text-base font-black text-emerald-700">{eweCareer.totals.sevres}</p>
                       </div>
                       <div className="bg-white rounded-lg p-2">
-                        <p className="text-[10px] text-slate-500">Mort-nés</p>
+                        <p className="text-[10px] text-slate-500">{uiText("Mort-nés")}</p>
                         <p className="text-base font-black text-rose-700">{eweCareer.totals.mortNes}</p>
                       </div>
                       <div className="bg-white rounded-lg p-2">
-                        <p className="text-[10px] text-slate-500">Avortements</p>
+                        <p className="text-[10px] text-slate-500">{uiText("Avortements")}</p>
                         <p className="text-base font-black text-rose-700">{eweCareer.totals.avortements}</p>
                       </div>
                     </div>
                     <p className="text-[11px] text-pink-900 font-semibold">
-                      Prolificité : {eweCareer.kpis.prolificite ?? 'N/D'} • Multiples :{' '}
-                      {eweCareer.kpis.tauxMultiplesPct !== null ? `${eweCareer.kpis.tauxMultiplesPct} %` : 'N/D'} • Intervalle :{' '}
+                      {uiText("Prolificité :")} {eweCareer.kpis.prolificite ?? 'N/D'} {uiText("• Multiples :")}{' '}
+                      {eweCareer.kpis.tauxMultiplesPct !== null ? `${eweCareer.kpis.tauxMultiplesPct} %` : 'N/D'} {uiText("• Intervalle :")}{' '}
                       {eweCareer.kpis.intervalleMoyenMisesBasJours !== null
                         ? `${eweCareer.kpis.intervalleMoyenMisesBasJours} j`
                         : 'N/D'}
@@ -813,12 +814,12 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
                   {eweCareer.annual.length > 0 && (
                     <div className="space-y-1.5">
-                      <h4 className="font-extrabold text-slate-600 uppercase">Détail par année</h4>
+                      <h4 className="font-extrabold text-slate-600 uppercase">{uiText("Détail par année")}</h4>
                       {eweCareer.annual.map(row => (
                         <div key={row.year} className="bg-slate-50 border border-slate-200 rounded-lg p-2 flex justify-between">
                           <span className="font-extrabold text-slate-800">{row.year}</span>
                           <span className="text-slate-600">
-                            {row.gestations} gest. • {row.misesBas} MB • {row.agneauxNes} nés • {row.sevres} sevrés • {row.mortNes} MN • {row.avortements} avort.
+                            {row.gestations} {uiText("gest. •")} {row.misesBas} {uiText("MB •")} {row.agneauxNes} {uiText("nés •")} {row.sevres} {uiText("sevrés •")} {row.mortNes} {uiText("MN •")} {row.avortements} {uiText("avort.")}
                           </span>
                         </div>
                       ))}
@@ -827,10 +828,10 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
                   <div>
                     <h4 className="font-extrabold text-slate-600 uppercase mb-1">
-                      Descendants ({eweCareer.descendants.length})
+                      {uiText("Descendants (")}{eweCareer.descendants.length})
                     </h4>
                     {eweCareer.descendants.length === 0 ? (
-                      <p className="text-slate-400">Aucun descendant enregistré.</p>
+                      <p className="text-slate-400">{uiText("Aucun descendant enregistré.")}</p>
                     ) : (
                       <div className="space-y-1">
                         {eweCareer.descendants.map(d => (
@@ -850,27 +851,27 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
               {ramCareer && (
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
                   <h3 className="font-extrabold text-blue-900 uppercase">
-                    Carrière reproductive du bélier (paternités connues)
+                    {uiText("Carrière reproductive du bélier (paternités connues)")}
                   </h3>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="bg-white rounded-lg p-2">
-                      <p className="text-[10px] text-slate-500">Brebis associées</p>
+                      <p className="text-[10px] text-slate-500">{uiText("Brebis associées")}</p>
                       <p className="text-base font-black text-slate-800">{ramCareer.brebisAssocieesCount}</p>
                     </div>
                     <div className="bg-white rounded-lg p-2">
-                      <p className="text-[10px] text-slate-500">Descendants</p>
+                      <p className="text-[10px] text-slate-500">{uiText("Descendants")}</p>
                       <p className="text-base font-black text-blue-800">{ramCareer.descendantsCount}</p>
                     </div>
                     <div className="bg-white rounded-lg p-2">
-                      <p className="text-[10px] text-slate-500">Vivants</p>
+                      <p className="text-[10px] text-slate-500">{uiText("Vivants")}</p>
                       <p className="text-base font-black text-emerald-700">{ramCareer.descendantsVivantsCount}</p>
                     </div>
                   </div>
                   <p className="text-[11px] text-blue-900">
-                    Mâles : {ramCareer.malesCount} • Femelles : {ramCareer.femellesCount} • Multiples : {ramCareer.naissancesMultiplesCount} • Conservés repro : {ramCareer.conservesReproCount}
+                    {uiText("Mâles :")} {ramCareer.malesCount} {uiText("• Femelles :")} {ramCareer.femellesCount} {uiText("• Multiples :")} {ramCareer.naissancesMultiplesCount} {uiText("• Conservés repro :")} {ramCareer.conservesReproCount}
                   </p>
                   <p className="text-[11px] text-blue-900 font-semibold">
-                    Poids moyens descendants — P0 : {ramCareer.avgP0 ?? 'N/D'} kg • P30 : {ramCareer.avgP30 ?? 'N/D'} kg • P90 : {ramCareer.avgP90 ?? 'N/D'} kg
+                    {uiText("Poids moyens descendants — P0 :")} {ramCareer.avgP0 ?? 'N/D'} {uiText("kg • P30 :")} {ramCareer.avgP30 ?? 'N/D'} {uiText("kg • P90 :")} {ramCareer.avgP90 ?? 'N/D'} {uiText("kg")}
                   </p>
                 </div>
               )}
@@ -881,10 +882,10 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
             <div className="space-y-4 text-xs">
               <div>
                 <h3 className="font-extrabold text-slate-700 uppercase mb-1.5">
-                  Historique d'identification ({idHistory.length})
+                  {uiText("Historique d'identification (")}{idHistory.length})
                 </h3>
                 {idHistory.length === 0 ? (
-                  <p className="text-slate-400">Aucune modification de boucle ou filiation enregistrée.</p>
+                  <p className="text-slate-400">{uiText("Aucune modification de boucle ou filiation enregistrée.")}</p>
                 ) : (
                   <div className="space-y-1.5">
                     {idHistory.map(h => (
@@ -903,15 +904,15 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
               <div>
                 <h3 className="font-extrabold text-slate-700 uppercase mb-1.5">
-                  Pesées ({pesees.length})
+                  {uiText("Pesées (")}{pesees.length})
                 </h3>
                 {pesees.length === 0 ? (
-                  <p className="text-slate-400">Aucune pesée enregistrée.</p>
+                  <p className="text-slate-400">{uiText("Aucune pesée enregistrée.")}</p>
                 ) : (
                   <div className="space-y-1.5">
                     {pesees.map(p => (
                       <div key={p.id} className="flex justify-between bg-slate-50 border border-slate-200 rounded-lg p-2">
-                        <span className="font-bold text-slate-700">{p.type_pesee} — {p.poids} kg</span>
+                        <span className="font-bold text-slate-700">{p.type_pesee} — {p.poids} {uiText("kg")}</span>
                         <span className="text-slate-500">{p.date_pesee.slice(0, 10)}</span>
                       </div>
                     ))}
@@ -921,10 +922,10 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
               <div>
                 <h3 className="font-extrabold text-slate-700 uppercase mb-1.5">
-                  Soins & Interventions ({healthRecords.length})
+                  {uiText("Soins & Interventions (")}{healthRecords.length})
                 </h3>
                 {healthRecords.length === 0 ? (
-                  <p className="text-slate-400">Aucun soin enregistré.</p>
+                  <p className="text-slate-400">{uiText("Aucun soin enregistré.")}</p>
                 ) : (
                   <div className="space-y-1.5">
                     {healthRecords.map(r => (
