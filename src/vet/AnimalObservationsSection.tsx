@@ -40,7 +40,7 @@ export const AnimalObservationsSection: React.FC<AnimalObservationsSectionProps>
       const compressed = await readAndCompressImage(file);
       setPhoto(compressed);
     } catch {
-      alert('Impossible de charger la photo.');
+      alert(uiText('Impossible de charger la photo.'));
     } finally {
       setPhotoLoading(false);
     }

@@ -179,7 +179,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
     } else {
       const m = parseFloat(moisGestation);
       if (isNaN(m) || m < 0 || m > 6) {
-        alert('Veuillez saisir un nombre de mois de gestation entre 0 et 6.');
+        alert(uiText('Veuillez saisir un nombre de mois de gestation entre 0 et 6.'));
         return;
       }
       const today = new Date().toISOString().split('T')[0];

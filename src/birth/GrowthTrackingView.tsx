@@ -257,7 +257,7 @@ export const GrowthTrackingView = ({
     });
 
     if (blockedByDeath) {
-      alert('Action refusée : cet animal a été déclaré décédé.');
+      alert(uiText('Action refusée : cet animal a été déclaré décédé.'));
       closeAndRefresh();
       return;
     }
@@ -295,13 +295,13 @@ export const GrowthTrackingView = ({
 
     if (!outcome.ok) {
       if (outcome.reason === 'deceased') {
-        alert('Classement refusé : cet animal a été déclaré décédé.');
+        alert(uiText('Classement refusé : cet animal a été déclaré décédé.'));
       } else if (outcome.reason === 'stale') {
         alert(
           "Classement bloqué : le statut ou le lot de cet animal a été modifié depuis l'affichage. L'écran va se rafraîchir."
         );
       } else {
-        alert('Animal introuvable.');
+        alert(uiText('Animal introuvable.'));
       }
       closeAndRefresh();
       return;

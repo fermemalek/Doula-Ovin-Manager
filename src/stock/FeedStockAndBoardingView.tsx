@@ -276,7 +276,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   };
 
   const handleReverseOutflow = async (movementId: string) => {
-    const motif = window.prompt('Motif obligatoire de l’annulation (mouvement inverse traçable) :');
+    const motif = window.prompt(uiText('Motif obligatoire de l’annulation (mouvement inverse traçable) :'));
     if (!motif || !motif.trim()) return;
     setBusy(true);
     setBanner(null);

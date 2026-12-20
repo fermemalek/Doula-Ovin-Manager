@@ -64,7 +64,7 @@ export const LotListView = () => {
     const confirmCode = window.prompt(`Supprimer le lot "${selectedLot.nom}" ?\nLes ${selectedLot.effectif_N} moutons retourneront en Réserve.\nTapez 'o' ou '0' pour confirmer :`);
     const cleanCode = confirmCode?.trim().toLowerCase();
     if (cleanCode !== 'o' && cleanCode !== '0') {
-      alert("Suppression annulée (code incorrect).");
+      alert(uiText("Suppression annulée (code incorrect)."));
       return;
     }
     try {
@@ -85,15 +85,15 @@ export const LotListView = () => {
       // 3. Mettre à jour l'affichage
       setLots(lots.filter(l => l.id !== selectedLot.id));
       setSelectedLot(null);
-      alert("Lot supprimé. Les moutons sont de retour en Réserve.");
+      alert(uiText("Lot supprimé. Les moutons sont de retour en Réserve."));
     } catch (error) {
-      alert("Erreur lors de la suppression.");
+      alert(uiText("Erreur lors de la suppression."));
     }
   };
 
   const handleUpdateLot = async () => {
     if (!selectedLot || !selectedLot.id) return;
-    if (!editNom) return alert("Le nom ne peut pas être vide.");
+    if (!editNom) return alert(uiText("Le nom ne peut pas être vide."));
     
     try {
       await db.transaction('rw', db.lots, db.animals, db.feeding_plans, async () => {
@@ -114,9 +114,9 @@ export const LotListView = () => {
       // Rafraîchir l'affichage
       setLots(lots.map(l => l.id === selectedLot.id ? { ...l, nom: editNom, type: editType } : l));
       setSelectedLot(null);
-      alert("Lot modifié avec succès !");
+      alert(uiText("Lot modifié avec succès !"));
     } catch (error) {
-      alert("Erreur lors de la modification.");
+      alert(uiText("Erreur lors de la modification."));
     }
   };
 

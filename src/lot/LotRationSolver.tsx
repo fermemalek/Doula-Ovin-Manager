@@ -92,7 +92,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
     } else {
       await db.feeding_plans.add(planData);
     }
-    alert("Planning de nourrissage journalier activé avec succès !");
+    alert(uiText("Planning de nourrissage journalier activé avec succès !"));
   };
 
   const formuleChoisie = useMemo(() => formulas.find(f => f.id === formuleId), [formulas, formuleId]);

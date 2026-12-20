@@ -126,24 +126,24 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
   const handleSave = async () => {
     if (saving) return;
     if (!editTag.trim()) {
-      alert('Le numéro de boucle est obligatoire.');
+      alert(uiText('Le numéro de boucle est obligatoire.'));
       return;
     }
     const poidsNum = parseFloat(editPoids);
     if (isNaN(poidsNum) || poidsNum <= 0) {
-      alert('Le poids doit être strictement supérieur à 0 kg.');
+      alert(uiText('Le poids doit être strictement supérieur à 0 kg.'));
       return;
     }
     if (editDateNaissance && editDateNaissance > getTodayLocal()) {
-      alert('La date de naissance ne peut pas être dans le futur.');
+      alert(uiText('La date de naissance ne peut pas être dans le futur.'));
       return;
     }
     if (editIdMere && editIdMere === animal.id) {
-      alert('Un animal ne peut pas être sa propre mère.');
+      alert(uiText('Un animal ne peut pas être sa propre mère.'));
       return;
     }
     if (editIdPere && editIdPere === animal.id) {
-      alert('Un animal ne peut pas être son propre père.');
+      alert(uiText('Un animal ne peut pas être son propre père.'));
       return;
     }
 
@@ -215,7 +215,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
         },
         targetLotId
       );
-      alert('Fiche animale mise à jour avec succès !');
+      alert(uiText('Fiche animale mise à jour avec succès !'));
       onSaved();
       onClose();
     } catch (err: any) {
@@ -264,11 +264,11 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
   const handleQuickWeight = async () => {
     const w = parseFloat(quickWeight);
     if (isNaN(w) || w <= 0) {
-      alert('Veuillez saisir un poids strictement positif.');
+      alert(uiText('Veuillez saisir un poids strictement positif.'));
       return;
     }
     if (quickWeightDate > getTodayLocal()) {
-      alert('La date de pesée ne peut pas être dans le futur.');
+      alert(uiText('La date de pesée ne peut pas être dans le futur.'));
       return;
     }
     try {
@@ -300,13 +300,13 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
 
   const handleQuickCare = async () => {
     if (!quickCareProduct.trim()) {
-      alert('Veuillez saisir le nom du produit / soin.');
+      alert(uiText('Veuillez saisir le nom du produit / soin.'));
       return;
     }
     try {
       const current = await db.animals.get(animal.id);
       if (!current || current.statut === 'decede') {
-        alert('Impossible : cet animal est décédé.');
+        alert(uiText('Impossible : cet animal est décédé.'));
         return;
       }
       await db.health_records.add({
@@ -319,7 +319,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
       setQuickCareProduct('');
       setQuickCareNotes('');
       await loadContext();
-      alert('Soin enregistré dans le dossier vétérinaire !');
+      alert(uiText('Soin enregistré dans le dossier vétérinaire !'));
     } catch (err: any) {
       alert(err?.message || 'Erreur lors de l’enregistrement du soin.');
     }
@@ -756,7 +756,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                       });
                       setAdoptionMotif('');
                       onSaved();
-                      alert('Mode d’allaitement / adoption enregistré (généalogie biologique conservée).');
+                      alert(uiText('Mode d’allaitement / adoption enregistré (généalogie biologique conservée).'));
                     } catch (err: any) {
                       alert(err?.message || 'Erreur lors de l’enregistrement.');
                     }

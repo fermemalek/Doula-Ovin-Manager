@@ -123,7 +123,7 @@ export const CreateLotForm = () => {
       setNomLot('');
     } catch (error) {
       console.error('Erreur création lot:', error);
-      alert("Erreur lors de la création du lot.");
+      alert(uiText("Erreur lors de la création du lot."));
     } finally {
       setIsSaving(false);
     }

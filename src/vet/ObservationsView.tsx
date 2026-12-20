@@ -94,7 +94,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
       const compressed = await readAndCompressImage(file);
       setPhoto(compressed);
     } catch {
-      alert('Impossible de charger cette photo.');
+      alert(uiText('Impossible de charger cette photo.'));
     } finally {
       setPhotoLoading(false);
     }
@@ -131,7 +131,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
 
   const handleDelete = async (id?: number) => {
     if (!id) return;
-    if (!window.confirm('Supprimer cette observation ?')) return;
+    if (!window.confirm(uiText('Supprimer cette observation ?'))) return;
     await db.vet_observations.delete(id);
     await loadData();
   };
@@ -139,7 +139,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
   const handleShareSummary = async () => {
     const listToShare = observations.filter(o => !o.transmis_vet);
     if (listToShare.length === 0) {
-      alert('Aucune observation en attente à transmettre au vétérinaire.');
+      alert(uiText('Aucune observation en attente à transmettre au vétérinaire.'));
       return;
     }
 

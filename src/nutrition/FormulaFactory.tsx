@@ -270,7 +270,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
 
   const incomplete=lignes.some(l=>l.prix_inconnu&&l.quantite_kg>0);
   const handleSaveFormula = async () => {
-    if (!nomFormule || lignes.length === 0 || calculs.totalPoids === 0) return alert("Nommez la formule et ajoutez des ingrédients avec un poids > 0");
+    if (!nomFormule || lignes.length === 0 || calculs.totalPoids === 0) return alert(uiText("Nommez la formule et ajoutez des ingrédients avec un poids > 0"));
     
     if(lignes.some(l=>l.quantite_kg<0||l.prix_dzd_kg<0))return alert('Valeur négative · قيمة سالبة');
     const formulaData = {
@@ -302,10 +302,10 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
 
     if (selectedFormulaId) {
       await db.formulas.update(selectedFormulaId, formulaData);
-      alert(`Formule "${nomFormule}" mise à jour !\nValeur finale : ${calculs.ufl_final} UFL`);
+      alert(ar ? `تم حفظ الخلطة «${nomFormule}» بالقيمة النهائية ${calculs.ufl_final} UFL` : `Formule "${nomFormule}" mise à jour !\nValeur finale : ${calculs.ufl_final} UFL`);
     } else {
       await db.formulas.add(formulaData);
-      alert(`Formule "${nomFormule}" sauvegardée !\nValeur finale : ${calculs.ufl_final} UFL`);
+      alert(ar ? `تم حفظ الخلطة «${nomFormule}» بالقيمة النهائية ${calculs.ufl_final} UFL` : `Formule "${nomFormule}" sauvegardée !\nValeur finale : ${calculs.ufl_final} UFL`);
     }
     resetForm();
     // Recharger la liste
@@ -323,10 +323,10 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
   };
 
   const handleDeleteFormula = async (id: number) => {
-    const confirmCode = window.prompt("Supprimer cette formule ?\nTapez 'o' ou '0' pour confirmer :");
+    const confirmCode = window.prompt(uiText("Supprimer cette formule ?\nTapez 'o' ou '0' pour confirmer :"));
     const cleanCode = confirmCode?.trim().toLowerCase();
     if (cleanCode !== 'o' && cleanCode !== '0') {
-      alert("Suppression annulée (code incorrect).");
+      alert(uiText("Suppression annulée (code incorrect)."));
       return;
     }
     await db.formulas.delete(id);

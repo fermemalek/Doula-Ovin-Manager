@@ -286,7 +286,7 @@ export const DailyTasksView = () => {
   };
 
   const handleDeleteFarmTask = async (id: number) => {
-    if (!window.confirm('Supprimer définitivement cette tâche périodique ?')) return;
+    if (!window.confirm(uiText('Supprimer définitivement cette tâche périodique ?'))) return;
     await db.farm_tasks.delete(id);
     setTaskModalInitial(undefined);
     await loadAll();

@@ -40,6 +40,15 @@ with sync_playwright() as w:
         click('البيطري')
         click('الأمراض')
         verify('نفوق مفاجئ')
+        if width==1366:
+            cards=p.get_by_text('تحديد كمراجعة',exact=True)
+            assert cards.count()==30
+            for index in range(30):
+                card=cards.nth(index).locator('../..')
+                card.locator('p').first.click()
+                assert 'الفحوصات' in card.inner_text()
+                assert 'Examen clinique' not in card.inner_text()
+                card.locator('p').first.click()
         search=p.get_by_placeholder('ابحث بالعربية',exact=False)
         search.fill('خراجات')
         verify('تورم العقد اللمفاوية')
@@ -48,6 +57,12 @@ with sync_playwright() as w:
         verify('الفحوصات')
         click('المنتجات')
         verify('إيفرمكتين')
+        click('+ منتج')
+        with p.expect_event('dialog') as message:
+            p.once('dialog',lambda dialog: dialog.dismiss())
+            click('حفظ المنتج')
+        assert message.value.message=='الاسم التجاري والمادة الفعالة إلزاميان.'
+        click('إغلاق')
         p.get_by_placeholder('ابحث عن المنتج',exact=False).fill('إيفر')
         assert p.get_by_text('تعديل',exact=True).count()==1
         click('تعديل')

@@ -115,7 +115,7 @@ export const StockList = () => {
     await declareAnimalDeceased(selectedAnimal.id, today, cause);
     setAnimaux(animaux.filter(a => a.id !== selectedAnimal.id));
     setSelectedAnimal(null);
-    alert(`Décès enregistré pour ${selectedAnimal.id}.`);
+    alert(language === "ar" ? `تم تسجيل نفوق ${selectedAnimal.id}.` : `Décès enregistré pour ${selectedAnimal.id}.`);
   };
 
   const handleDelete = async () => {
@@ -154,12 +154,12 @@ export const StockList = () => {
   const handleUpdate = async () => {
     if (!selectedAnimal) return;
     if (!editId.trim()) {
-      alert("Le matricule unique est obligatoire.");
+      alert(uiText("Le matricule unique est obligatoire."));
       return;
     }
     const nouveauPoids = parseFloat(editPoids);
     if (isNaN(nouveauPoids) || nouveauPoids <= 0) {
-      alert("Poids invalide");
+      alert(uiText("Poids invalide"));
       return;
     }
 
@@ -237,9 +237,9 @@ export const StockList = () => {
       setAvailableLots(await db.lots.toArray());
       setSelectedAnimal(null);
       if (assignedLotName) {
-        alert(`Fiche mise à jour et animal affecté dans « ${assignedLotName} » !`);
+        alert(language === "ar" ? `تم تحديث البطاقة وإلحاق الحيوان بالمجموعة «${assignedLotName}».` : `Fiche mise à jour et animal affecté dans « ${assignedLotName} » !`);
       } else {
-        alert("Fiche mise à jour avec succès !");
+        alert(uiText("Fiche mise à jour avec succès !"));
       }
     } catch (error: any) {
       console.error(error);

@@ -79,7 +79,7 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
   };
 
   const handleSave = async () => {
-    if (!form.nom) return alert("Le nom est obligatoire");
+    if (!form.nom) return alert(uiText("Le nom est obligatoire"));
     const price=form.prix_dzd_kg===''?null:Number(form.prix_dzd_kg);
     if(price!==null&&(!Number.isFinite(price)||price<0))return alert('Prix invalide · سعر غير صالح');
     const entry={date:new Date().toISOString(),prix:price};
@@ -116,7 +116,7 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
     const confirmCode = window.prompt(`Supprimer ${selected.nom} de la bibliothèque ?\nTapez 'o' ou '0' pour confirmer :`);
     const cleanCode = confirmCode?.trim().toLowerCase();
     if (cleanCode !== 'o' && cleanCode !== '0') {
-      alert("Suppression annulée (code incorrect).");
+      alert(uiText("Suppression annulée (code incorrect)."));
       return;
     }
     await db.ingredients.delete(selected.id);

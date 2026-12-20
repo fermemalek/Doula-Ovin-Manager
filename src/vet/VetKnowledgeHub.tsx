@@ -286,7 +286,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             <button
               type="button"
               onClick={async () => {
-                if (!newDisNameFr.trim()) return alert('Nom français obligatoire.');
+                if (!newDisNameFr.trim()) return alert(uiText('Nom français obligatoire.'));
                 const id = `DIS-CUSTOM-${Date.now().toString(36).toUpperCase()}`;
                 await saveVetDiseaseAtomic({
                   id,
@@ -698,11 +698,11 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      const vet = window.prompt('Nom du vétérinaire confirmant le diagnostic * :', '');
+                      const vet = window.prompt(uiText('Nom du vétérinaire confirmant le diagnostic * :'), '');
                       if (!vet?.trim()) return;
-                      const obs = window.prompt('Observations / justificatif de confirmation * :', '');
+                      const obs = window.prompt(uiText('Observations / justificatif de confirmation * :'), '');
                       if (!obs?.trim()) return;
-                      const preuve = window.prompt('Référence preuve / analyse (facultatif) :', '') || undefined;
+                      const preuve = window.prompt(uiText('Référence preuve / analyse (facultatif) :'), '') || undefined;
                       try {
                         await updateCaseDiagnosticStatusAtomic(c.id, 'confirme_vet', undefined, undefined, {
                           veterinaire: vet,
@@ -813,7 +813,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
               <button
                 type="button"
                 onClick={async () => {
-                  if (!prodName.trim() || !prodSub.trim()) return alert('Nom commercial et substance obligatoires.');
+                  if (!prodName.trim() || !prodSub.trim()) return alert(uiText('Nom commercial et substance obligatoires.'));
                   await saveVetProductAtomic({
                     ...(editingProduct ? await db.vet_products.get(editingProduct.id) || editingProduct : {
                       id: `PROD-${Date.now().toString(36).toUpperCase()}`,
@@ -1014,7 +1014,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   dateReelle: actStatus === 'realise' ? actDateReelle || undefined : undefined,
                   dateRappel: actDateRappel || undefined
                 });
-                alert(`Acte enregistré pour ${actAnimalIds.length} animal(aux) !`);
+                alert(isAr ? `تم تسجيل التدخل لعدد ${actAnimalIds.length} من الحيوانات.` : `Acte enregistré pour ${actAnimalIds.length} animal(aux) !`);
                 setActProdName('');
                 setActDose('');
                 setActDateRappel('');
