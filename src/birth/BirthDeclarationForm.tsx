@@ -546,8 +546,8 @@ export const BirthDeclarationForm = ({
                           : 'border-gray-300 bg-white text-emerald-800'
                       }`}
                     >
-                      <option value="vivant">Vivant</option>
-                      <option value="mort_ne">Mort-né (historique sans stock)</option>
+                      <option value="vivant">{isAr ? "حيّ" : "Vivant"}</option>
+                      <option value="mort_ne">{isAr ? "مولود ميت (يُحفظ في السجل دون إضافته للقطيع)" : "Mort-né (historique sans stock)"}</option>
                     </select>
                   </div>
                 </div>

@@ -169,7 +169,7 @@ export const DailyTasksView = () => {
     if (item.kind === 'feeding') {
       const inst = item.data;
       if (inst.blockedByStep1) {
-        alert("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
+        alert(isAr ? 'أكّد توزيع العلف الأول قبل الثاني.' : "Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
         return;
       }
       const saved = await completeFeedingTaskAtomic(
@@ -338,7 +338,7 @@ export const DailyTasksView = () => {
           <div>
             <h1 className="text-lg font-extrabold">{t('tasks_view_title')}</h1>
             <p className="text-xs text-green-100">
-              Alimentation, travaux périodiques & suivi terrain
+              {isAr ? "التغذية والأعمال الدورية والمتابعة الميدانية" : "Alimentation, travaux périodiques & suivi terrain"}
             </p>
           </div>
           <button
@@ -347,7 +347,7 @@ export const DailyTasksView = () => {
             className="bg-white text-[#2C5E43] font-extrabold text-xs px-3 py-2 rounded-xl shadow-sm active:scale-95 transition-transform flex items-center gap-1"
           >
             <Plus className="w-4 h-4" />
-            Tâche
+            {isAr ? "مهمة" : "Tâche"}
           </button>
         </div>
 
@@ -360,7 +360,7 @@ export const DailyTasksView = () => {
               activeTab === 'today' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-green-100'
             }`}
           >
-            <span>Aujourd'hui</span>
+            <span>{isAr ? "اليوم" : "Aujourd'hui"}</span>
             {pendingCount > 0 && (
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded-full ${
@@ -383,7 +383,7 @@ export const DailyTasksView = () => {
             }`}
           >
             <Repeat className="w-3.5 h-3.5" />
-            <span>Périodiques</span>
+            <span>{isAr ? "دورية" : "Périodiques"}</span>
           </button>
           <button
             type="button"
@@ -393,7 +393,7 @@ export const DailyTasksView = () => {
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            <span>Historique</span>
+            <span>{isAr ? "السجل" : "Historique"}</span>
           </button>
         </div>
       </header>
@@ -405,14 +405,14 @@ export const DailyTasksView = () => {
 
       <div className="p-4 space-y-4 max-w-2xl mx-auto">
         {loading ? (
-          <p className="text-center text-sm text-slate-400 py-16">Chargement...</p>
+          <p className="text-center text-sm text-slate-400 py-16">{isAr ? "جارٍ التحميل…" : "Chargement..."}</p>
         ) : activeTab === 'today' ? (
           <>
             {overdueCount > 0 && (
               <div className="bg-red-50 border border-red-200 text-red-800 rounded-2xl p-3.5 text-xs font-bold flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />
                 <span>
-                  {overdueCount} tâche{overdueCount > 1 ? 's' : ''} en retard à traiter !
+                  {isAr ? 'مهام متأخرة تتطلب المتابعة · ' + overdueCount : overdueCount + (overdueCount > 1 ? ' tâches' : ' tâche') + ' en retard à traiter !'}
                 </span>
               </div>
             )}
@@ -422,7 +422,7 @@ export const DailyTasksView = () => {
                 <CheckCircle2 className="w-12 h-12 mx-auto opacity-30" />
                 <p className="font-bold text-slate-600">{t('no_tasks')}</p>
                 <p className="text-xs">
-                  Calculez une ration dans vos Lots ou créez une tâche personnalisée ci-dessus.
+                  {isAr ? "احسب الحصة في المجموعات أو أنشئ مهمة أعلاه." : "Calculez une ration dans vos Lots ou créez une tâche personnalisée ci-dessus."}
                 </p>
               </div>
             ) : (
@@ -464,12 +464,12 @@ export const DailyTasksView = () => {
                             </p>
                             {isOverdue && (
                               <span className="text-[9px] font-black uppercase bg-red-600 text-white px-1.5 py-0.5 rounded block mt-0.5">
-                                {inst.isFromYesterday ? 'Hier' : 'Retard'}
+                                {isAr ? (inst.isFromYesterday ? 'أمس' : 'متأخر') : inst.isFromYesterday ? 'Hier' : 'Retard'}
                               </span>
                             )}
                             {isDone && (
                               <span className="text-[9px] font-black uppercase bg-emerald-600 text-white px-1.5 py-0.5 rounded">
-                                Fait
+                                {isAr ? "تمّ" : "Fait"}
                               </span>
                             )}
                           </div>
@@ -498,29 +498,29 @@ export const DailyTasksView = () => {
                             </div>
 
                             <p className="text-sm font-extrabold text-slate-900">
-                              Total lot : {inst.detailTotal}
+                              {isAr ? 'إجمالي المجموعة' : 'Total lot :'} {inst.detailTotal}
                             </p>
                             <p className="text-xs text-slate-500">({inst.detailParAnimal})</p>
                             {inst.recipientIds && <p className="text-xs break-words">{isAr ? 'الحيوانات' : 'Animaux'} · {inst.recipientIds.join(' · ')}</p>}
 
                             {inst.blockedByStep1 && (
                               <p className="text-[11px] font-semibold text-slate-600 bg-slate-100 rounded-lg px-2 py-1 mt-1">
-                                🔒 Confirmez d'abord le 1ᵉʳ aliment avant de valider celui-ci.
+                                {isAr ? "🔒 أكّد توزيع العلف الأول قبل الثاني." : "🔒 Confirmez d'abord le 1ᵉʳ aliment avant de valider celui-ci."}
                               </p>
                             )}
                             {inst.shiftedByDependency && (
                               <p className="text-[11px] font-semibold text-indigo-700 mt-1">
-                                ↳ Décalé automatiquement (+{inst.plan.delai_min} min après confirmation du 1ᵉʳ aliment)
+                                {isAr ? 'بعد تأكيد العلف الأول بـ ' + inst.plan.delai_min + ' دقيقة' : '↳ Décalé automatiquement (+' + inst.plan.delai_min + ' min après confirmation du 1ᵉʳ aliment)'}
                               </p>
                             )}
                             {inst.shiftedByPostpone && (
                               <p className="text-[11px] font-semibold text-amber-700 mt-1">
-                                ↳ Reporté manuellement
+                                {isAr ? "↳ تم التأجيل يدويًا" : "↳ Reporté manuellement"}
                               </p>
                             )}
                             {isProblem && inst.problemNote && (
                               <p className="text-xs font-semibold text-red-700 bg-white/80 border border-red-200 rounded-lg px-2.5 py-1.5 mt-1.5">
-                                Problème : {inst.problemNote}
+                                {isAr ? 'المشكلة' : 'Problème :'} {inst.problemNote}
                               </p>
                             )}
                           </div>
@@ -535,7 +535,7 @@ export const DailyTasksView = () => {
                               onClick={() => handleMarkDone(item)}
                               className="py-2 rounded-xl bg-emerald-600 disabled:bg-slate-300 disabled:text-slate-500 text-white hover:bg-emerald-700 active:scale-95 transition-all"
                             >
-                              🟢 Fait
+                              {isAr ? "🟢 تأكيد توزيع العلف" : "🟢 Fait"}
                             </button>
                             <button
                               type="button"
@@ -545,7 +545,7 @@ export const DailyTasksView = () => {
                               }}
                               className="py-2 rounded-xl bg-amber-100 text-amber-900 hover:bg-amber-200 active:scale-95 transition-all"
                             >
-                              🟠 Reporter
+                              {isAr ? "🟠 تأجيل" : "🟠 Reporter"}
                             </button>
                             <button
                               type="button"
@@ -555,14 +555,14 @@ export const DailyTasksView = () => {
                               }}
                               className="py-2 rounded-xl bg-red-100 text-red-800 hover:bg-red-200 active:scale-95 transition-all"
                             >
-                              🔴 Problème
+                              {isAr ? "🔴 مشكلة" : "🔴 Problème"}
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditPlanTarget({ ...inst.plan })}
                               className="py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95 transition-all"
                             >
-                              ⚪ Modifier
+                              {isAr ? '⚪ تعديل' : '⚪ Modifier'}
                             </button>
                           </div>
                         )}
@@ -593,7 +593,7 @@ export const DailyTasksView = () => {
                           </p>
                           {item.isOverdue && (
                             <span className="text-[9px] font-black uppercase bg-red-600 text-white px-1.5 py-0.5 rounded">
-                              Retard
+                              {isAr ? "متأخر" : "Retard"}
                             </span>
                           )}
                         </div>
@@ -627,7 +627,7 @@ export const DailyTasksView = () => {
                           onClick={() => handleMarkDone(item)}
                           className="py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition-all"
                         >
-                          🟢 Fait
+                          {isAr ? "🟢 تمّ" : "🟢 Fait"}
                         </button>
                         <button
                           type="button"
@@ -637,7 +637,7 @@ export const DailyTasksView = () => {
                           }}
                           className="py-2 rounded-xl bg-amber-100 text-amber-900 hover:bg-amber-200 active:scale-95 transition-all"
                         >
-                          🟠 Reporter
+                          {isAr ? "🟠 تأجيل" : "🟠 Reporter"}
                         </button>
                         <button
                           type="button"
@@ -647,14 +647,14 @@ export const DailyTasksView = () => {
                           }}
                           className="py-2 rounded-xl bg-red-100 text-red-800 hover:bg-red-200 active:scale-95 transition-all"
                         >
-                          🔴 Problème
+                          {isAr ? "🔴 مشكلة" : "🔴 Problème"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setTaskModalInitial(task)}
                           className="py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95 transition-all"
                         >
-                          ⚪ Modifier
+                          {isAr ? '⚪ تعديل' : '⚪ Modifier'}
                         </button>
                       </div>
                     </div>
@@ -749,7 +749,7 @@ export const DailyTasksView = () => {
           <div className="space-y-2.5">
             {taskLogs.length === 0 ? (
               <div className="bg-white border border-slate-100 rounded-2xl p-8 text-center text-xs text-slate-400">
-                Aucune action enregistrée dans l'historique pour le moment.
+                {isAr ? "لا توجد عمليات في السجل حتى الآن." : "Aucune action enregistrée dans l'historique pour le moment."}
               </div>
             ) : (
               taskLogs.map(log => {
@@ -770,10 +770,10 @@ export const DailyTasksView = () => {
                         }`}
                       >
                         {log.statut === 'fait'
-                          ? '🟢 Fait'
+                          ? isAr ? "🟢 تمّ" : "🟢 Fait"
                           : log.statut === 'reporte'
-                          ? '🟠 Reporté'
-                          : '🔴 Problème'}
+                          ? isAr ? "🟠 مؤجل" : "🟠 Reporté"
+                          : isAr ? "🔴 مشكلة" : "🔴 Problème"}
                       </span>
                       <span className="text-[11px] font-mono text-slate-400">
                         {actionDate.toLocaleDateString('fr-FR')} {fmtTime(actionDate)}
@@ -790,7 +790,7 @@ export const DailyTasksView = () => {
                     )}
                     {log.nouvelle_date && (
                       <p className="text-xs text-amber-700">
-                        Reporté au : {new Date(log.nouvelle_date).toLocaleString('fr-FR')}
+                        {isAr ? 'أُجّل إلى' : 'Reporté au :'} {new Date(log.nouvelle_date).toLocaleString('fr-FR')}
                       </p>
                     )}
                   </div>
@@ -821,7 +821,7 @@ export const DailyTasksView = () => {
           <div className="relative bg-white rounded-t-3xl p-5 shadow-2xl space-y-4">
             <h3 className="text-base font-extrabold text-slate-800 text-center flex items-center justify-center gap-2">
               <Clock className="w-5 h-5 text-amber-600" />
-              Reporter la tâche
+              {isAr ? "تأجيل المهمة" : "Reporter la tâche"}
             </h3>
             <div className="grid grid-cols-2 gap-2 text-xs font-bold">
               <button
@@ -829,33 +829,33 @@ export const DailyTasksView = () => {
                 onClick={() => applyPostpone(new Date(Date.now() + 15 * 60000))}
                 className="py-3 rounded-xl bg-amber-50 text-amber-900 border border-amber-200"
               >
-                + 15 minutes
+                {isAr ? "بعد ١٥ دقيقة" : "+ 15 minutes"}
               </button>
               <button
                 type="button"
                 onClick={() => applyPostpone(new Date(Date.now() + 30 * 60000))}
                 className="py-3 rounded-xl bg-amber-50 text-amber-900 border border-amber-200"
               >
-                + 30 minutes
+                {isAr ? "بعد ٣٠ دقيقة" : "+ 30 minutes"}
               </button>
               <button
                 type="button"
                 onClick={() => applyPostpone(new Date(Date.now() + 60 * 60000))}
                 className="py-3 rounded-xl bg-amber-50 text-amber-900 border border-amber-200"
               >
-                + 1 heure
+                {isAr ? "بعد ساعة" : "+ 1 heure"}
               </button>
               <button
                 type="button"
                 onClick={() => applyPostpone(new Date(Date.now() + 24 * 60 * 60000))}
                 className="py-3 rounded-xl bg-amber-50 text-amber-900 border border-amber-200"
               >
-                Demain même heure
+                {isAr ? "غدًا في نفس الوقت" : "Demain même heure"}
               </button>
             </div>
             <div className="space-y-2 pt-2 border-t border-slate-100">
               <label className="block text-xs font-bold text-slate-600">
-                Ou choisir date et heure :
+                {isAr ? "أو اختر التاريخ والوقت" : "Ou choisir date et heure :"}
               </label>
               <div className="flex gap-2">
                 <input
@@ -870,7 +870,7 @@ export const DailyTasksView = () => {
                   onClick={() => applyPostpone(new Date(postponeCustomDate))}
                   className="px-4 py-2.5 rounded-xl bg-[#2C5E43] disabled:bg-slate-300 text-white font-bold text-sm"
                 >
-                  OK
+                  {isAr ? "تأكيد" : "OK"}
                 </button>
               </div>
             </div>
@@ -891,14 +891,14 @@ export const DailyTasksView = () => {
           >
             <h3 className="text-base font-extrabold text-red-700 text-center flex items-center justify-center gap-2">
               <AlertTriangle className="w-5 h-5" />
-              Signaler un problème
+              {isAr ? "الإبلاغ عن مشكلة" : "Signaler un problème"}
             </h3>
             <textarea
               required
               rows={3}
               value={problemNote}
               onChange={e => setProblemNote(e.target.value)}
-              placeholder="Décrivez le problème observé (ex: manque de fourrage, abreuvoir en panne, animal isolé)..."
+              placeholder={isAr ? "صف المشكلة، مثل نقص العلف أو تعطل المشرب أو عزل حيوان…" : "Décrivez le problème observé (ex: manque de fourrage, abreuvoir en panne, animal isolé)..."}
               className="w-full border border-red-200 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-red-500"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -907,20 +907,20 @@ export const DailyTasksView = () => {
                 onClick={() => setProblemTarget(null)}
                 className="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
               >
-                Annuler
+                {isAr ? "إلغاء" : "Annuler"}
               </button>
               <button
                 type="submit"
                 className="py-3 rounded-xl bg-red-600 text-white font-bold text-sm hover:bg-red-700"
               >
-                Enregistrer le signalement
+                {isAr ? "حفظ البلاغ" : "Enregistrer le signalement"}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Modal ⚪ Modifier le planning alimentaire en direct */}
+      {/* Modal {isAr ? '⚪ تعديل' : '⚪ Modifier'} le planning alimentaire en direct */}
       {editPlanTarget && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end">
           <div
@@ -1076,7 +1076,7 @@ export const DailyTasksView = () => {
                 onClick={() => setEditPlanTarget(null)}
                 className="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
               >
-                Annuler
+                {isAr ? "إلغاء" : "Annuler"}
               </button>
               <button
                 type="submit"

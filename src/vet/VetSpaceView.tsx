@@ -174,12 +174,12 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
         <div className="grid grid-cols-6 gap-1 mt-3 bg-white/15 p-1 rounded-xl text-[9px] font-extrabold">
           {(
             [
-              ['cheptel', 'Cheptel'],
-              ['decedes', 'Décédés'],
-              ['maladies', 'Maladies'],
-              ['declarer', 'Déclarer'],
-              ['produits', 'Produits'],
-              ['memoire', 'Mémoire']
+              ['cheptel', language === 'ar' ? 'القطيع' : 'Cheptel'],
+              ['decedes', language === 'ar' ? 'النفوق' : 'Décédés'],
+              ['maladies', language === 'ar' ? 'الأمراض' : 'Maladies'],
+              ['declarer', language === 'ar' ? 'الإبلاغ' : 'Déclarer'],
+              ['produits', language === 'ar' ? 'المنتجات' : 'Produits'],
+              ['memoire', language === 'ar' ? 'السجل' : 'Mémoire']
             ] as const
           ).map(([id, label]) => (
             <button

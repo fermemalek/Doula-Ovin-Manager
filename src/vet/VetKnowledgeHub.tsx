@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 // src/vet/VetKnowledgeHub.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -65,6 +66,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
   activeTab,
   onDataChanged
 }) => {
+  const isAr = useLanguage().language === 'ar';
   const today = getTodayLocalYmd();
   const [diseases, setDiseases] = useState<VetDiseaseRecord[]>([]);
   const [products, setProducts] = useState<VetProductRecord[]>([]);
@@ -456,7 +458,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         {/* Carte anatomique interactive + Symptômes */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <h2 className="font-extrabold uppercase text-slate-700">
-            1. Explorer par zone anatomique ou symptômes (sans diagnostic automatique)
+            {isAr ? "١. البحث حسب موضع الأعراض أو نوعها دون تشخيص آلي" : "1. Explorer par zone anatomique ou symptômes (sans diagnostic automatique)"}
           </h2>
           <div className="flex flex-wrap gap-1.5">
             {ALL_ANATOMICAL_ZONES.map(z => {
@@ -470,7 +472,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                     active ? 'bg-[#2C5E43] text-white border-[#2C5E43]' : 'bg-slate-50 text-slate-700 border-slate-200'
                   }`}
                 >
-                  {z.labelFr}
+                  {isAr ? z.labelAr : z.labelFr}
                 </button>
               );
             })}
@@ -479,20 +481,20 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             <input
               value={presentSignsInput}
               onChange={e => setPresentSignsInput(e.target.value)}
-              placeholder="Symptômes PRÉSENTS (ex: toux, fièvre, boiterie)"
+              placeholder={isAr ? "الأعراض الموجودة مثل السعال والحمى والعرج" : "Symptômes PRÉSENTS (ex: toux, fièvre, boiterie)"}
               className="border border-emerald-300 rounded-lg p-2 bg-emerald-50/30"
             />
             <input
               value={absentSignsInput}
               onChange={e => setAbsentSignsInput(e.target.value)}
-              placeholder="Symptômes ABSENTS (ex: diarrhée)"
+              placeholder={isAr ? "الأعراض غير الموجودة مثل الإسهال" : "Symptômes ABSENTS (ex: diarrhée)"}
               className="border border-rose-200 rounded-lg p-2 bg-rose-50/30"
             />
           </div>
           {explorationMatches.length > 0 && (
             <div className="space-y-1.5 pt-1">
               <p className="text-[11px] font-bold text-slate-500">
-                Pistes documentaires (correspondances & différences factuelles — aucune probabilité inventée) :
+                {isAr ? "معلومات مرجعية حسب أوجه التشابه والاختلاف دون تقدير الاحتمالات" : "Pistes documentaires (correspondances & différences factuelles — aucune probabilité inventée) :"}
               </p>
               {explorationMatches.map(m => (
                 <div key={m.disease.id} className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex justify-between items-start gap-2">
@@ -504,11 +506,11 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                     type="button"
                     onClick={() => {
                       setCaseDiseaseId(m.disease.id);
-                      if (!caseTitle) setCaseTitle(`Suspicion ${m.disease.nom_fr}`);
+                      if (!caseTitle) setCaseTitle(isAr ? 'اشتباه في ' + (m.disease.nom_ar || m.disease.nom_fr) : `Suspicion ${m.disease.nom_fr}`);
                     }}
                     className="bg-emerald-100 text-emerald-800 font-bold px-2 py-1 rounded-lg flex-shrink-0"
                   >
-                    Associer
+                    {isAr ? "ربط بالحالة" : "Associer"}
                   </button>
                 </div>
               ))}
@@ -519,16 +521,16 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
         {/* Formulaire de déclaration unique (individuelle, sélection, lots, cheptel) */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <h2 className="font-extrabold uppercase text-slate-700">
-            2. Déclaration sanitaire unique (liste figée & atomique)
+            {isAr ? "٢. الإبلاغ عن حالة مرضية" : "2. Déclaration sanitaire unique (liste figée & atomique)"}
           </h2>
           <div className="grid grid-cols-2 gap-2">
-            <input value={caseTitle} onChange={e => setCaseTitle(e.target.value)} placeholder="Titre / Motif du cas *" className="border rounded-lg p-2 font-semibold" />
+            <input value={caseTitle} onChange={e => setCaseTitle(e.target.value)} placeholder={isAr ? "عنوان الحالة أو سبب الإبلاغ *" : "Titre / Motif du cas *"} className="border rounded-lg p-2 font-semibold" />
             <input type="date" max={today} value={caseDate} onChange={e => setCaseDate(e.target.value)} className="border rounded-lg p-2 font-semibold" />
           </div>
           <select value={caseDiseaseId} onChange={e => setCaseDiseaseId(e.target.value)} className="w-full border rounded-lg p-2 bg-white font-semibold">
-            <option value="">Cas SANS diagnostic (à préciser plus tard)</option>
+            <option value="">{isAr ? "حالة دون تشخيص (يُحدّد لاحقًا)" : "Cas SANS diagnostic (à préciser plus tard)"}</option>
             {diseases.filter(d => !d.archivee).map(d => (
-              <option key={d.id} value={d.id}>{d.nom_fr} ({d.famille})</option>
+              <option key={d.id} value={d.id}>{isAr ? d.nom_ar || d.nom_fr : d.nom_fr + " (" + d.famille + ")"}</option>
             ))}
           </select>
 
@@ -545,7 +547,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   caseTargetType === t ? 'bg-[#2C5E43] text-white border-[#2C5E43]' : 'bg-slate-50 text-slate-700'
                 }`}
               >
-                {t}
+                {isAr ? ({individuel:'فرد واحد',selection:'اختيار متعدد',lots:'مجموعات',cheptel:'القطيع'})[t] : t}
               </button>
             ))}
           </div>
@@ -601,7 +603,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
           {/* Aperçu figé avant validation avec possibilité d'exclusion */}
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
             <p className="font-extrabold text-slate-700">
-              Animaux concernés avant validation (dédupliqués) : {previewTargetAnimals.length}
+              {isAr ? 'عدد الحيوانات دون تكرار' : 'Animaux concernés avant validation (dédupliqués) :'} {previewTargetAnimals.length}
             </p>
             <div className="flex flex-wrap gap-1">
               {previewTargetAnimals.slice(0, 20).map(a => (
@@ -619,15 +621,15 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <input type="number" step="0.1" value={caseTemp} onChange={e => setCaseTemp(e.target.value)} placeholder="Temp. °C" className="border rounded-lg p-2" />
-            <input type="number" min="0" value={caseCost} onChange={e => setCaseCost(e.target.value)} placeholder="Coût (DZD)" className="border rounded-lg p-2" />
+            <input type="number" step="0.1" value={caseTemp} onChange={e => setCaseTemp(e.target.value)} placeholder={isAr ? "الحرارة °م" : "Temp. °C"} className="border rounded-lg p-2" />
+            <input type="number" min="0" value={caseCost} onChange={e => setCaseCost(e.target.value)} placeholder={isAr ? "التكلفة (دج)" : "Coût (DZD)"} className="border rounded-lg p-2" />
             <label className="flex items-center gap-1.5 font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2">
               <input type="checkbox" checked={caseQuarantine} onChange={e => setCaseQuarantine(e.target.checked)} />
-              Quarantaine
+              {isAr ? "الحجر الصحي" : "Quarantaine"}
             </label>
           </div>
 
-          <textarea rows={2} value={caseObs} onChange={e => setCaseObs(e.target.value)} placeholder="Observations cliniques..." className="w-full border rounded-lg p-2" />
+          <textarea rows={2} value={caseObs} onChange={e => setCaseObs(e.target.value)} placeholder={isAr ? "الملاحظات السريرية…" : "Observations cliniques..."} className="w-full border rounded-lg p-2" />
 
           <button
             type="button"
@@ -650,7 +652,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                   coutTotalDzd: caseCost ? parseFloat(caseCost) : undefined,
                   observations: caseObs
                 });
-                alert(`Cas enregistré atomiquement pour ${res.vetCase.animal_ids.length} animal(aux) !`);
+                alert(isAr ? 'تم تسجيل الحالة. عدد الحيوانات · ' + res.vetCase.animal_ids.length : `Cas enregistré atomiquement pour ${res.vetCase.animal_ids.length} animal(aux) !`);
                 setCaseSubmitId(`case-ui-${Date.now().toString(36)}`);
                 setCaseTitle('');
                 setCaseObs('');
@@ -658,12 +660,12 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 await loadAll();
                 onDataChanged?.();
               } catch (err: any) {
-                alert(err?.message || 'Erreur lors de la déclaration.');
+                alert(isAr ? (!caseTitle.trim() ? 'أدخل عنوان الحالة أو سبب الإبلاغ.' : !previewTargetAnimals.length ? 'اختر حيوانًا حيًا واحدًا على الأقل.' : 'تعذر تسجيل البلاغ. ' + (err?.message || '')) : err?.message || 'Erreur lors de la déclaration.');
               }
             }}
             className="w-full bg-[#2C5E43] text-white font-bold py-3 rounded-xl"
           >
-            Valider la déclaration sanitaire ({previewTargetAnimals.length} têtes)
+            {isAr ? 'تأكيد البلاغ الصحي' : 'Valider la déclaration sanitaire'} ({previewTargetAnimals.length} {isAr ? 'رأس' : 'têtes'})
           </button>
         </div>
 
@@ -706,7 +708,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                     Confirmer (Vét.)
                   </button>
                   <button type="button" onClick={async () => { await updateCaseDiagnosticStatusAtomic(c.id, c.statut_diagnostic, 'Guérison constatée', 'gueri'); await loadAll(); }} className="bg-blue-50 text-blue-800 px-2 py-1 rounded-lg font-bold text-[10px]">
-                    Marquer guéri
+                    {isAr ? "تسجيل الشفاء" : "Marquer guéri"}
                   </button>
                   <button type="button" onClick={async () => { await updateCaseDiagnosticStatusAtomic(c.id, 'hypothese_ecartee', 'Hypothèse écartée'); await loadAll(); }} className="bg-slate-100 text-slate-700 px-2 py-1 rounded-lg font-bold text-[10px]">
                     Écarter hypothèse

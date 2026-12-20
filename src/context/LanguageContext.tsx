@@ -1,5 +1,5 @@
 // src/context/LanguageContext.tsx
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useLayoutEffect } from 'react';
 import { translations, type Language } from '../utils/i18n';
 
 interface LanguageContextProps {
@@ -12,10 +12,9 @@ interface LanguageContextProps {
 const LanguageContext = createContext<LanguageContextProps | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Langue par défaut : Français ('fr')
   const [language, setLanguageState] = useState<Language>(() => {
     const saved = localStorage.getItem('app_lang');
-    return (saved === 'fr' || saved === 'ar') ? saved : 'fr';
+    return saved === 'fr' ? 'fr' : 'ar';
   });
 
   const setLanguage = (lang: Language) => {
@@ -25,7 +24,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const isRtl = language === 'ar';
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Mettre à jour l'attribut HTML dir pour gérer l'alignement RTL/LTR global
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     document.documentElement.lang = language;

@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 // src/birth/GrowthTrackingView.tsx
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { db, type Animal, type Lot, type Pesee } from '../db';
@@ -25,6 +26,7 @@ export const GrowthTrackingView = ({
   initialFocusPesee,
   onConsumeInitialTarget
 }: GrowthTrackingViewProps) => {
+  const isAr = useLanguage().language === 'ar';
   const [agneaux, setAgneaux] = useState<(Animal & { pesees: Pesee[] })[]>([]);
   const [selectedAgneau, setSelectedAgneau] = useState<(Animal & { pesees: Pesee[] }) | null>(null);
   const [focusedPesee, setFocusedPesee] = useState<'P30' | 'P90' | null>(null);
@@ -273,7 +275,7 @@ export const GrowthTrackingView = ({
       setExpectedStatutSnapshot(freshStatut);
       setRoutingResult(result);
     } else {
-      alert('Pesées enregistrées avec succès !');
+      alert(isAr ? "تم حفظ الأوزان بنجاح." : "Pesées enregistrées avec succès !");
       closeAndRefresh();
     }
   };
@@ -344,8 +346,8 @@ export const GrowthTrackingView = ({
   return (
     <div className="bg-gray-50 min-h-screen pb-8 relative">
       <header className="bg-[#2C5E43] text-white p-4 pl-14 sticky top-0 z-10 shadow-md">
-        <h1 className="text-lg font-bold">Suivi Croissance (P30/P90)</h1>
-        <p className="text-xs text-green-200">Calendrier de pesées et recommandation de classement</p>
+        <h1 className="text-lg font-bold">{isAr ? "متابعة النمو (P30/P90)" : "Suivi Croissance (P30/P90)"}</h1>
+        <p className="text-xs text-green-200">{isAr ? "مواعيد الوزن والتصنيف المقترح" : "Calendrier de pesées et recommandation de classement"}</p>
       </header>
 
       <div className="p-4 space-y-3">
@@ -440,7 +442,7 @@ export const GrowthTrackingView = ({
               /* MODE LECTURE SEULE POUR UN AGNEAU DÉCÉDÉ */
               <>
                 <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
-                  Historique des Pesées (Lecture seule)
+                  {isAr ? "سجل الأوزان (للقراءة فقط)" : "Historique des Pesées (Lecture seule)"}
                 </h2>
                 <p className="text-center text-sm text-gray-500 mb-3">
                   {getAnimalDisplayTag(selectedAgneau)} • <span className="font-bold text-slate-700">Décédé</span>
@@ -479,10 +481,10 @@ export const GrowthTrackingView = ({
             ) : !routingResult ? (
               <>
                 <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
-                  Gestion des Pesées{focusedPesee ? ` — ${focusedPesee}` : ''}
+                  {isAr ? 'تسجيل الأوزان' : 'Gestion des Pesées'}{focusedPesee ? ` — ${focusedPesee}` : ''}
                 </h2>
                 <p className="text-center text-sm text-gray-500 mb-4">
-                  {getAnimalDisplayTag(selectedAgneau)} • Âge : J+{selectedAgeDays}
+                  {getAnimalDisplayTag(selectedAgneau)} • {isAr ? 'العمر بالأيام' : 'Âge : J+'} {selectedAgeDays}
                 </p>
 
                 {errorMsg && (
@@ -495,7 +497,7 @@ export const GrowthTrackingView = ({
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 mb-1 text-center">
-                        P0 (Naissance)
+                        {isAr ? "P0 (عند الولادة)" : "P0 (Naissance)"}
                       </label>
                       <input
                         type="number"
@@ -561,7 +563,7 @@ export const GrowthTrackingView = ({
                   onClick={handleSavePesees}
                   className="w-full bg-[#2C5E43] text-white font-bold py-4 rounded-xl shadow-md hover:bg-[#245035] transition-colors"
                 >
-                  Enregistrer les pesées
+                  {isAr ? "حفظ الأوزان" : "Enregistrer les pesées"}
                 </button>
               </>
             ) : (

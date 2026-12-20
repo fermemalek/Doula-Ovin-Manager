@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { groupLots } from '../quarantine';
 // src/stock/FeedStockAndBoardingView.tsx
 import React, { useState, useEffect, useCallback } from 'react';
@@ -46,6 +47,7 @@ const CATEGORY_LABELS: Record<FeedProductCategory, string> = {
 };
 
 export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> = ({ onBack }) => {
+  const isAr = useLanguage().language === 'ar';
   const [tab, setTab] = useState<'stocks' | 'sorties' | 'pensions'>('stocks');
   const [products, setProducts] = useState<FeedProductRecord[]>([]);
   const [batches, setBatches] = useState<FeedStockBatchRecord[]>([]);
@@ -373,16 +375,16 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
           </svg>
         </button>
         <div>
-          <h1 className="text-lg font-extrabold leading-tight">Stocks Aliments & Pensions</h1>
-          <p className="text-xs text-green-100">Achats FIFO · Autonomie 7j · Animaux hébergés</p>
+          <h1 className="text-lg font-extrabold leading-tight">{isAr ? "مخزون الأعلاف وإيواء الحيوانات" : "Stocks Aliments & Pensions"}</h1>
+          <p className="text-xs text-green-100">{isAr ? "الأقدم أولًا · تنبيه قبل النفاد بسبعة أيام · الحيوانات المستضافة" : "Achats FIFO · Autonomie 7j · Animaux hébergés"}</p>
         </div>
       </header>
 
       <div className="bg-white border-b border-gray-200 px-3 py-2 flex gap-2 sticky top-[68px] z-10">
         {([
-          ['stocks', 'Stocks & Achats'],
-          ['sorties', 'Sorties & Autonomie'],
-          ['pensions', 'Pensions & Comptes']
+          ['stocks', isAr ? "المخزون والمشتريات" : "Stocks & Achats"],
+          ['sorties', isAr ? "الصرف والمدة المتبقية" : "Sorties & Autonomie"],
+          ['pensions', isAr ? "الإيواء والحسابات" : "Pensions & Comptes"]
         ] as const).map(([key, label]) => (
           <button
             key={key}
@@ -502,7 +504,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   disabled={busy}
                   className="w-full bg-[#2C5E43] text-white font-bold py-2 rounded-xl text-xs"
                 >
-                  Enregistrer le produit
+                  {isAr ? "حفظ المنتج" : "Enregistrer le produit"}
                 </button>
               </form>
             )}
@@ -545,7 +547,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
             </div>
 
             <form onSubmit={handleRecordEntry} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer un achat / inventaire initial / correction</h3>
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل شراء أو مخزون أولي أو تصحيح" : "Enregistrer un achat / inventaire initial / correction"}</h3>
               <select
                 required
                 value={entryProductId}
@@ -563,7 +565,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   onChange={e => setEntryType(e.target.value as 'achat' | 'inventaire_initial' | 'correction')}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="achat">Achat</option>
+                  <option value="achat">{isAr ? "شراء" : "Achat"}</option>
                   <option value="inventaire_initial">Inventaire initial daté</option>
                   <option value="correction">Correction motivée</option>
                 </select>
@@ -650,7 +652,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 disabled={busy}
                 className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-xs"
               >
-                Enregistrer l'entrée
+                {isAr ? "تسجيل الكمية الواردة" : "Enregistrer l'entrée"}
               </button>
             </form>
           </div>
@@ -659,7 +661,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         {tab === 'sorties' && (
           <div className="space-y-4">
             <form onSubmit={handleRecordOutflow} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer une sortie / distribution</h3>
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل صرف أو توزيع العلف" : "Enregistrer une sortie / distribution"}</h3>
               <select
                 required
                 value={outProductId}
@@ -684,7 +686,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   step="0.01"
                   min="0.01"
                   required
-                  placeholder="Quantité (ex: 6.4 ou 2.5)"
+                  placeholder={isAr ? "الكمية (مثال 6.4 أو 2.5)" : "Quantité (ex: 6.4 ou 2.5)"}
                   value={outQty}
                   onChange={e => setOutQty(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
@@ -699,15 +701,15 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 }}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
               >
-                <option value="">Lot / groupe servi (optionnel)</option>
+                <option value="">{isAr ? "المجموعة المستفيدة (اختياري)" : "Lot / groupe servi (optionnel)"}</option>
                 {lots.map(l => (
-                  <option key={l.id} value={l.id}>{l.nom} ({l.animal_ids.length} têtes)</option>
+                  <option key={l.id} value={l.id}>{l.nom} ({l.animal_ids.length} {isAr ? "رأس" : "têtes"})</option>
                 ))}
               </select>
               {animals.length > 0 && (
                 <div className="border border-gray-200 rounded-lg p-2 max-h-28 overflow-y-auto space-y-1">
                   <p className="text-[11px] font-bold text-gray-500">
-                    Animaux servis ({outAnimalIds.length} sélectionné(s) — utile pour la pension) :
+                    {isAr ? 'عدد الحيوانات المختارة للتوزيع · ' + outAnimalIds.length : 'Animaux servis (' + outAnimalIds.length + ' sélectionné(s) — utile pour la pension) :'}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine').map(a => {
@@ -727,7 +729,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                               : 'bg-gray-50 text-gray-700 border-gray-300'
                           }`}
                         >
-                          {getAnimalDisplayTag(a)}{a.etat_sante === 'quarantaine' && ' · Quarantaine'}
+                          {getAnimalDisplayTag(a)}{a.etat_sante === 'quarantaine' && (isAr ? ' · الحجر الصحي' : ' · Quarantaine')}
                         </button>
                       );
                     })}
@@ -746,7 +748,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 disabled={busy}
                 className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-xs"
               >
-                Confirmer la sortie (FIFO atomique)
+                {isAr ? "تأكيد صرف العلف من المخزون" : "Confirmer la sortie (FIFO atomique)"}
               </button>
             </form>
 
@@ -786,7 +788,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         {tab === 'pensions' && (
           <div className="space-y-4">
             <form onSubmit={handleRegisterStay} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer un animal hébergé (pension / prêt)</h3>
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل حيوان مستضاف أو مستعار" : "Enregistrer un animal hébergé (pension / prêt)"}</h3>
               <select
                 required
                 value={stayAnimalId}
@@ -812,7 +814,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   }}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="heberge_pension">Pension (hébergement tiers)</option>
+                  <option value="heberge_pension">{isAr ? "إيواء حيوان للغير" : "Pension (hébergement tiers)"}</option>
                   <option value="pret_reproduction">Prêt reproduction (ex: bélier)</option>
                   <option value="ferme">Animal ferme</option>
                 </select>
@@ -855,7 +857,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 disabled={busy}
                 className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-xs"
               >
-                Enregistrer le séjour
+                {isAr ? "حفظ فترة الإيواء" : "Enregistrer le séjour"}
               </button>
             </form>
 
@@ -880,7 +882,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                         onClick={() => void handleRestituteStay(s.id)}
                         className="bg-amber-100 text-amber-800 font-bold px-2.5 py-1 rounded-lg text-[11px]"
                       >
-                        Restituer
+                        {isAr ? "إرجاع الحيوان" : "Restituer"}
                       </button>
                     )}
                   </div>
@@ -889,12 +891,12 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
             </div>
 
             <form onSubmit={handleRecordSettlement} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Enregistrer frais convenus / règlement</h3>
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل الرسوم المتفق عليها أو التسديد" : "Enregistrer frais convenus / règlement"}</h3>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   required
-                  placeholder="Propriétaire"
+                  placeholder={isAr ? "المالك" : "Propriétaire"}
                   value={settleOwner}
                   onChange={e => setSettleOwner(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
@@ -940,7 +942,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 disabled={busy}
                 className="w-full bg-[#2C5E43] text-white font-bold py-2 rounded-xl text-xs"
               >
-                Enregistrer l'opération
+                {isAr ? "تسجيل العملية" : "Enregistrer l'opération"}
               </button>
             </form>
 

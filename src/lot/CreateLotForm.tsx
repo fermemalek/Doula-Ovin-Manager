@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 // src/lot/CreateLotForm.tsx
 import { useState, useEffect, useMemo } from 'react';
 import { db, type Animal } from '../db';
@@ -12,6 +13,7 @@ const calculateAgeInMonths = (dateString: string | undefined): number => {
 };
 
 export const CreateLotForm = () => {
+  const isAr = useLanguage().language === 'ar';
   const [stockAnimals, setStockAnimals] = useState<Animal[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [nomLot, setNomLot] = useState('');
@@ -85,7 +87,7 @@ export const CreateLotForm = () => {
   const handleCreateLot = async () => {
     if (isSaving) return;
     if (!nomLot.trim() || statsLot.effectif === 0) {
-      return alert("Remplissez le nom et sélectionnez au moins 1 animal.");
+      return alert(isAr ? "أدخل اسم المجموعة واختر حيوانًا واحدًا على الأقل." : "Remplissez le nom et sélectionnez au moins 1 animal.");
     }
 
     const idsArray = Array.from(selectedIds);
@@ -129,7 +131,7 @@ export const CreateLotForm = () => {
   return (
     <div className="bg-gray-50 min-h-screen pb-8">
       <header className="bg-[#2C5E43] text-white p-4 pl-14 sticky top-0 z-10 shadow-md">
-        <h1 className="text-lg font-bold">Créer un Nouveau Lot</h1>
+        <h1 className="text-lg font-bold">{isAr ? "إنشاء مجموعة جديدة" : "Créer un Nouveau Lot"}</h1>
         <p className="text-xs text-green-200">Sélectionnez les animaux en réserve</p>
       </header>
 
@@ -139,12 +141,12 @@ export const CreateLotForm = () => {
           <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">Paramètres du Lot</h2>
           
           <div>
-            <label className="block text-xs font-bold text-gray-600 mb-1">Nom du Lot *</label>
+            <label className="block text-xs font-bold text-gray-600 mb-1">{isAr ? "اسم المجموعة *" : "Nom du Lot *"}</label>
             <input 
               type="text" 
               value={nomLot} 
               onChange={e => setNomLot(e.target.value)} 
-              placeholder="Ex: Lot Engraissement A, Béliers repro..." 
+              placeholder={isAr ? "مثال مجموعة التسمين أو كباش التناسل" : "Ex: Lot Engraissement A, Béliers repro..."}
               className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2C5E43]" 
             />
           </div>
@@ -157,19 +159,19 @@ export const CreateLotForm = () => {
                 onClick={() => { setTypeLot('engraissement'); setSelectedIds(new Set()); }} 
                 className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${typeLot === 'engraissement' ? 'bg-[#2C5E43] text-white border-[#2C5E43]' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'}`}
               >
-                🌾 Engraissement
+                {isAr ? "🌾 التسمين" : "🌾 Engraissement"}
               </button>
               <button 
                 type="button"
                 onClick={() => { setTypeLot('reproduction'); setSelectedIds(new Set()); }} 
                 className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${typeLot === 'reproduction' ? 'bg-[#2C5E43] text-white border-[#2C5E43]' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'}`}
               >
-                🐏 Reproduction
+                {isAr ? "🐏 التناسل" : "🐏 Reproduction"}
               </button>
             </div>
             {typeLot === 'reproduction' && alerteEngraissement && (
               <div className="bg-orange-100 border-l-4 border-orange-500 text-orange-800 p-3 rounded-r-lg text-xs mt-3">
-                <p className="font-bold">Opportunité d'Engraissement</p>
+                <p className="font-bold">{isAr ? "فرصة للتسمين" : "Opportunité d'Engraissement"}</p>
                 <p className="mt-1">Des mâles éligibles sont disponibles en réserve.</p>
               </div>
             )}
@@ -201,7 +203,7 @@ export const CreateLotForm = () => {
               <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Besoins Journaliers Estimés (Par Tête)</p>
               <div className="grid grid-cols-2 gap-2 text-xs bg-gray-50/50 p-2.5 rounded-lg border border-gray-100">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Énergie (UFL) :</span>
+                  <span className="text-gray-500">{isAr ? "الطاقة (UFL)" : "Énergie (UFL) :"}</span>
                   <span className="font-bold text-gray-700">{statsLot.besoins.uflJour}</span>
                 </div>
                 <div className="flex justify-between">
@@ -235,13 +237,13 @@ export const CreateLotForm = () => {
                 onClick={handleSelectAll} 
                 className="text-xs text-[#2C5E43] font-bold hover:underline"
               >
-                {selectedIds.size === filteredAnimals.length ? "Tout désélectionner" : "Tout sélectionner"}
+                {isAr ? (selectedIds.size === filteredAnimals.length ? 'إلغاء تحديد الكل' : 'تحديد الكل') : selectedIds.size === filteredAnimals.length ? "Tout désélectionner" : "Tout sélectionner"}
               </button>
             )}
           </div>
 
           {filteredAnimals.length === 0 ? (
-            <p className="text-xs text-gray-400 text-center py-6">Aucun animal disponible en réserve (stock).</p>
+            <p className="text-xs text-gray-400 text-center py-6">{isAr ? "لا توجد حيوانات متاحة في الاحتياط." : "Aucun animal disponible en réserve (stock)."}</p>
           ) : (
             <div className="space-y-1.5 max-h-[350px] overflow-y-auto pr-1">
               <AnimalColorLegend />
@@ -290,7 +292,7 @@ export const CreateLotForm = () => {
           className="w-full bg-[#2C5E43] text-white font-bold py-3.5 rounded-xl hover:bg-[#245035] disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 shadow-sm"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          {isSaving ? 'Enregistrement du lot...' : `Créer le Lot ${statsLot.effectif > 0 ? `(${statsLot.effectif} animaux)` : ''}`}
+          {isAr ? (isSaving ? 'جارٍ الحفظ…' : 'إنشاء المجموعة (' + statsLot.effectif + ')') : isSaving ? 'Enregistrement du lot...' : `Créer le Lot ${statsLot.effectif > 0 ? `(${statsLot.effectif} animaux)` : ''}`}
         </button>
       </div>
     </div>

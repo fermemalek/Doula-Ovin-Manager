@@ -1,3 +1,4 @@
+import { useLanguage } from './context/LanguageContext';
 // src/RemindersView.tsx
 import { useState, useEffect, useCallback } from 'react';
 import { readReminders, type Reminder } from './reminderEngine';
@@ -19,6 +20,7 @@ interface RemindersViewProps {
 }
 
 export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onOpenFeedStock }: RemindersViewProps) => {
+  const isAr = useLanguage().language === 'ar';
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editDate, setEditDate] = useState('');
@@ -140,7 +142,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
 
     if (selectedReminder.type === 'FEED' && selectedReminder.feedTaskKey && selectedReminder.feedPlanId) {
       if (selectedReminder.blockedByStep1) {
-        setModalError("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
+        setModalError(isAr ? "أكّد توزيع العلف الأول قبل الثاني." : "Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
         return;
       }
       const saved = await completeFeedingTaskAtomic(
@@ -154,7 +156,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
         false,
         selectedReminder.feedRecipientIds
       );
-      if (!saved) alert('Repas non enregistré. Vérifiez les animaux et l’horaire après actualisation des rappels.');
+      if (!saved) alert(isAr ? 'لم تُسجّل الوجبة. راجع الحيوانات والوقت بعد تحديث التذكيرات.' : 'Repas non enregistré. Vérifiez les animaux et l’horaire après actualisation des rappels.');
       setSelectedReminder(null);
       await generateReminders();
       return;
@@ -349,7 +351,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
 
             <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">{selectedReminder.title}</h2>
-            {selectedReminder.feedRecipientIds && <p className="text-xs text-center break-words">Animaux · {selectedReminder.feedRecipientIds.join(' · ')}</p>}
+            {selectedReminder.feedRecipientIds && <p className="text-xs text-center break-words">{isAr ? 'الحيوانات' : 'Animaux'} · {selectedReminder.feedRecipientIds.join(' · ')}</p>}
             <p className="text-center text-sm text-gray-500 mb-4">
               Type : {selectedReminder.type === 'VET' ? 'Rappel Vétérinaire' : selectedReminder.type}
             </p>
@@ -364,8 +366,8 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
               <div className="mb-4">
                 <label className="block text-sm font-bold text-gray-700 mb-2">
                   {selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM'
-                    ? "Reporter la date et l'heure à :"
-                    : "Reporter l'échéance à :"}
+                    ? isAr ? "تأجيل الموعد إلى" : "Reporter la date et l'heure à :"
+                    : isAr ? "تأجيل الاستحقاق إلى" : "Reporter l'échéance à :"}
                 </label>
                 <input
                   type={selectedReminder.type === 'T+35h' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? 'datetime-local' : 'date'}
@@ -402,7 +404,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                   }}
                   className="w-full bg-pink-600 text-white font-bold py-3 rounded-xl hover:bg-pink-700 transition-colors flex items-center justify-center gap-2"
                 >
-                  Déclarer la naissance (Nouvelle naissance)
+                  {isAr ? "تسجيل ولادة جديدة" : "Déclarer la naissance (Nouvelle naissance)"}
                 </button>
               )}
 
@@ -413,7 +415,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                   className="w-full bg-[#2C5E43] text-white font-bold py-3 rounded-xl hover:bg-[#245035] transition-colors flex items-center justify-center gap-2"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
-                  Valider le report
+                  {isAr ? "تأكيد التأجيل" : "Valider le report"}
                 </button>
               )}
 
@@ -440,7 +442,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
                 ) : selectedReminder.type === 'VET' || selectedReminder.type === 'FEED' || selectedReminder.type === 'FARM' ? (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                    Marquer comme fait
+                    {isAr ? (selectedReminder.type === 'FEED' ? 'تأكيد توزيع العلف' : 'تأكيد الإنجاز') : 'Marquer comme fait'}
                   </>
                 ) : (
                   <>
