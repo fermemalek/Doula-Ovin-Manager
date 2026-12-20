@@ -472,6 +472,7 @@ export const StockList = () => {
                 <div>
                   <label className="block text-[10px] font-bold text-gray-500 mb-1">Affectation</label>
                   <select
+                    disabled={selectedAnimal.etat_sante === "quarantaine"}
                     value={editStatut}
                     onChange={e => {
                       setEditStatut(e.target.value as any);
@@ -487,7 +488,7 @@ export const StockList = () => {
                 </div>
               </div>
 
-              {(editStatut === 'reproduction' || editStatut === 'engraissement') && (
+              {selectedAnimal.etat_sante !== 'quarantaine' && (editStatut === 'reproduction' || editStatut === 'engraissement') && (
                 <div className="bg-green-50 border border-green-200 rounded-xl p-2.5 space-y-1">
                   <label className="block text-[11px] font-bold text-[#2C5E43]">
                     Lot de destination ({editStatut === 'reproduction' ? 'Reproduction' : 'Engraissement'}) :

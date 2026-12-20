@@ -505,6 +505,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
               <div className="bg-green-50 border border-green-200 rounded-xl p-3 space-y-2">
                 <label className="block text-xs font-bold text-[#2C5E43]">Affectation & Lot</label>
                 <select
+                  disabled={animal.etat_sante === "quarantaine"}
                   value={editStatut}
                   onChange={e => {
                     setEditStatut(e.target.value as Animal['statut']);
@@ -518,7 +519,7 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
                   <option value="revente">Revente</option>
                   <option value="vendu">Vendu</option>
                 </select>
-                {(editStatut === 'reproduction' || editStatut === 'engraissement') && (
+                {animal.etat_sante !== 'quarantaine' && (editStatut === 'reproduction' || editStatut === 'engraissement') && (
                   <select
                     value={targetLotId}
                     onChange={e =>

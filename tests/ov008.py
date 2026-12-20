@@ -22,5 +22,7 @@ try:
   c.set_offline(False)
   p.goto('http://127.0.0.1:4719/src/index.css',wait_until='domcontentloaded')
   print(p.evaluate(Path(__file__).with_name('ov008.browser.js').read_text()))
+  p.reload()
+  print(p.evaluate(Path(__file__).with_name("ov009.browser.js").read_text()))
 finally:
  for s in servers:s.terminate()

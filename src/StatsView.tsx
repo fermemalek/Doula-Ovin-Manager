@@ -1,3 +1,4 @@
+import { groupLots } from './quarantine';
 // src/StatsView.tsx
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, BarChart3, Users, HeartPulse, Coins, Scale, Download, Upload, AlertTriangle } from 'lucide-react';
@@ -39,7 +40,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
       try {
         const [a, l, p, h, g, mb, iss] = await Promise.all([
           db.animals.toArray(),
-          db.lots.toArray(),
+          groupLots(),
           db.feeding_plans.toArray(),
           db.health_records.toArray(),
           db.gestations.toArray(),
@@ -92,8 +93,8 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
   let totalFedAnimals = 0;
   for (const plan of plans) {
     if (plan.cout_journalier_lot !== undefined && plan.cout_journalier_lot > 0) {
-      const n = lotMap.get(plan.lot_id)?.effectif_N || plan.effectif_N || 1;
-      totalDailyFeedCost += plan.cout_journalier_lot;
+      const n = lotMap.get(plan.lot_id)?.effectif_N ?? 0;
+      totalDailyFeedCost += plan.cout_journalier_lot * n / (plan.effectif_N || n || 1);
       totalFedAnimals += n;
     }
   }

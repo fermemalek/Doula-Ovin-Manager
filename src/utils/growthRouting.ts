@@ -44,7 +44,7 @@ export const confirmGrowthReclassificationAtomic = async (params: {
     if (freshAnimal.statut === 'decede') return { ok: false, reason: 'deceased' };
 
     // Vérifier que le statut n'a pas changé depuis l'affichage
-    if (freshAnimal.statut !== expectedCurrentStatut) {
+    if (freshAnimal.etat_sante === 'quarantaine' || freshAnimal.statut !== expectedCurrentStatut) {
       return { ok: false, reason: 'stale' };
     }
 

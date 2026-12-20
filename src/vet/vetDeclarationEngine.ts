@@ -1,3 +1,4 @@
+import { setHealth } from '../quarantine';
 // src/vet/vetDeclarationEngine.ts
 import {
   db,
@@ -242,9 +243,9 @@ export const createVetCaseAtomic = async (
 
     // Mettre à jour l'état de santé des animaux concernés (quarantaine ou malade)
     const nextHealthStatus = input.quarantaine ? 'quarantaine' : 'malade';
-    await Promise.all(
-      targets.map(a => db.animals.update(a.id, { etat_sante: nextHealthStatus }))
-    );
+    for (const a of targets) {
+      if (a.etat_sante !== 'quarantaine') await setHealth(a.id, nextHealthStatus);
+    }
 
     return { vetCase, alreadyExists: false };
   });

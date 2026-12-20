@@ -36,6 +36,7 @@ export interface Animal {
   date_vente?: string;
   date_deces?: string;
   cause_deces?: string;
+  historique_quarantaine?: {date:string; action:'entree'|'levee'; etat:string}[];
   etat_sante?: 'sain' | 'malade' | 'en_traitement' | 'quarantaine';
   notes_sante?: string;
   est_gestante?: boolean;

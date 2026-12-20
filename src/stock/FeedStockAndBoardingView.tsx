@@ -1,3 +1,4 @@
+import { groupLots } from '../quarantine';
 // src/stock/FeedStockAndBoardingView.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -117,7 +118,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
       db.boarding_allocations.toArray(),
       db.owner_settlements.toArray(),
       db.animals.toArray(),
-      db.lots.toArray()
+      groupLots()
     ]);
     setProducts(p.filter(x => !x.archive));
     setBatches(b);
@@ -709,7 +710,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     Animaux servis ({outAnimalIds.length} sélectionné(s) — utile pour la pension) :
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {eligible.map(a => {
+                    {eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine').map(a => {
                       const checked = outAnimalIds.includes(a.id);
                       return (
                         <button
@@ -726,7 +727,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                               : 'bg-gray-50 text-gray-700 border-gray-300'
                           }`}
                         >
-                          {getAnimalDisplayTag(a)}
+                          {getAnimalDisplayTag(a)}{a.etat_sante === 'quarantaine' && ' · Quarantaine'}
                         </button>
                       );
                     })}

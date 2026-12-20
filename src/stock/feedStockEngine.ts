@@ -205,6 +205,7 @@ export const recordFeedOutflowAtomic = async (
       db.feed_products,
       db.feed_stock_batches,
       db.feed_stock_movements,
+      db.animals,
       db.animal_stays,
       db.boarding_allocations
     ],
@@ -227,6 +228,11 @@ export const recordFeedOutflowAtomic = async (
 
 
       if (input.lotId != null && !uniqueBeneficiaries.length) throw new Error('Lot sans bénéficiaires.');
+      if (input.lotId != null || uniqueBeneficiaries.length > 1) {
+        const members = await db.animals.bulkGet(uniqueBeneficiaries);
+        if (members.some(a => !a || a.etat_sante === 'quarantaine'))
+          throw Error('Quarantaine ou animal absent. Distribuer séparément, sans lot.');
+      }
       const allStays = await db.animal_stays.toArray();
       const present = allStays.filter(s => s.date_entree <= input.dateMouvement &&
         (!s.date_restitution || input.dateMouvement < s.date_restitution));

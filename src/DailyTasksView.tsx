@@ -1,3 +1,4 @@
+import { groupLots } from './quarantine';
 // src/DailyTasksView.tsx
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -36,6 +37,7 @@ export const DailyTasksView = () => {
   const isAr = language === 'ar';
 
   const [activeTab, setActiveTab] = useState<TabMode>('today');
+  const [isolated, setIsolated] = useState<string[]>([]);
   const [plans, setPlans] = useState<{ plan: FeedingPlan; lot: Lot }[]>([]);
   const [farmTasks, setFarmTasks] = useState<FarmTask[]>([]);
   const [taskLogs, setTaskLogs] = useState<TaskLog[]>([]);
@@ -56,7 +58,7 @@ export const DailyTasksView = () => {
     try {
       const [allPlans, allLots, allFarmTasks, allLogs] = await Promise.all([
         db.feeding_plans.toArray(),
-        db.lots.toArray(),
+        groupLots(),
         db.farm_tasks.toArray(),
         db.task_logs.toArray()
       ]);
@@ -79,6 +81,9 @@ export const DailyTasksView = () => {
       allFarmTasks.sort((a, b) => a.prochaine_echeance.localeCompare(b.prochaine_echeance));
       allLogs.sort((a, b) => b.date_action.localeCompare(a.date_action));
 
+      setIsolated((await db.animals.where('etat_sante').equals('quarantaine').toArray())
+        .filter(a => !a.est_mort_ne && !['vendu','decede','restitue'].includes(a.statut))
+        .map(a => a.numero_boucle || a.id));
       setPlans(validPairs);
       setFarmTasks(allFarmTasks);
       setTaskLogs(allLogs);
@@ -389,6 +394,11 @@ export const DailyTasksView = () => {
           </button>
         </div>
       </header>
+      {isolated.length > 0 && <aside className="m-3 rounded-xl bg-amber-100 p-4 text-amber-950">
+        <strong>{isAr ? 'الحجر الصحي · إطعام منفصل' : 'Quarantaine · Nourrir séparément'} ({isolated.length})</strong>
+        <p>{isolated.join(' · ')}</p>
+        <p>{isAr ? 'سجّل كل حيوان على حدة في المخزون دون اختيار مجموعة.' : 'Hors ration collective. Enregistrer chaque distribution dans Stocks, sans lot, un animal à la fois.'}</p>
+      </aside>}
 
       <div className="p-4 space-y-4 max-w-2xl mx-auto">
         {loading ? (

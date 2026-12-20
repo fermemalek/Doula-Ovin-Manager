@@ -1,3 +1,4 @@
+import { groupLots } from './quarantine';
 // src/DashboardHome.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { Cloud, CloudOff } from 'lucide-react';
@@ -133,7 +134,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         // 4. Charger les plannings actifs valides + tâches périodiques de la ferme + coût réel
         const [allPlans, allLots, allFarmTasks] = await Promise.all([
           db.feeding_plans.toArray(),
-          db.lots.toArray(),
+          groupLots(),
           db.farm_tasks.toArray()
         ]);
         const lotMap = new Map(allLots.map(l => [l.id, l]));
@@ -145,8 +146,8 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         let totalFedAnimals = 0;
         for (const p of validPlans) {
           if (p.cout_journalier_lot !== undefined && p.cout_journalier_lot > 0) {
-            const n = lotMap.get(p.lot_id)?.effectif_N || p.effectif_N || 1;
-            totalDailyCost += p.cout_journalier_lot;
+            const n = lotMap.get(p.lot_id)?.effectif_N ?? 0;
+            totalDailyCost += p.cout_journalier_lot * n / (p.effectif_N || n || 1);
             totalFedAnimals += n;
           }
         }

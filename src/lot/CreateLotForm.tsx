@@ -32,8 +32,8 @@ export const CreateLotForm = () => {
       // Animaux en réserve (stock) + éventuels animaux affectés reproduction/engraissement hors lot
       const disponibles = allAnimals.filter(
         a =>
-          a.statut === 'stock' ||
-          ((a.statut === 'reproduction' || a.statut === 'engraissement') && !assignedIds.has(a.id))
+          a.etat_sante !== 'quarantaine' && (a.statut === 'stock' ||
+          ((a.statut === 'reproduction' || a.statut === 'engraissement') && !assignedIds.has(a.id)))
       );
       setStockAnimals(disponibles);
       const malesEligibles = disponibles.filter(a => a.sexe === 'male' && a.poids_initial >= 35);
@@ -95,6 +95,9 @@ export const CreateLotForm = () => {
     try {
       // Transaction atomique : crée le lot ET met à jour TOUS les animaux ensemble (aucune affectation partielle)
       await db.transaction('rw', db.lots, db.animals, async () => {
+        const members = await db.animals.bulkGet(idsArray);
+        if (members.some(a => !a || a.etat_sante === 'quarantaine'))
+          throw Error('Animal indisponible ou en quarantaine. Actualisez la liste.');
         await db.lots.add({
           nom: nomLot.trim(),
           type: typeLot,
@@ -260,7 +263,7 @@ export const CreateLotForm = () => {
                       />
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-slate-800 text-sm">{getAnimalDisplayTag(a)}</span>
+                          <span className="font-bold text-slate-800 text-sm">{getAnimalDisplayTag(a)}{a.etat_sante === 'malade' && ' · Malade'}</span>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${theme.badgeClass}`}>
                             {theme.labelFr}
                           </span>

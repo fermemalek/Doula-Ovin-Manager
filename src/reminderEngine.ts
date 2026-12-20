@@ -1,3 +1,4 @@
+import { groupLots } from './quarantine';
 import { db, type ReminderOverride, type TaskLog } from './db';
 import { buildFeedingInstancesForDate } from './tasks/taskScheduler';
 import { getAnimalDisplayTag } from './utils/earTag';
@@ -47,7 +48,7 @@ export async function readReminders() {
       db.reminder_overrides.toArray(),
       db.health_records.toArray(),
       db.feeding_plans.toArray(),
-      db.lots.toArray(),
+      groupLots(),
       db.farm_tasks.toArray(),
       db.task_logs.toArray(),
       db.feed_products.toArray(),

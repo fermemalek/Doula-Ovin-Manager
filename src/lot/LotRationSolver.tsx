@@ -1,3 +1,4 @@
+import { groupById } from '../quarantine';
 // src/lot/LotRationSolver.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import { db, type Lot, type Formula, type FeedingPlan } from '../db';
@@ -25,7 +26,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
 
   useEffect(() => {
     const loadData = async () => {
-      const l = await db.lots.get(lotId);
+      const l = await groupById(lotId);
       if (l) {
         setLot(l);
         if (l.formula_id) {
@@ -61,7 +62,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
   };
 
   const handleSaveFeedingPlan = async () => {
-    if (!lot || !formuleChoisie || !calculs) return;
+    if (!lot?.effectif_N || !formuleChoisie || !calculs) return;
     const qteFoinSession = parseFloat(quantiteFourrage) / 2;
     const qteConcentreSession = calculs.grammesConcentre / 2;
 
@@ -96,7 +97,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
 
   // LES ÉQUATIONS BIOLOGIQUES ET LA SOUSTRACTION
   const calculs = useMemo(() => {
-    if (!lot || !formuleChoisie || !quantiteFourrage) return null;
+    if (!lot?.effectif_N || !formuleChoisie || !quantiteFourrage) return null;
 
     const W = lot.poids_moyen_W;
     const N = lot.effectif_N;
@@ -148,6 +149,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
     };
   }, [lot, phase, formuleChoisie, quantiteFourrage]);
 
+  if (lot && !lot.effectif_N) return <button onClick={onBack}>Aucun animal à nourrir en groupe · Retour</button>;
   if (!lot) return <div className="p-4">Chargement...</div>;
 
   const fourrageNameTranslated = calculs?.nomFourrage === 'Lactation (Foin Luzerne)' || phase === 'lactation'

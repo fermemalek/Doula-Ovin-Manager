@@ -1,3 +1,4 @@
+import { setHealth } from '../quarantine';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
@@ -138,9 +139,18 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
   }, [loadData]);
 
   const handleStatusChange = async (newStatus: HealthStatus) => {
-    setStatus(newStatus);
-    await db.animals.update(animal.id, { etat_sante: newStatus });
-    onAnimalUpdated({ ...animal, etat_sante: newStatus, notes_sante: notes });
+    if (newStatus === status) return;
+    const release = status === 'quarantaine';
+    if (release && !window.confirm(isAr ? 'رفع الحجر وإعادة الحيوان إلى تغذية مجموعته الآن؟' :
+      'Lever la quarantaine maintenant ? La ration du lot d’origine reprendra si l’animal y est encore inscrit. Vérifiez le repas en cours.')) return;
+    try {
+      await setHealth(animal.id, newStatus, release);
+      const fresh = await db.animals.get(animal.id);
+      if (fresh) {
+        setStatus(newStatus);
+        onAnimalUpdated(fresh);
+      }
+    } catch (e) { alert(e instanceof Error ? e.message : 'Erreur'); }
   };
 
   const handleSaveNotes = async () => {
@@ -553,6 +563,10 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             {t('vet_current_status')}
           </h2>
           <div className="grid grid-cols-2 gap-2.5">
+            {status === 'quarantaine' && <p className="col-span-2 text-amber-800">{isAr ? 'لرفع الحجر اختر الحالة الجديدة ثم أكّد' : 'Pour lever la quarantaine, choisir le nouvel état puis confirmer.'}</p>}
+            {animal.historique_quarantaine?.slice(-1).map(h => <p key={h.date} className="col-span-2 text-xs">
+              {h.action === 'levee' ? 'Levée de quarantaine' : 'Mise en quarantaine'} · {new Date(h.date).toLocaleString()}
+            </p>)}
             {statusOptions.map(opt => {
               const isSelected = status === opt.value;
               return (

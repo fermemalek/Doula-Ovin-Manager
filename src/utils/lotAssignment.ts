@@ -51,7 +51,13 @@ export const updateAnimalAndAssignLotAtomic = async (
     }
 
     if (current.statut === 'restitue') throw new Error('Animal déjà restitué.');
+    if (otherUpdates.etat_sante !== undefined && otherUpdates.etat_sante !== current.etat_sante)
+      throw Error('Utiliser la fiche sanitaire pour changer l’état de santé.');
     const next = { ...current, ...otherUpdates };
+    const isolated = current.etat_sante === 'quarantaine';
+    if (isolated && (next.statut !== current.statut ||
+      (targetLotId !== 'auto' && !(await db.lots.get(targetLotId))?.animal_ids.includes(animalId))))
+      throw Error('Affectation bloquée pendant la quarantaine.');
     if (next.date_sevrage && !validAnimalDate(next.date_sevrage, next.date_naissance, next.date_deces))
       throw new Error('Date de sevrage invalide. Vérifier la naissance et la date du jour.');
     if (otherUpdates.est_gestante !== undefined) {
@@ -123,6 +129,13 @@ export const updateAnimalAndAssignLotAtomic = async (
       });
     }
     const updatedAnimal: Animal = { ...current, ...patch };
+    if (isolated) {
+      for (const lot of await db.lots.toArray()) {
+        if (lot.id && lot.animal_ids.includes(animalId))
+          await db.lots.update(lot.id, await recomputeLotMetrics(lot.animal_ids));
+      }
+      return {animal:updatedAnimal};
+    }
     const newStatut = updatedAnimal.statut;
 
     const allLots = await db.lots.toArray();
@@ -210,10 +223,10 @@ export const findOrphanLotAnimals = async (): Promise<{
     }
   }
   const reproduction = animals.filter(
-    a => a.statut === 'reproduction' && !assignedIds.has(a.id)
+    a => a.statut === 'reproduction' && a.etat_sante !== 'quarantaine' && !assignedIds.has(a.id)
   );
   const engraissement = animals.filter(
-    a => a.statut === 'engraissement' && !assignedIds.has(a.id)
+    a => a.statut === 'engraissement' && a.etat_sante !== 'quarantaine' && !assignedIds.has(a.id)
   );
   return { reproduction, engraissement };
 };
@@ -234,7 +247,7 @@ export const groupOrphanAnimalsIntoLotAtomic = async (
         assignedIds.add(id);
       }
     }
-    const orphans = animals.filter(a => a.statut === type && !assignedIds.has(a.id));
+    const orphans = animals.filter(a => a.statut === type && a.etat_sante !== 'quarantaine' && !assignedIds.has(a.id));
     if (orphans.length === 0) {
       throw new Error('Aucun animal hors lot à regrouper.');
     }

@@ -1,3 +1,4 @@
+import { groupById } from '../quarantine';
 // src/tasks/taskScheduler.ts
 import { db, type FeedingPlan, type Lot, type RepetitionType, type TaskCategory, type TaskLog } from '../db';
 
@@ -182,12 +183,12 @@ export const completeFeedingTaskAtomic = async (
   isAr = false
 ): Promise<boolean> => {
   if (blockedByStep1) return false;
-  return db.transaction('rw', db.feeding_plans, db.lots, db.task_logs, async () => {
+  return db.transaction('rw', db.feeding_plans, db.lots, db.animals, db.task_logs, async () => {
     // 1. Relire le planning et le lot EN VIGUEUR en base
     const freshPlan = await db.feeding_plans.get(planId);
     if (!freshPlan) return false;
-    const freshLot = await db.lots.get(freshPlan.lot_id);
-    if (!freshLot) return false;
+    const freshLot = await groupById(freshPlan.lot_id);
+    if (!freshLot?.effectif_N) return false;
 
     const match = /^feed-\d+-(\d{4})-(\d{2})-(\d{2})-s([12])-(fourrage|concentre)$/.exec(taskKey);
     let frozenTotal = expectedDetailTotal;
@@ -238,7 +239,7 @@ export const completeFeedingTaskAtomic = async (
       }
 
       // Refuser si la quantité affichée a changé depuis l'affichage
-      if (expectedDetailTotal && liveInst.detailTotal !== expectedDetailTotal) {
+      if ((expectedDetailParAnimal && liveInst.detailParAnimal !== expectedDetailParAnimal) || (expectedDetailTotal && liveInst.detailTotal !== expectedDetailTotal)) {
         return false;
       }
 
@@ -344,7 +345,8 @@ export const buildFeedingInstancesForDate = (
     0
   );
 
-  const n = Math.max(1, lot.effectif_N || plan.effectif_N || 1);
+  const n = lot.effectif_N;
+  if (!n) return [];
   const totalFoinKg = plan.qte_foin_session_kg * n;
   const totalConcentreG = plan.qte_concentre_session_g * n;
 

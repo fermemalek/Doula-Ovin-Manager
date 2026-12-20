@@ -1,3 +1,4 @@
+import { groupLots } from '../quarantine';
 // src/lot/LotListView.tsx
 import { useState, useEffect, useCallback } from 'react';
 import { db, type Lot, type Animal } from '../db';
@@ -20,6 +21,7 @@ export const LotListView = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [editNom, setEditNom] = useState('');
   const [editType, setEditType] = useState<'engraissement' | 'reproduction'>('engraissement');
+  const [counts, setCounts] = useState(new Map<number,number>());
   const [activeLotForSolver, setActiveLotForSolver] = useState<number | null>(null);
   const [editingAnimal, setEditingAnimal] = useState<Animal | null>(null);
 
@@ -28,6 +30,7 @@ export const LotListView = () => {
       db.lots.toArray(),
       findOrphanLotAnimals()
     ]);
+    setCounts(new Map((await groupLots()).map(l => [l.id!,l.effectif_N])));
     setLots(allLots);
     setOrphans(orphanGroups);
   }, []);
@@ -99,6 +102,8 @@ export const LotListView = () => {
         const nouveauStatut = editType === 'engraissement' ? 'engraissement' : 'reproduction';
         for (const animalId of selectedLot.animal_ids) {
           const anim = await db.animals.get(animalId);
+          if (anim?.etat_sante === 'quarantaine' && editType !== selectedLot.type)
+            throw Error('Changement de type impossible pendant la quarantaine.');
           if (anim && anim.statut !== 'decede') {
             await db.animals.update(animalId, { statut: nouveauStatut });
           }
@@ -180,7 +185,7 @@ export const LotListView = () => {
                 </span>
               </div>
               <div className="flex gap-4 text-sm text-gray-600">
-                <span>👥 {formatHeadCount(lot.effectif_N)}</span>
+                <span>👥 {formatHeadCount(lot.effectif_N)} · Ration collective {counts.get(lot.id!) ?? 0}</span>
                 <span>⚖️ {lot.poids_moyen_W.toFixed(1)} kg (Moy.)</span>
               </div>
               <p className="text-[10px] text-gray-400 mt-2">Créé le {new Date(lot.date_creation).toLocaleDateString('fr-FR')}</p>
@@ -259,7 +264,7 @@ export const LotListView = () => {
               </div>
               <div>
                 <p className="text-xs text-gray-500">Effectif</p>
-                <p className="font-bold text-sm">{selectedLot.effectif_N}</p>
+                <p className="font-bold text-sm">{selectedLot.effectif_N} · Ration collective {counts.get(selectedLot.id!) ?? 0}</p>
               </div>
             </div>
 
@@ -280,7 +285,7 @@ export const LotListView = () => {
                   className={`w-full text-left flex justify-between items-center border border-gray-200 hover:border-[#2C5E43] p-2.5 rounded-xl transition-colors ${theme.cardClass}`}
                 >
                   <div>
-                    <p className="font-bold text-sm text-slate-800">{getAnimalDisplayTag(a)}</p>
+                    <p className="font-bold text-sm text-slate-800">{getAnimalDisplayTag(a)}{a.etat_sante === 'quarantaine' && ' · Quarantaine — ration séparée'}</p>
                     <p className="text-[10px] text-gray-600">
                       {a.race} • {a.poids_initial} kg
                       {a.est_gestante ? ' • 🤰 Gestante' : ''}
