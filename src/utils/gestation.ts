@@ -23,6 +23,12 @@ export const getTodayLocalYmd = (now: Date = new Date()): string => {
   return `${y}-${m}-${d}`;
 };
 
+export function validAnimalDate(value: string, birth?: string, death?: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0,10) === value && value <= getTodayLocalYmd() &&
+    (!birth || value >= birth.slice(0,10)) && (!death || value <= death.slice(0,10));
+}
+
 export const addDaysYmd = (ymd: string, days: number): string => {
   const clean = ymd.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {

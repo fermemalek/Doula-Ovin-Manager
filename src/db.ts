@@ -32,7 +32,7 @@ export interface Animal {
   est_mort_ne?: boolean;
   id_mere_adoptive?: string;
   mode_allaitement?: 'naturel_mere' | 'naturel_adoptive' | 'artificiel' | 'mixte';
-  statut: 'stock' | 'engraissement' | 'reproduction' | 'revente' | 'vendu' | 'selection_race' | 'decede';
+  statut: 'stock' | 'engraissement' | 'reproduction' | 'revente' | 'vendu' | 'selection_race' | 'decede' | 'restitue';
   date_vente?: string;
   date_deces?: string;
   cause_deces?: string;

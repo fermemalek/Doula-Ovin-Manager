@@ -56,7 +56,7 @@ export async function readReminders() {
     ]);
 
     const livingAnimals = everyAnimal.filter(
-      a => a.statut !== 'decede' && a.statut !== 'vendu' && !a.est_mort_ne
+      a => a.statut !== 'decede' && a.statut !== 'vendu' && a.statut !== 'restitue' && !a.est_mort_ne
     );
     const livingIds = new Set(livingAnimals.map(a => a.id));
     const animalTagMap = new Map(everyAnimal.map(a => [a.id, getAnimalDisplayTag(a)]));

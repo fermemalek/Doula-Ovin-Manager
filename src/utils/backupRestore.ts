@@ -68,6 +68,45 @@ export const exportFullDatabaseBackup = async (
 /**
  * Restaure une sauvegarde complète de façon atomique (sans perte partielle en cas d'erreur).
  */
+export function validateBackup(payload: DoulaBackupPayload) {
+  if (payload?.formatVersion !== BACKUP_FORMAT_VERSION || !payload.tables ||
+      Object.keys(payload.tables).length !== ALL_BACKUP_TABLES.length) {
+    throw new Error('Format incompatible ou sauvegarde incomplète. Données locales conservées.')
+  }
+  let total = 0
+  const keys = new Map<string, Set<unknown>>()
+  for (const name of ALL_BACKUP_TABLES) {
+    const rows = payload.tables[name]
+    const key = name === 'death_records' ? 'animal_id' : 'id'
+    const ids = new Set<unknown>()
+    if (!Array.isArray(rows)) throw new Error('Table absente ou invalide : ' + name)
+    for (const row of rows) {
+      const id = (row as Record<string, unknown> | null)?.[key]
+      if (!(typeof id === 'string' ? id.trim() : Number.isSafeInteger(id)) || ids.has(id)) {
+        throw new Error('Identifiant manquant ou dupliqué : ' + name)
+      }
+      ids.add(id)
+    }
+    keys.set(name, ids)
+    total += rows.length
+  }
+  if (!total) throw new Error('Sauvegarde vide. Restauration refusée.')
+  for (const [table, field, parent] of [
+    ['feed_stock_batches','product_id','feed_products'],
+    ['feed_stock_movements','product_id','feed_products'],
+    ['boarding_allocations','movement_id','feed_stock_movements'],
+    ['animal_stays','animal_id','animals'],
+    ['pesees','animal_id','animals']
+  ] as const) {
+    for (const row of payload.tables[table]) {
+      if (!keys.get(parent)?.has((row as Record<string, unknown>)[field])) {
+        throw new Error('Référence manquante : ' + table)
+      }
+    }
+  }
+  return total
+}
+
 export const restoreFullDatabaseBackup = async (
   payload: DoulaBackupPayload
 ): Promise<{ restoredTables: number; restoredRows: number }> => {
@@ -75,6 +114,7 @@ export const restoreFullDatabaseBackup = async (
     throw new Error('Fichier de sauvegarde invalide ou corrompu.');
   }
 
+  validateBackup(payload);
   const dexieTables = ALL_BACKUP_TABLES.map(
     name => (db as unknown as Record<string, any>)[name]
   ).filter(Boolean);
@@ -84,11 +124,11 @@ export const restoreFullDatabaseBackup = async (
   await db.transaction('rw', dexieTables, async () => {
     for (const name of ALL_BACKUP_TABLES) {
       const tbl = (db as unknown as Record<string, any>)[name];
-      if (!tbl) continue;
-      const rows = Array.isArray(payload.tables[name]) ? payload.tables[name] : [];
+      if (!tbl) throw new Error('Table indisponible : ' + name);
+      const rows = payload.tables[name];
       await tbl.clear();
       if (rows.length > 0) {
-        await tbl.bulkPut(rows);
+        await tbl.bulkAdd(rows);
         restoredRows += rows.length;
       }
     }

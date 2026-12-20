@@ -225,6 +225,15 @@ export const recordFeedOutflowAtomic = async (
         };
       }
 
+
+      if (input.lotId != null && !uniqueBeneficiaries.length) throw new Error('Lot sans bénéficiaires.');
+      const allStays = await db.animal_stays.toArray();
+      const present = allStays.filter(s => s.date_entree <= input.dateMouvement &&
+        (!s.date_restitution || input.dateMouvement < s.date_restitution));
+      for (const id of uniqueBeneficiaries) {
+        if (allStays.some(s => s.animal_id === id) && !present.some(s => s.animal_id === id))
+          throw new Error('Animal absent à la date de distribution.');
+      }
       const product = await db.feed_products.get(input.productId);
       if (!product) throw new Error('Produit alimentaire introuvable.');
 
@@ -312,18 +321,7 @@ export const recordFeedOutflowAtomic = async (
       // Répartition figée des parts pour les animaux hébergés en pension facturable (dans la MÊME transaction !)
       const allocationsCreated: BoardingAllocationRecord[] = [];
       if (uniqueBeneficiaries.length > 0) {
-        const allStays = await db.animal_stays.toArray();
-        const activeStayByAnimal = new Map(
-          allStays
-            .filter(
-              s =>
-                s.statut_sejour === 'present' &&
-                s.date_entree <= input.dateMouvement &&
-                (!s.date_restitution || s.date_restitution >= input.dateMouvement)
-            )
-            .map(s => [s.animal_id, s])
-        );
-
+        const activeStayByAnimal = new Map(present.map(s => [s.animal_id, s]));
         const effectiveUnitPrice =
           !costUnknown && input.quantite > 0 ? round2(totalCost / input.quantite) : undefined;
         const shareMap = new Map(

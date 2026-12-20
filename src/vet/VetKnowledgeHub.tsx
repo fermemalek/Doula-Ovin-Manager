@@ -229,7 +229,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
   );
 
   const livingAnimals = useMemo(
-    () => animals.filter(a => a.statut !== 'decede' && a.statut !== 'vendu' && !a.est_mort_ne),
+    () => animals.filter(a => a.statut !== 'decede' && a.statut !== 'vendu' && a.statut !== 'restitue' && !a.est_mort_ne),
     [animals]
   );
 

@@ -6,8 +6,11 @@ import type {
   MiseBasRecord,
   Pesee
 } from '../db';
-import { diffDaysYmd } from './gestation';
+import { diffDaysYmd, validAnimalDate } from './gestation';
 
+function validWeaning(a: Animal) {
+  return !!a.date_sevrage && validAnimalDate(a.date_sevrage, a.date_naissance, a.date_deces);
+}
 const WEANING_AGE_DAYS = 90;
 
 export interface AnnualCareerRow {
@@ -68,7 +71,7 @@ export interface RamCareerSummary {
 
 const isDeceasedBeforeWeaning = (lamb: Animal): boolean => {
   if (lamb.est_mort_ne || lamb.etat_naissance === 'mort_ne') return false;
-  if (lamb.statut !== 'decede') return false;
+  if (validWeaning(lamb) || lamb.statut !== 'decede') return false;
   if (!lamb.date_naissance || !lamb.date_deces) return true;
   const days = diffDaysYmd(lamb.date_naissance, lamb.date_deces);
   return days < WEANING_AGE_DAYS;
@@ -206,7 +209,7 @@ export const computeEweCareer = (
     if (!d.mise_bas_id) row.agneauxNes++;
     if (isDeceasedBeforeWeaning(d)) {
       row.decesAvantSevrage++;
-    } else if (d.date_sevrage && /^\d{4}-\d{2}-\d{2}/.test(d.date_sevrage)) {
+    } else if (validWeaning(d)) {
       // OV-ORDRE-007 : exiger un sevrage explicitement enregistré pour compter un agneau sevré !
       row.sevres++;
     }

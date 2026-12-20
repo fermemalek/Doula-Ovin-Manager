@@ -8,6 +8,8 @@ import {
   type OwnershipType
 } from '../db';
 
+import { getTodayLocalYmd } from '../utils/gestation';
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -67,7 +69,16 @@ export const registerAnimalStayAtomic = async (
     date_modification: nowIso
   };
 
-  await db.animal_stays.put(rec);
+  await db.transaction('rw', db.animals, db.animal_stays, async () => {
+    const old = await db.animal_stays.where('animal_id').equals(input.animalId).toArray();
+    if (!rec.date_entree || rec.date_entree > getTodayLocalYmd() ||
+        old.some(s => !s.date_restitution || s.date_restitution >= rec.date_entree)) {
+      throw new Error('Entrée future, manquante ou chevauchement de séjours.');
+    }
+    const animal = await db.animals.get(input.animalId);
+    if (animal?.statut === 'restitue') await db.animals.update(animal.id, { statut: 'stock' });
+    await db.animal_stays.add(rec);
+  });
   return rec;
 };
 
@@ -80,8 +91,12 @@ export const restituteAnimalStayAtomic = async (
   dateRestitution: string,
   note?: string
 ): Promise<AnimalStayRecord> => {
+  return db.transaction('rw', db.animals, db.lots, db.animal_stays, async () => {
   const existing = await db.animal_stays.get(stayId);
   if (!existing) throw new Error('Séjour introuvable.');
+  if (existing.statut_sejour !== 'present' || dateRestitution > getTodayLocalYmd() ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateRestitution) ||
+      new Date(dateRestitution).toISOString().slice(0,10) !== dateRestitution) throw new Error('Restitution invalide.');
   if (dateRestitution < existing.date_entree) {
     throw new Error("La date de restitution ne peut pas précéder la date d'entrée.");
   }
@@ -92,7 +107,19 @@ export const restituteAnimalStayAtomic = async (
     date_modification: new Date().toISOString()
   };
   await db.animal_stays.update(stayId, patch);
+  const animal = await db.animals.get(existing.animal_id);
+  if (animal && !['vendu','decede'].includes(animal.statut)) {
+    await db.animals.update(animal.id, { statut: 'restitue' });
+    for (const lot of await db.lots.toArray()) {
+      if (!lot.id || !lot.animal_ids.includes(animal.id)) continue;
+      const ids = lot.animal_ids.filter(id => id !== animal.id);
+      const members = (await db.animals.bulkGet(ids)).filter(a => a && !['decede','vendu','restitue'].includes(a.statut));
+      await db.lots.update(lot.id, { animal_ids: ids, effectif_N: members.length,
+        poids_moyen_W: members.length ? members.reduce((n,a) => n + (a?.poids_initial || 0),0)/members.length : 0 });
+    }
+  }
   return { ...existing, ...patch };
+  });
 };
 
 export const recordOwnerSettlementAtomic = async (input: {

@@ -2,13 +2,13 @@
 import React, { useState, useEffect } from 'react';
 import { db, type Animal, type Lot, type Pesee, type HealthRecord, type IdentificationHistoryRecord, type HealthActionType } from '../db';
 import { getAnimalDisplayTag } from '../utils/earTag';
-import { updateAnimalAndAssignLotAtomic, returnAnimalToStockAtomic } from '../utils/lotAssignment';
+import { recomputeLotMetrics, updateAnimalAndAssignLotAtomic, returnAnimalToStockAtomic } from '../utils/lotAssignment';
 import { declareAnimalDeceased } from '../utils/animalLifecycle';
 import { AnimalObservationsSection } from '../vet/AnimalObservationsSection';
 import { GestationOutcomeModal } from './GestationOutcomeModal';
 import { recordAdoptionOrNursingAtomic } from '../utils/adoption';
 import { checkWithdrawalBeforeSale } from '../vet/vetProductsEngine';
-import { evaluateGestationEligibility } from '../utils/gestation';
+import { validAnimalDate, evaluateGestationEligibility } from '../utils/gestation';
 import {
   computeEweCareer,
   computeRamCareer,
@@ -271,24 +271,23 @@ export const AnimalEditModal: React.FC<AnimalEditModalProps> = ({
       return;
     }
     try {
-      const current = await db.animals.get(animal.id);
-      if (!current || current.statut === 'decede') {
-        alert('Impossible : cet animal est décédé.');
-        return;
-      }
-      await db.pesees.add({
-        animal_id: animal.id,
-        date_pesee: quickWeightDate,
-        poids: w,
-        type_pesee: 'controle'
+      const latest = await db.transaction('rw', db.animals, db.pesees, db.lots, async () => {
+        const current = await db.animals.get(animal.id);
+        if (!current || ['decede', 'restitue', 'vendu'].includes(current.statut))
+          throw new Error('Animal absent ou décédé.');
+        if (!validAnimalDate(quickWeightDate, current.date_naissance))
+          throw new Error('Date de pesée invalide ou antérieure à la naissance.');
+        const history = await db.pesees.where('animal_id').equals(animal.id).toArray();
+        await db.pesees.add({ animal_id: animal.id, date_pesee: quickWeightDate, poids: w, type_pesee: 'controle' });
+        if (history.some(p => p.date_pesee.slice(0,10) > quickWeightDate)) return false;
+        await db.animals.update(animal.id, { poids_initial: w });
+        for (const lot of await db.lots.toArray()) {
+          if (lot.id && lot.animal_ids.includes(animal.id))
+            await db.lots.update(lot.id, await recomputeLotMetrics(lot.animal_ids));
+        }
+        return true;
       });
-      await updateAnimalAndAssignLotAtomic(
-        animal.id,
-        getAnimalDisplayTag(current),
-        { poids_initial: w },
-        targetLotId
-      );
-      setEditPoids(String(w));
+      if (latest) setEditPoids(String(w));
       setQuickWeight('');
       await loadContext();
       onSaved();

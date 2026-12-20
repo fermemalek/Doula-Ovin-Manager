@@ -2,7 +2,9 @@
 import { db, type Animal, type Lot } from '../db';
 import { getAnimalDisplayTag, normalizeEarTag } from './earTag';
 
-const recomputeLotMetrics = async (
+import { validAnimalDate, getTodayLocalYmd } from './gestation';
+
+export const recomputeLotMetrics = async (
   animalIds: string[]
 ): Promise<{ effectif_N: number; poids_moyen_W: number }> => {
   if (animalIds.length === 0) {
@@ -39,7 +41,7 @@ export const updateAnimalAndAssignLotAtomic = async (
     throw new Error('Le numéro de boucle est obligatoire.');
   }
 
-  return db.transaction('rw', db.animals, db.lots, db.historique_identification, async () => {
+  return db.transaction('rw', db.animals, db.lots, db.historique_identification, db.gestations, async () => {
     const current = await db.animals.get(animalId);
     if (!current) {
       throw new Error('Animal introuvable.');
@@ -48,6 +50,27 @@ export const updateAnimalAndAssignLotAtomic = async (
       throw new Error('Modification refusée : cet animal a été déclaré décédé.');
     }
 
+    if (current.statut === 'restitue') throw new Error('Animal déjà restitué.');
+    const next = { ...current, ...otherUpdates };
+    if (next.date_sevrage && !validAnimalDate(next.date_sevrage, next.date_naissance, next.date_deces))
+      throw new Error('Date de sevrage invalide. Vérifier la naissance et la date du jour.');
+    if (otherUpdates.est_gestante !== undefined) {
+      const active = (await db.gestations.where('animal_id').equals(animalId).toArray())
+        .filter(g => g.statut === 'en_cours');
+      if (active.length > 1) throw new Error('Plusieurs gestations en cours. Vérifier les dossiers.');
+      if (next.est_gestante && next.gestation_mode) {
+        const record = {
+          animal_id: animalId, mode: next.gestation_mode, date_saillie: next.date_saillie,
+          id_belier: next.id_belier_saillie, date_constat: next.date_constat_gestation || active[0]?.date_constat || getTodayLocalYmd(),
+          mois_estimes: next.mois_gestation, jours_estimes_sup: next.jours_gestation_sup,
+          date_agnelage_prevue: next.date_agnelage_prevue, observations: next.observations_gestation
+        };
+        if (active[0]?.id) await db.gestations.update(active[0].id, record);
+        else await db.gestations.add({ ...record, statut: 'en_cours', date_creation: new Date().toISOString() });
+      } else if (active.length && !next.est_gestante && current.est_gestante) {
+        throw new Error('Enregistrer d’abord l’issue de la gestation en cours.');
+      }
+    }
     const allAnimals = await db.animals.toArray();
     const duplicate = allAnimals.find(
       a => a.id !== animalId && normalizeEarTag(getAnimalDisplayTag(a)) === normalizedTag

@@ -21,7 +21,7 @@ const MIN_BREEDING_AGE_DAYS = 180;
 
 const isEligibleParent = (a: Animal, includeHistorical = false): boolean => {
   if (a.est_mort_ne) return false;
-  if (!includeHistorical && (a.statut === 'decede' || a.statut === 'vendu')) return false;
+  if (!includeHistorical && (a.statut === 'decede' || a.statut === 'vendu' || a.statut === 'restitue')) return false;
   const refDateStr = a.date_naissance || (a.origine === 'naissance' ? a.date_arrivee : undefined);
   if (!refDateStr) return true;
   const birth = new Date(refDateStr);

@@ -14,7 +14,7 @@ import {
 import { useLanguage } from './context/LanguageContext';
 import { computeReproductiveKPIs } from './utils/reproductiveStats';
 import { evaluateCollectiveLossVigilance } from './utils/gestationOutcomes';
-import { downloadBackupJsonFile, restoreFullDatabaseBackup } from './utils/backupRestore';
+import { downloadBackupJsonFile, restoreFullDatabaseBackup, validateBackup } from './utils/backupRestore';
 import { APP_VERSION } from './utils/appVersion';
 
 interface StatsViewProps {
@@ -61,7 +61,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
     load();
   }, []);
 
-  const livingAnimals = animals.filter(a => a.statut !== 'decede');
+  const livingAnimals = animals.filter(a => a.statut !== 'decede' && a.statut !== 'restitue' && a.statut !== 'vendu');
   const deceasedCount = animals.length - livingAnimals.length;
   const total = livingAnimals.length;
   const males = livingAnimals.filter(a => a.sexe === 'male').length;
@@ -111,12 +111,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!window.confirm('Restaurer cette sauvegarde remplacera les données locales actuelles. Continuer ?')) {
-      return;
-    }
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
+      const total = validateBackup(parsed);
+      if (!window.confirm(`Remplacer toutes les données locales par ${total} lignes dont ${parsed.tables.animals.length} animaux ?`)) return;
       const res = await restoreFullDatabaseBackup(parsed);
       alert(`Sauvegarde restaurée avec succès (${res.restoredRows} enregistrements sur ${res.restoredTables} tables).`);
       window.location.reload();

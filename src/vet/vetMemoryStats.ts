@@ -60,7 +60,7 @@ export const computeSanitaryMemoryDashboard = (params: {
   } = params;
 
   const livingPresent = animals.filter(
-    a => a.statut !== 'decede' && a.statut !== 'vendu' && !a.est_mort_ne
+    a => a.statut !== 'decede' && a.statut !== 'vendu' && a.statut !== 'restitue' && !a.est_mort_ne
   );
 
   let scopeIds = new Set(livingPresent.map(a => a.id));

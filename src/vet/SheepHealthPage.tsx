@@ -586,7 +586,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                   className="w-4 h-4 text-[#2C5E43] rounded"
                 />
                 <span className="text-xs font-extrabold uppercase tracking-wider text-pink-900">
-                  Brebis gestante (6 mois)
+                  Brebis gestante
                 </span>
               </label>
               <button

@@ -62,7 +62,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
         today.setHours(0,0,0,0);
         
         const allAnimals = allAnimalsRaw.filter(
-          a => a.origine === 'naissance' && a.statut !== 'decede' && !a.est_mort_ne
+          a => a.origine === 'naissance' && a.statut !== 'decede' && a.statut !== 'restitue' && a.statut !== 'vendu' && !a.est_mort_ne
         );
         const allPesees = await db.pesees.toArray();
         const allOverrides = await db.reminder_overrides.toArray();
@@ -113,7 +113,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
           db.health_records.toArray(),
           db.animals.toArray()
         ]);
-        const livingAnimals = everyAnimalForCount.filter(a => a.statut !== 'decede');
+        const livingAnimals = everyAnimalForCount.filter(a => a.statut !== 'decede' && a.statut !== 'restitue' && a.statut !== 'vendu');
         const livingIds = new Set(livingAnimals.map(a => a.id));
         const openVetReminders = allHealthRecords.filter(
           r => r.date_rappel && !r.rappel_clos && livingIds.has(r.animal_id)

@@ -51,10 +51,6 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
   useEffect(() => {
     const loadData = async () => {
       let lib = await db.ingredients.toArray();
-      if (lib.length > 0 && lib.some(i => i.calcium_g_kg_ms === undefined)) {
-        await db.ingredients.clear();
-        lib = [];
-      }
       if (lib.length === 0) {
         const defaults = [
           { nom: 'Orge', ufl_kg_ms: 1.12, pdi_g_kg_ms: 85, calcium_g_kg_ms: 0.6, phosphore_g_kg_ms: 3.7, mat_percent: 10.5, amidon_percent: 55, prix_dzd_kg: 50 },
@@ -74,10 +70,6 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
       }
 
       let forms = await db.formulas.toArray();
-      if (forms.length > 0 && (forms.some(f => f.calcium_final === undefined) || forms.some(f => f.ingredients_list.some(ing => ing.calcium_g_kg_ms === undefined)))) {
-        await db.formulas.clear();
-        forms = [];
-      }
       if (forms.length === 0) {
         const getIngDetails = (name: string) => {
           const ing = lib.find(i => i.nom.toLowerCase() === name.toLowerCase());

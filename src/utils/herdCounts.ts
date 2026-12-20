@@ -49,6 +49,7 @@ export const computeHerdSummary = (
       continue;
     }
 
+    if (a.statut === 'restitue') continue;
     livingPresentIds.add(a.id);
 
     switch (a.statut) {

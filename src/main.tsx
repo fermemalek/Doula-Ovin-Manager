@@ -8,3 +8,8 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+if (import.meta.env.PROD && (location.protocol === 'https:' || location.hostname === '127.0.0.1') && 'serviceWorker' in navigator &&
+    !('Capacitor' in window && location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('./ov-offline.js').catch(err => console.warn('Cache hors ligne indisponible', err))
+}

@@ -223,6 +223,12 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
     }
   };
 
+  const eligible = animals.filter(a => {
+    if (a.statut === 'vendu') return false;
+    const visits = stays.filter(s => s.animal_id === a.id);
+    return visits.length ? visits.some(s => s.date_entree <= outDate &&
+      (!s.date_restitution || outDate < s.date_restitution)) : a.statut !== 'restitue';
+  });
   const handleRecordOutflow = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!outProductId || !outQty || busy) return;
@@ -231,6 +237,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
     try {
       const qty = Number(outQty.replace(',', '.'));
       const selectedLot = lots.find(l => String(l.id) === outLotId);
+      if (outLotId && (!selectedLot || !outAnimalIds.length)) throw new Error('Sélectionner les bénéficiaires du lot.');
+      if (outAnimalIds.some(id => !eligible.some(a => a.id === id))) throw new Error('Vérifier la présence des animaux à la date du repas.');
       const res = await recordFeedOutflowAtomic({
         productId: outProductId,
         dateMouvement: outDate,
@@ -243,7 +251,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
       });
       setOutQty('');
       setOutNotes('');
-      setOutAnimalIds([]);
+      // Conserver les bénéficiaires affichés pour la prochaine distribution.
       setOutSubmitKey(`out-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`);
       setBanner({
         type: 'ok',
@@ -306,12 +314,14 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   };
 
   const handleRestituteStay = async (stayId: string) => {
-    const dateFin = window.prompt('Date de restitution (AAAA-MM-JJ) :', getTodayLocalYmd());
+    const dateFin = window.prompt('Date de restitution — premier jour sans facturation (AAAA-MM-JJ) :', getTodayLocalYmd());
     if (!dateFin) return;
     setBusy(true);
     setBanner(null);
     try {
       await restituteAnimalStayAtomic(stayId, dateFin.trim());
+      setOutAnimalIds([]);
+      setOutLotId('');
       setBanner({ type: 'ok', text: 'Animal restitué (historique conservé, imputations futures arrêtées).' });
       await loadAll();
     } catch (err: any) {
@@ -665,7 +675,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   type="date"
                   required
                   value={outDate}
-                  onChange={e => setOutDate(e.target.value)}
+                  onChange={e => { setOutDate(e.target.value); setOutLotId(''); setOutAnimalIds([]); }}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 />
                 <input
@@ -684,7 +694,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 onChange={e => {
                   setOutLotId(e.target.value);
                   const lot = lots.find(l => String(l.id) === e.target.value);
-                  if (lot) setOutAnimalIds(lot.animal_ids);
+                  setOutAnimalIds(lot ? lot.animal_ids.filter(id => eligible.some(a => a.id === id)) : []);
                 }}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
               >
@@ -699,7 +709,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     Animaux servis ({outAnimalIds.length} sélectionné(s) — utile pour la pension) :
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {animals.map(a => {
+                    {eligible.map(a => {
                       const checked = outAnimalIds.includes(a.id);
                       return (
                         <button

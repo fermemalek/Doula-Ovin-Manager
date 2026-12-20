@@ -118,7 +118,7 @@ export const resolveAndDeduplicateTargetAnimals = (params: {
 }): Animal[] => {
   const livingById = new Map<string, Animal>();
   for (const a of params.allAnimals) {
-    if (a.statut !== 'decede' && a.statut !== 'vendu' && !a.est_mort_ne) {
+    if (a.statut !== 'decede' && a.statut !== 'vendu' && a.statut !== 'restitue' && !a.est_mort_ne) {
       livingById.set(a.id, a);
     }
   }

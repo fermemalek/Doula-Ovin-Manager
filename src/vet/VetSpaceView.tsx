@@ -94,7 +94,7 @@ export const VetSpaceView: React.FC<VetSpaceViewProps> = ({ onBack }) => {
   }
 
   // Counts (cheptel vivant uniquement)
-  const livingAnimals = animals.filter(a => a.statut !== 'decede');
+  const livingAnimals = animals.filter(a => a.statut !== 'decede' && a.statut !== 'restitue' && a.statut !== 'vendu');
   const totalCount = livingAnimals.length;
   const sainCount = livingAnimals.filter(a => (a.etat_sante || 'sain') === 'sain').length;
   const maladeCount = livingAnimals.filter(a => a.etat_sante === 'malade').length;
