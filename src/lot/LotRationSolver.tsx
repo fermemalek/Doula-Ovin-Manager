@@ -151,8 +151,8 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
     };
   }, [lot, phase, formuleChoisie, quantiteFourrage]);
 
-  if (lot && !lot.effectif_N) return <button onClick={onBack}>Aucun animal à nourrir en groupe · Retour</button>;
-  if (!lot) return <div className="p-4">Chargement...</div>;
+  if (lot && !lot.effectif_N) return <button onClick={onBack}>{uiText("Aucun animal à nourrir en groupe · Retour")}</button>;
+  if (!lot) return <div className="p-4">{uiText("Chargement...")}</div>;
 
   const fourrageNameTranslated = calculs?.nomFourrage === 'Lactation (Foin Luzerne)' || phase === 'lactation'
     ? (language === 'ar' ? 'برسيم' : 'Foin Luzerne')
@@ -255,7 +255,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
                 className="mt-0.5 w-4 h-4 text-[#2C5E43] rounded"
               />
               <span>
-                <strong>Tâche dépendante :</strong> déclencher le 2ᵉ aliment {delaiMin} min après confirmation effective du 1ᵉʳ (utile en cas de tournée en retard).
+                <strong>{uiText("Tâche dépendante :")}</strong> {uiText("déclencher le 2ᵉ aliment")} {delaiMin} {uiText("min après confirmation effective du 1ᵉʳ (utile en cas de tournée en retard).")}
               </span>
             </label>
 
@@ -266,7 +266,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
                 onChange={e => setNotificationSonore(e.target.checked)}
                 className="w-4 h-4 text-[#2C5E43] rounded"
               />
-              <span>Notification sonore activée pour chaque distribution</span>
+              <span>{uiText("Notification sonore activée pour chaque distribution")}</span>
             </label>
           </div>
         </div>

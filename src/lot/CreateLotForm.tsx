@@ -133,13 +133,13 @@ export const CreateLotForm = () => {
     <div className="bg-gray-50 min-h-screen pb-8">
       <header className="bg-[#2C5E43] text-white p-4 pl-14 sticky top-0 z-10 shadow-md">
         <h1 className="text-lg font-bold">{isAr ? "إنشاء مجموعة جديدة" : "Créer un Nouveau Lot"}</h1>
-        <p className="text-xs text-green-200">Sélectionnez les animaux en réserve</p>
+        <p className="text-xs text-green-200">{uiText("Sélectionnez les animaux en réserve")}</p>
       </header>
 
       <div className="p-4 space-y-4">
         {/* Infos du Lot */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
-          <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">Paramètres du Lot</h2>
+          <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">{uiText("Paramètres du Lot")}</h2>
           
           <div>
             <label className="block text-xs font-bold text-gray-600 mb-1">{isAr ? "اسم المجموعة *" : "Nom du Lot *"}</label>
@@ -153,7 +153,7 @@ export const CreateLotForm = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-600 mb-1">Type de Lot</label>
+            <label className="block text-xs font-bold text-gray-600 mb-1">{uiText("Type de Lot")}</label>
             <div className="grid grid-cols-2 gap-2 mt-1">
               <button 
                 type="button"
@@ -173,12 +173,12 @@ export const CreateLotForm = () => {
             {typeLot === 'reproduction' && alerteEngraissement && (
               <div className="bg-orange-100 border-l-4 border-orange-500 text-orange-800 p-3 rounded-r-lg text-xs mt-3">
                 <p className="font-bold">{isAr ? "فرصة للتسمين" : "Opportunité d'Engraissement"}</p>
-                <p className="mt-1">Des mâles éligibles sont disponibles en réserve.</p>
+                <p className="mt-1">{uiText("Des mâles éligibles sont disponibles en réserve.")}</p>
               </div>
             )}
             {typeLot === 'reproduction' && (
               <div className="bg-blue-50 border border-blue-200 text-blue-800 p-2 rounded-xl text-xs text-center mt-3">
-                Filtre actif : Brebis et Béliers reproducteurs ≥ 45 kg (≥ 8 mois).
+                {uiText("Filtre actif : Brebis et Béliers reproducteurs ≥ 45 kg (≥ 8 mois).")}
               </div>
             )}
           </div>
@@ -186,42 +186,42 @@ export const CreateLotForm = () => {
 
         {/* Synthèse / Calculs INRA en direct */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-3 border-l-4 border-[#2C5E43]">
-          <h2 className="text-sm font-bold text-gray-800">Synthèse du Lot</h2>
+          <h2 className="text-sm font-bold text-gray-800">{uiText("Synthèse du Lot")}</h2>
           
           <div className="grid grid-cols-2 gap-4 text-center bg-gray-50 p-3 rounded-lg">
             <div>
-              <p className="text-[10px] text-gray-500 font-bold uppercase">Effectif (N)</p>
-              <p className="text-xl font-extrabold text-[#2C5E43]">{statsLot.effectif} tête{statsLot.effectif > 1 ? 's' : ''}</p>
+              <p className="text-[10px] text-gray-500 font-bold uppercase">{uiText("Effectif (N)")}</p>
+              <p className="text-xl font-extrabold text-[#2C5E43]">{statsLot.effectif} {uiText("tête")}{statsLot.effectif > 1 ? 's' : ''}</p>
             </div>
             <div>
-              <p className="text-[10px] text-gray-500 font-bold uppercase">Poids Moyen (W)</p>
+              <p className="text-[10px] text-gray-500 font-bold uppercase">{uiText("Poids Moyen (W)")}</p>
               <p className="text-xl font-extrabold text-[#2C5E43]">{statsLot.poidsMoyen.toFixed(1)} {uiText("kg")}</p>
             </div>
           </div>
 
           {statsLot.besoins && (
             <div className="space-y-2 pt-1">
-              <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Besoins Journaliers Estimés (Par Tête)</p>
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">{uiText("Besoins Journaliers Estimés (Par Tête)")}</p>
               <div className="grid grid-cols-2 gap-2 text-xs bg-gray-50/50 p-2.5 rounded-lg border border-gray-100">
                 <div className="flex justify-between">
                   <span className="text-gray-500">{isAr ? "الطاقة (UFL)" : "Énergie (UFL) :"}</span>
                   <span className="font-bold text-gray-700">{statsLot.besoins.uflJour}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Azote (PDI) :</span>
+                  <span className="text-gray-500">{uiText("Azote (PDI) :")}</span>
                   <span className="font-bold text-gray-700">{statsLot.besoins.pdiJour} g</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Calcium (Ca) :</span>
+                  <span className="text-gray-500">{uiText("Calcium (Ca) :")}</span>
                   <span className="font-bold text-gray-700">{statsLot.besoins.calciumJour} g</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Phosphore (P) :</span>
+                  <span className="text-gray-500">{uiText("Phosphore (P) :")}</span>
                   <span className="font-bold text-gray-700">{statsLot.besoins.phosphoreJour} g</span>
                 </div>
                 <div className="col-span-2 border-t pt-1 mt-1 flex justify-between">
-                  <span className="text-gray-500">Ingestion (Kg MS) :</span>
-                  <span className="font-bold text-[#2C5E43]">{statsLot.besoins.capaciteIngestionKgMS} kg MS/jour</span>
+                  <span className="text-gray-500">{uiText("Ingestion (Kg MS) :")}</span>
+                  <span className="font-bold text-[#2C5E43]">{statsLot.besoins.capaciteIngestionKgMS} {uiText("kg MS/jour")}</span>
                 </div>
               </div>
             </div>
@@ -231,7 +231,7 @@ export const CreateLotForm = () => {
         {/* Sélection des Animaux */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
           <div className="flex justify-between items-center">
-            <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">Animaux Disponibles ({filteredAnimals.length})</h2>
+            <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">{uiText("Animaux Disponibles (")}{filteredAnimals.length})</h2>
             {filteredAnimals.length > 0 && (
               <button 
                 type="button" 
@@ -266,13 +266,13 @@ export const CreateLotForm = () => {
                       />
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-slate-800 text-sm">{getAnimalDisplayTag(a)}{a.etat_sante === 'malade' && ' · Malade'}</span>
+                          <span className="font-bold text-slate-800 text-sm">{getAnimalDisplayTag(a)}{a.etat_sante === 'malade' && (isAr ? ' · مريض' : ' · Malade')}</span>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${theme.badgeClass}`}>
-                            {theme.labelFr}
+                            {isAr ? theme.labelAr : theme.labelFr}
                           </span>
                           {theme.ageBadge && (
                             <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${theme.ageBadge.badgeClass}`}>
-                              {theme.ageBadge.labelFr}
+                              {isAr ? theme.ageBadge.labelAr : theme.ageBadge.labelFr}
                             </span>
                           )}
                         </div>

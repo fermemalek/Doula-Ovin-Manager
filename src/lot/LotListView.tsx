@@ -123,8 +123,8 @@ export const LotListView = () => {
   return (
     <div className="bg-gray-50 min-h-screen pb-8 relative">
       <header className="bg-white border-b border-gray-200 p-4 pl-14 sticky top-0 z-10">
-        <h1 className="text-xl font-bold text-gray-800">Mes Lots</h1>
-        <p className="text-sm text-gray-500">{lots.length} lot{lots.length > 1 ? 's' : ''} en cours</p>
+        <h1 className="text-xl font-bold text-gray-800">{uiText("Mes Lots")}</h1>
+        <p className="text-sm text-gray-500">{lots.length} {uiText("lot")}{lots.length > 1 ? uiText('s') : ''} {uiText("en cours")}</p>
       </header>
 
       {(orphans.reproduction.length > 0 || orphans.engraissement.length > 0) && (
@@ -133,10 +133,10 @@ export const LotListView = () => {
             <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-extrabold text-purple-900">
-                  🐏 {formatAnimalCount(orphans.reproduction.length)} affecté{orphans.reproduction.length > 1 ? 's' : ''} en Reproduction hors lot
+                  🐏 {formatAnimalCount(orphans.reproduction.length)} {uiText("affecté")}{orphans.reproduction.length > 1 ? uiText('s') : ''} {uiText("en Reproduction hors lot")}
                 </p>
                 <p className="text-[11px] text-purple-700 mt-0.5">
-                  Regroupez-les en 1 clic dans un lot Reproduction.
+                  {uiText("Regroupez-les en 1 clic dans un lot Reproduction.")}
                 </p>
               </div>
               <button
@@ -144,7 +144,7 @@ export const LotListView = () => {
                 onClick={() => handleGroupOrphans('reproduction')}
                 className="bg-purple-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm hover:bg-purple-800 flex-shrink-0"
               >
-                Regrouper
+                {uiText("Regrouper")}
               </button>
             </div>
           )}
@@ -152,10 +152,10 @@ export const LotListView = () => {
             <div className="bg-orange-50 border border-orange-200 rounded-xl p-3 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-extrabold text-orange-900">
-                  🌾 {formatAnimalCount(orphans.engraissement.length)} affecté{orphans.engraissement.length > 1 ? 's' : ''} en Engraissement hors lot
+                  🌾 {formatAnimalCount(orphans.engraissement.length)} {uiText("affecté")}{orphans.engraissement.length > 1 ? uiText('s') : ''} {uiText("en Engraissement hors lot")}
                 </p>
                 <p className="text-[11px] text-orange-700 mt-0.5">
-                  Regroupez-les en 1 clic dans un lot Engraissement.
+                  {uiText("Regroupez-les en 1 clic dans un lot Engraissement.")}
                 </p>
               </div>
               <button
@@ -163,7 +163,7 @@ export const LotListView = () => {
                 onClick={() => handleGroupOrphans('engraissement')}
                 className="bg-orange-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm hover:bg-orange-700 flex-shrink-0"
               >
-                Regrouper
+                {uiText("Regrouper")}
               </button>
             </div>
           )}
@@ -172,8 +172,8 @@ export const LotListView = () => {
 
       {lots.length === 0 ? (
         <div className="flex flex-col items-center justify-center pt-20 text-gray-400">
-          <p className="font-bold">Aucun lot créé</p>
-          <p className="text-sm">Utilisez le bouton "Créer un Lot" depuis l'accueil</p>
+          <p className="font-bold">{uiText("Aucun lot créé")}</p>
+          <p className="text-sm">{uiText("Utilisez le bouton \"Créer un Lot\" depuis l'accueil")}</p>
         </div>
       ) : (
         <div className="p-4 space-y-3">
@@ -186,10 +186,10 @@ export const LotListView = () => {
                 </span>
               </div>
               <div className="flex gap-4 text-sm text-gray-600">
-                <span>👥 {formatHeadCount(lot.effectif_N)} · Ration collective {counts.get(lot.id!) ?? 0}</span>
-                <span>⚖️ {lot.poids_moyen_W.toFixed(1)} kg (Moy.)</span>
+                <span>👥 {formatHeadCount(lot.effectif_N)} {uiText("· Ration collective")} {counts.get(lot.id!) ?? 0}</span>
+                <span>⚖️ {lot.poids_moyen_W.toFixed(1)} {uiText("kg (Moy.)")}</span>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">Créé le {new Date(lot.date_creation).toLocaleDateString('fr-FR')}</p>
+              <p className="text-[10px] text-gray-400 mt-2">{uiText("Créé le")} {new Date(lot.date_creation).toLocaleDateString('fr-FR')}</p>
             </div>
           ))}
         </div>
@@ -206,11 +206,11 @@ export const LotListView = () => {
               /* MODE MODIFICATION */
               <div className="space-y-4 mb-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Nom du Lot</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Nom du Lot")}</label>
                   <input type="text" value={editNom} onChange={e => setEditNom(e.target.value)} className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-[#2C5E43]" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Type de Lot</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">{uiText("Type de Lot")}</label>
                   <div className="flex gap-4">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="radio" name="editType" value="engraissement" checked={editType === 'engraissement'} onChange={() => setEditType('engraissement')} className="w-4 h-4 text-[#2C5E43]" />
@@ -236,7 +236,7 @@ export const LotListView = () => {
                 </button>
               ) : (
                 <button onClick={handleUpdateLot} className="flex-1 bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-sm hover:bg-[#245035] transition-colors">
-                  Valider
+                  {uiText("Valider")}
                 </button>
               )}
               
@@ -245,7 +245,7 @@ export const LotListView = () => {
                 className="flex-1 bg-green-50 text-green-700 font-bold py-2.5 rounded-xl text-sm hover:bg-green-100 transition-colors flex items-center justify-center gap-1"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                Ration
+                {uiText("Ration")}
               </button>
 
               <button onClick={handleDeleteLot} className="flex-1 bg-red-50 text-red-600 font-bold py-2.5 rounded-xl text-sm hover:bg-red-100 transition-colors flex items-center justify-center gap-1">
@@ -256,22 +256,22 @@ export const LotListView = () => {
 
             <div className="bg-gray-50 p-3 rounded-xl mb-4 flex justify-around text-center">
               <div>
-                <p className="text-xs text-gray-500">Type</p>
+                <p className="text-xs text-gray-500">{uiText("Type")}</p>
                 <p className="font-bold text-sm capitalize">{isEditing ? editType : selectedLot.type}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Poids Moyen</p>
+                <p className="text-xs text-gray-500">{uiText("Poids Moyen")}</p>
                 <p className="font-bold text-sm">{selectedLot.poids_moyen_W.toFixed(1)} {uiText("kg")}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Effectif</p>
-                <p className="font-bold text-sm">{selectedLot.effectif_N} · Ration collective {counts.get(selectedLot.id!) ?? 0}</p>
+                <p className="text-xs text-gray-500">{uiText("Effectif")}</p>
+                <p className="font-bold text-sm">{selectedLot.effectif_N} {uiText("· Ration collective")} {counts.get(selectedLot.id!) ?? 0}</p>
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
               <p className="text-xs font-bold text-gray-500 uppercase">
-                Animaux dans ce lot (touchez une ligne pour modifier) :
+                {uiText("Animaux dans ce lot (touchez une ligne pour modifier) :")}
               </p>
               <AnimalColorLegend />
             </div>
@@ -302,7 +302,7 @@ export const LotListView = () => {
                       </span>
                     )}
                     <span className="text-[10px] font-bold text-[#2C5E43] bg-white/80 border border-green-200 px-2 py-0.5 rounded">
-                      Modifier ›
+                      {uiText("Modifier ›")}
                     </span>
                   </div>
                 </button>

@@ -206,7 +206,7 @@ export const BatchPurchaseForm: React.FC = () => {
           </div>
           {tagPreview && (
             <p className="text-xs font-bold text-[#2C5E43] mt-1.5">
-              Plage générée ({totalCount} tête{totalCount > 1 ? 's' : ''}) : {tagPreview}
+              {uiText("Plage générée (")}{totalCount} {uiText("tête")}{totalCount > 1 ? 's' : ''}) : {tagPreview}
             </p>
           )}
         </div>
@@ -317,7 +317,7 @@ export const BatchPurchaseForm: React.FC = () => {
                 disabled={countBrebis === 0}
                 value={poidsMoyenBrebis}
                 onChange={e => setPoidsMoyenBrebis(e.target.value)}
-                placeholder="Ex: 52"
+                placeholder={uiText("Ex: 52")}
                 className="w-full border border-pink-300 bg-white disabled:bg-gray-100 rounded-lg p-2.5 text-center font-bold text-base outline-none focus:ring-2 focus:ring-[#2C5E43]"
               />
             </div>
@@ -336,7 +336,7 @@ export const BatchPurchaseForm: React.FC = () => {
                       onChange={e => setCustomizePerEwe(e.target.checked)}
                       className="w-4 h-4 text-[#2C5E43] rounded"
                     />
-                    Personnaliser la gestation par brebis ({countBrebis} brebis)
+                    {uiText("Personnaliser la gestation par brebis (")}{countBrebis} {uiText("brebis)")}
                   </label>
 
                   {customizePerEwe && (
@@ -361,7 +361,7 @@ export const BatchPurchaseForm: React.FC = () => {
                             key={idx}
                             className="bg-white border border-pink-200 rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs"
                           >
-                            <span className="font-extrabold text-pink-900 w-20">Brebis #{idx + 1}</span>
+                            <span className="font-extrabold text-pink-900 w-20">{uiText("Brebis #")}{idx + 1}</span>
                             <select
                               value={ov.statut}
                               onChange={e =>
@@ -369,9 +369,9 @@ export const BatchPurchaseForm: React.FC = () => {
                               }
                               className="border border-pink-200 rounded px-2 py-1 text-xs font-bold"
                             >
-                              <option value="gestante">Gestante</option>
-                              <option value="non_gestante">Non gestante</option>
-                              <option value="inconnu">Statut inconnu</option>
+                              <option value="gestante">{uiText("Gestante")}</option>
+                              <option value="non_gestante">{uiText("Non gestante")}</option>
+                              <option value="inconnu">{uiText("Statut inconnu")}</option>
                             </select>
                             {ov.statut === 'gestante' && (
                               <>
@@ -382,8 +382,8 @@ export const BatchPurchaseForm: React.FC = () => {
                                   }
                                   className="border border-pink-200 rounded px-1.5 py-1 text-[11px]"
                                 >
-                                  <option value="duree_estimee">Durée estimée</option>
-                                  <option value="duree_inconnue">Durée inconnue</option>
+                                  <option value="duree_estimee">{uiText("Durée estimée")}</option>
+                                  <option value="duree_inconnue">{uiText("Durée inconnue")}</option>
                                 </select>
                                 {(ov.mode || 'duree_estimee') === 'duree_estimee' && (
                                   <input
@@ -391,7 +391,7 @@ export const BatchPurchaseForm: React.FC = () => {
                                     min="0"
                                     max="6"
                                     step="1"
-                                    placeholder="Mois"
+                                    placeholder={uiText("Mois")}
                                     value={ov.moisEstimes ?? ''}
                                     onChange={e =>
                                       setOv({
@@ -447,7 +447,7 @@ export const BatchPurchaseForm: React.FC = () => {
                 disabled={countMoutons === 0}
                 value={poidsMoyenMoutons}
                 onChange={e => setPoidsMoyenMoutons(e.target.value)}
-                placeholder="Ex: 45"
+                placeholder={uiText("Ex: 45")}
                 className="w-full border border-blue-300 bg-white disabled:bg-gray-100 rounded-lg p-2.5 text-center font-bold text-base outline-none focus:ring-2 focus:ring-[#2C5E43]"
               />
             </div>
@@ -469,7 +469,7 @@ export const BatchPurchaseForm: React.FC = () => {
               prixMode === 'total' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-gray-500'
             }`}
           >
-            Prix total du lot (DZD)
+            {uiText("Prix total du lot (DZD)")}
           </button>
           <button
             type="button"
@@ -478,7 +478,7 @@ export const BatchPurchaseForm: React.FC = () => {
               prixMode === 'unitaire' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-gray-500'
             }`}
           >
-            Prix par tête (DZD)
+            {uiText("Prix par tête (DZD)")}
           </button>
         </div>
 
@@ -499,13 +499,13 @@ export const BatchPurchaseForm: React.FC = () => {
 
         <div>
           <label className="block text-xs font-bold text-gray-600 mb-1">
-            Note / Référence du lot d'achat (optionnel)
+            {uiText("Note / Référence du lot d'achat (optionnel)")}
           </label>
           <input
             type="text"
             value={signes}
             onChange={e => setSignes(e.target.value)}
-            placeholder="Ex: Lot acheté chez M. Karim, bon état général"
+            placeholder={uiText("Ex: Lot acheté chez M. Karim, bon état général")}
             className="w-full border border-gray-300 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
           />
         </div>
@@ -515,33 +515,33 @@ export const BatchPurchaseForm: React.FC = () => {
       {totalCount > 0 && (
         <div className="bg-[#2C5E43] text-white p-4 rounded-xl shadow-lg space-y-2 text-sm">
           <p className="text-xs font-extrabold uppercase tracking-wider text-green-200">
-            Synthèse de l'achat par lot
+            {uiText("Synthèse de l'achat par lot")}
           </p>
           <div className="flex justify-between">
-            <span className="text-green-100">Effectif total :</span>
+            <span className="text-green-100">{uiText("Effectif total :")}</span>
             <span className="font-black">
-              {totalCount} tête{totalCount > 1 ? 's' : ''} ({countBrebis} brebis, {countMoutons} mâles)
+              {totalCount} {uiText("tête")}{totalCount > 1 ? 's' : ''} ({countBrebis} {uiText("brebis,")} {countMoutons} {uiText("mâles)")}
             </span>
           </div>
           {priceSummary && (
             <>
               <div className="flex justify-between">
-                <span className="text-green-100">Prix total :</span>
+                <span className="text-green-100">{uiText("Prix total :")}</span>
                 <span className="font-bold">
                   {Math.round(priceSummary.total).toLocaleString('fr-FR')} {uiText("DZD")}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-green-100">Coût par tête :</span>
+                <span className="text-green-100">{uiText("Coût par tête :")}</span>
                 <span className="font-bold">
-                  {Math.round(priceSummary.perHead).toLocaleString('fr-FR')} DZD / tête
+                  {Math.round(priceSummary.perHead).toLocaleString('fr-FR')} {uiText("DZD / tête")}
                 </span>
               </div>
             </>
           )}
           <div className="flex justify-between border-t border-white/20 pt-2 text-xs text-green-100">
-            <span>Destination :</span>
-            <span className="font-bold text-white">Réserve (Stock) — ajustable par fiche</span>
+            <span>{uiText("Destination :")}</span>
+            <span className="font-bold text-white">{uiText("Réserve (Stock) — ajustable par fiche")}</span>
           </div>
         </div>
       )}

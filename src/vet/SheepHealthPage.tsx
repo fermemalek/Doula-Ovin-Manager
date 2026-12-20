@@ -543,16 +543,16 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
         {animal.statut === 'decede' && (
           <section className="bg-slate-800 text-white rounded-2xl p-4 space-y-1">
             <p className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
-              Animal déclaré décédé
+              {uiText("Animal déclaré décédé")}
             </p>
             <p className="text-sm font-bold">
-              Date du décès : {animal.date_deces || 'Non précisée'}
+              {uiText("Date du décès :")} {animal.date_deces || 'Non précisée'}
             </p>
             {animal.cause_deces && (
-              <p className="text-xs text-slate-300">Cause : {animal.cause_deces}</p>
+              <p className="text-xs text-slate-300">{uiText("Cause :")} {animal.cause_deces}</p>
             )}
             <p className="text-[11px] text-slate-400 pt-1">
-              Exclu du cheptel vivant, des lots actifs et de tous les rappels.
+              {uiText("Exclu du cheptel vivant, des lots actifs et de tous les rappels.")}
             </p>
           </section>
         )}
@@ -601,7 +601,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                   className="w-4 h-4 text-[#2C5E43] rounded"
                 />
                 <span className="text-xs font-extrabold uppercase tracking-wider text-pink-900">
-                  Brebis gestante
+                  {uiText("Brebis gestante")}
                 </span>
               </label>
               <button
@@ -618,7 +618,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <label className="text-xs font-bold text-pink-900 flex-shrink-0">
-                    Mois de gestation (0–6) :
+                    {uiText("Mois de gestation (0–6) :")}
                   </label>
                   <input
                     type="number"
@@ -627,10 +627,10 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                     max="6"
                     value={moisGestation}
                     onChange={e => setMoisGestation(e.target.value)}
-                    placeholder="Ex: 3"
+                    placeholder={uiText("Ex: 3")}
                     className="w-24 border border-pink-300 bg-white rounded-xl p-2 text-center text-sm font-extrabold outline-none focus:ring-2 focus:ring-[#2C5E43]"
                   />
-                  <span className="text-xs font-semibold text-pink-800">/ 6 mois</span>
+                  <span className="text-xs font-semibold text-pink-800">{uiText("/ 6 mois")}</span>
                 </div>
                 {moisGestation !== '' && !isNaN(parseFloat(moisGestation)) && parseFloat(moisGestation) >= 0 && parseFloat(moisGestation) <= 6 && (
                   (() => {
@@ -638,7 +638,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                     const daysLeft = getDaysUntilLambing(dueIso);
                     return (
                       <p className="text-xs font-semibold text-pink-900 bg-white/80 border border-pink-100 rounded-xl px-3 py-2">
-                        📅 Agnelage prévu :{' '}
+                        {uiText("📅 Agnelage prévu :")}{' '}
                         <strong>{new Date(`${dueIso}T00:00:00`).toLocaleDateString('fr-FR')}</strong>
                         {daysLeft !== null && (
                           <span className="ml-1 text-pink-700">
@@ -843,7 +843,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                     ) : null}
                     {rec.veterinaire && (
                       <span className="bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-                        Dr. {rec.veterinaire}
+                        {uiText("Dr.")} {rec.veterinaire}
                       </span>
                     )}
                     {rec.cout_dzd !== undefined && rec.cout_dzd > 0 && (
@@ -865,7 +865,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             onClick={() => setShowDeathModal(true)}
             className="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-4 rounded-2xl text-xs transition-colors"
           >
-            Déclarer le décès de cet animal
+            {uiText("Déclarer le décès de cet animal")}
           </button>
         )}
       </div>
@@ -879,10 +879,10 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
             className="relative bg-white rounded-t-3xl p-5 shadow-2xl space-y-4"
           >
             <h3 className="text-base font-extrabold text-slate-800 text-center">
-              Déclarer le décès — {getAnimalDisplayTag(animal)}
+              {uiText("Déclarer le décès —")} {getAnimalDisplayTag(animal)}
             </h3>
             <p className="text-xs text-slate-500 text-center">
-              L'animal sera retiré du cheptel vivant, de son lot et tous ses rappels (P30/P90, vétérinaire, gestation) seront clôturés.
+              {uiText("L'animal sera retiré du cheptel vivant, de son lot et tous ses rappels (P30/P90, vétérinaire, gestation) seront clôturés.")}
             </p>
             {deathError && (
               <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold p-3 rounded-xl">
@@ -890,7 +890,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
               </div>
             )}
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Date du décès *</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1">{uiText("Date du décès *")}</label>
               <input
                 type="date"
                 required
@@ -904,12 +904,12 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Cause / Remarque (optionnel)</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1">{uiText("Cause / Remarque (optionnel)")}</label>
               <input
                 type="text"
                 value={deathCause}
                 onChange={e => setDeathCause(e.target.value)}
-                placeholder="Ex: Mortalité néonatale, entérotoxémie..."
+                placeholder={uiText("Ex: Mortalité néonatale, entérotoxémie...")}
                 className="w-full border border-slate-300 rounded-xl p-2.5 text-sm"
               />
             </div>
@@ -925,7 +925,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                 type="submit"
                 className="py-3 rounded-xl bg-slate-800 text-white font-bold text-sm hover:bg-black"
               >
-                Confirmer le décès
+                {uiText("Confirmer le décès")}
               </button>
             </div>
           </form>
@@ -1037,7 +1037,7 @@ export const SheepHealthPage: React.FC<SheepHealthPageProps> = ({
                       step="1"
                       value={delaiRappelJours}
                       onChange={e => handleDelayChange(e.target.value)}
-                      placeholder="Ex: 20"
+                      placeholder={uiText("Ex: 20")}
                       className="w-full border border-amber-300 bg-white rounded-xl p-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[#2C5E43]"
                     />
                   </div>

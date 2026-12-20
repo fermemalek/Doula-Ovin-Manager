@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/components/GestationSection.tsx
 import React, { useMemo } from 'react';
 import type { Animal, GestationMode } from '../db';
@@ -234,7 +235,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
           className="w-4 h-4 text-[#2C5E43] rounded"
         />
         <span className="text-xs font-extrabold text-pink-900">
-          Brebis gestante (référence {GESTATION_AVERAGE_DAYS} j · fenêtre {GESTATION_EARLY_DAYS}–{GESTATION_LATE_DAYS} j)
+          {uiText("Brebis gestante (référence")} {GESTATION_AVERAGE_DAYS} {uiText("j · fenêtre")} {GESTATION_EARLY_DAYS}–{GESTATION_LATE_DAYS} j)
         </span>
       </label>
 
@@ -242,7 +243,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
         <div className="space-y-3">
           {value.legacy180j && !value.dirty && (
             <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-[11px] font-semibold">
-              ⚠️ Ancienne gestation enregistrée sur 6 mois (180 j). Vérifiez ou mettez à jour selon la durée réelle ({GESTATION_AVERAGE_DAYS} j).
+              {uiText("⚠️ Ancienne gestation enregistrée sur 6 mois (180 j). Vérifiez ou mettez à jour selon la durée réelle (")}{GESTATION_AVERAGE_DAYS} j).
             </div>
           )}
 
@@ -257,7 +258,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
                   : 'bg-white text-pink-900 border-pink-200'
               }`}
             >
-              Saillie connue
+              {uiText("Saillie connue")}
             </button>
             <button
               type="button"
@@ -268,7 +269,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
                   : 'bg-white text-pink-900 border-pink-200'
               }`}
             >
-              Durée estimée
+              {uiText("Durée estimée")}
             </button>
             <button
               type="button"
@@ -279,7 +280,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
                   : 'bg-white text-pink-900 border-pink-200'
               }`}
             >
-              Durée inconnue
+              {uiText("Durée inconnue")}
             </button>
           </div>
 
@@ -287,7 +288,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[11px] font-bold text-pink-900 mb-1">
-                  Date de saillie *
+                  {uiText("Date de saillie *")}
                 </label>
                 <input
                   type="date"
@@ -300,14 +301,14 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
               {rams.length > 0 && (
                 <div>
                   <label className="block text-[11px] font-bold text-pink-900 mb-1">
-                    Bélier (optionnel)
+                    {uiText("Bélier (optionnel)")}
                   </label>
                   <select
                     value={value.idBelier}
                     onChange={e => update({ idBelier: e.target.value }, false)}
                     className="w-full border border-pink-300 bg-white rounded-lg p-2 text-xs font-bold"
                   >
-                    <option value="">Inconnu / Non précisé</option>
+                    <option value="">{uiText("Inconnu / Non précisé")}</option>
                     {rams.map(r => (
                       <option key={r.id} value={r.id}>
                         {getAnimalDisplayTag(r)} ({r.race})
@@ -323,7 +324,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
             <div className="space-y-2.5">
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-pink-900 mb-1">Date constat *</label>
+                  <label className="block text-[10px] font-bold text-pink-900 mb-1">{uiText("Date constat *")}</label>
                   <input
                     type="date"
                     max={today}
@@ -333,7 +334,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-pink-900 mb-1">Mois (0–6) *</label>
+                  <label className="block text-[10px] font-bold text-pink-900 mb-1">{uiText("Mois (0–6) *")}</label>
                   <input
                     type="number"
                     min="0"
@@ -341,12 +342,12 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
                     step="1"
                     value={value.moisEstimes}
                     onChange={e => update({ moisEstimes: e.target.value })}
-                    placeholder="Ex: 3"
+                    placeholder={uiText("Ex: 3")}
                     className="w-full border border-pink-300 bg-white rounded-lg p-2 text-xs font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-pink-900 mb-1">+ Jours (0–29)</label>
+                  <label className="block text-[10px] font-bold text-pink-900 mb-1">{uiText("+ Jours (0–29)")}</label>
                   <input
                     type="number"
                     min="0"
@@ -363,7 +364,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
                 type="text"
                 value={value.origineEstimation}
                 onChange={e => update({ origineEstimation: e.target.value }, false)}
-                placeholder="Origine de l'estimation (ex: vendeur, échographie, vétérinaire...)"
+                placeholder={uiText("Origine de l'estimation (ex: vendeur, échographie, vétérinaire...)")}
                 className="w-full border border-pink-200 bg-white rounded-lg p-2 text-xs"
               />
             </div>
@@ -373,7 +374,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
             <div className="space-y-2">
               <div>
                 <label className="block text-[11px] font-bold text-pink-900 mb-1">
-                  Date du constat *
+                  {uiText("Date du constat *")}
                 </label>
                 <input
                   type="date"
@@ -384,7 +385,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
                 />
               </div>
               <p className="text-[11px] text-pink-800 bg-white/80 rounded-lg p-2 border border-pink-100">
-                Aucune date de saillie ni d'agnelage ne sera inventée. Vous pourrez compléter dès qu'un contrôle vétérinaire ou une échographie précise le stade.
+                {uiText("Aucune date de saillie ni d'agnelage ne sera inventée. Vous pourrez compléter dès qu'un contrôle vétérinaire ou une échographie précise le stade.")}
               </p>
             </div>
           )}
@@ -393,7 +394,7 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
             type="text"
             value={value.observations}
             onChange={e => update({ observations: e.target.value }, false)}
-            placeholder="Observations gestation (optionnel)"
+            placeholder={uiText("Observations gestation (optionnel)")}
             className="w-full border border-pink-200 bg-white rounded-lg p-2 text-xs"
           />
 
@@ -401,12 +402,12 @@ export const GestationSection: React.FC<GestationSectionProps> = ({
           {preview?.dateAgnelagePrevue && (
             <div className="bg-white rounded-lg p-2.5 border border-pink-200 text-xs space-y-1">
               <p className="font-bold text-pink-900">
-                📅 Agnelage probable (147 j) :{' '}
+                {uiText("📅 Agnelage probable (147 j) :")}{' '}
                 <span>{new Date(`${preview.dateAgnelagePrevue}T00:00:00`).toLocaleDateString('fr-FR')}</span>
               </p>
               {'dateAgnelageDebut' in preview && preview.dateAgnelageDebut && preview.dateAgnelageFin && (
                 <p className="text-[11px] text-slate-600">
-                  Fenêtre indicative ({GESTATION_EARLY_DAYS}–{GESTATION_LATE_DAYS} j) :{' '}
+                  {uiText("Fenêtre indicative (")}{GESTATION_EARLY_DAYS}–{GESTATION_LATE_DAYS} j) :{' '}
                   {new Date(`${preview.dateAgnelageDebut}T00:00:00`).toLocaleDateString('fr-FR')} →{' '}
                   {new Date(`${preview.dateAgnelageFin}T00:00:00`).toLocaleDateString('fr-FR')}
                 </p>

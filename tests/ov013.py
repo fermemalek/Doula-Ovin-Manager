@@ -79,3 +79,10 @@ with sync_playwright() as w:
         verify('Bibliothèque Produits')
         p.reload()
         click('عربي')
+    for title in ['ولادة جديدة','متابعة النمو (P30/P90)','عرض المجموعات','إنشاء مجموعة','مخزون الأعلاف وإيواء الحيوانات','الملاحظات','الإحصائيات','شراء جديد','المهام اليومية']:
+        p.reload()
+        click(title)
+        p.wait_for_timeout(300)
+        body=p.locator('body').inner_text()
+        assert body.strip() and 'مرحباً، المربي' not in body
+        print(title,body[:48],sorted(set(re.findall(r'[a-zA-ZÀ-ÿ]{4,}',body)))[:28])

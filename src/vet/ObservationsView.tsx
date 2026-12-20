@@ -180,7 +180,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
             <button
               onClick={onBack}
               className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors active:scale-95 flex-shrink-0"
-              aria-label="Retour"
+              aria-label={uiText("Retour")}
             >
               <ArrowLeft
                 className="w-5 h-5"
@@ -204,10 +204,10 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
             type="button"
             onClick={handleShareSummary}
             className="bg-white/20 hover:bg-white/30 text-white text-xs font-bold px-2.5 py-2 rounded-xl flex items-center gap-1 flex-shrink-0"
-            title="Partager au vétérinaire"
+            title={uiText("Partager au vétérinaire")}
           >
             <Share2 className="w-4 h-4" />
-            <span className="hidden sm:inline">Partager</span>
+            <span className="hidden sm:inline">{uiText("Partager")}</span>
           </button>
         </div>
 
@@ -220,7 +220,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
               filter === 'pending' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-green-100'
             }`}
           >
-            À montrer ({pendingCount})
+            {uiText("À montrer (")}{pendingCount})
           </button>
           <button
             type="button"
@@ -229,7 +229,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
               filter === 'sent' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-green-100'
             }`}
           >
-            Vues ({sentCount})
+            {uiText("Vues (")}{sentCount})
           </button>
           <button
             type="button"
@@ -238,7 +238,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
               filter === 'all' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-green-100'
             }`}
           >
-            Toutes ({observations.length})
+            {uiText("Toutes (")}{observations.length})
           </button>
         </div>
       </header>
@@ -270,7 +270,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Rechercher par matricule ou texte..."
+            placeholder={uiText("Rechercher par matricule ou texte...")}
             className={`w-full bg-white border border-slate-200 rounded-xl py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43] ${
               isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'
             }`}
@@ -279,17 +279,17 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
 
         {/* Liste des observations */}
         {loading ? (
-          <p className="text-center text-sm text-slate-400 py-12">Chargement...</p>
+          <p className="text-center text-sm text-slate-400 py-12">{uiText("Chargement...")}</p>
         ) : filtered.length === 0 ? (
           <div className="bg-white border border-slate-100 rounded-2xl p-8 text-center text-slate-400 space-y-2">
             <Camera className="w-12 h-12 mx-auto opacity-30" />
             <p className="font-bold text-slate-600">
               {filter === 'pending'
-                ? 'Aucune observation en attente pour le vétérinaire'
-                : 'Aucune observation enregistrée'}
+                ? uiText('Aucune observation en attente pour le vétérinaire')
+                : uiText('Aucune observation enregistrée')}
             </p>
             <p className="text-xs">
-              Ajoutez des remarques (avec ou sans photo) depuis ici ou depuis la fiche de chaque brebis/mouton.
+              {uiText("Ajoutez des remarques (avec ou sans photo) depuis ici ou depuis la fiche de chaque brebis/mouton.")}
             </p>
           </div>
         ) : (
@@ -312,7 +312,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                         </span>
                         {animal && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                            {animal.sexe === 'femelle' ? 'Brebis' : 'Mâle'} • {animal.race || 'Race N/C'}
+                            {animal.sexe === 'femelle' ? uiText('Brebis') : uiText('Mâle')} • {animal.race || 'Race N/C'}
                           </span>
                         )}
                         <span
@@ -369,12 +369,12 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                       {obs.transmis_vet ? (
                         <>
                           <RotateCcw className="w-3.5 h-3.5" />
-                          Remettre à montrer
+                          {uiText("Remettre à montrer")}
                         </>
                       ) : (
                         <>
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Marquer vu par le vétérinaire
+                          {uiText("Marquer vu par le vétérinaire")}
                         </>
                       )}
                     </button>
@@ -400,7 +400,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                 <Camera className="w-5 h-5 text-[#2C5E43]" />
-                Nouvelle observation vétérinaire
+                {uiText("Nouvelle observation vétérinaire")}
               </h3>
               <button
                 type="button"
@@ -414,7 +414,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
             <div className="overflow-y-auto space-y-3 pr-1 flex-1">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Brebis / Mouton concerné *
+                  {uiText("Brebis / Mouton concerné *")}
                 </label>
                 <select
                   required
@@ -422,10 +422,10 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                   onChange={e => setSelectedAnimalId(e.target.value)}
                   className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
                 >
-                  <option value="">Sélectionner un animal</option>
+                  <option value="">{uiText("Sélectionner un animal")}</option>
                   {animals.map(a => (
                     <option key={a.id} value={a.id}>
-                      {getAnimalDisplayTag(a)} ({a.sexe === 'femelle' ? 'Brebis' : 'Mâle'} • {a.race || 'Race N/C'})
+                      {getAnimalDisplayTag(a)} ({a.sexe === 'femelle' ? uiText('Brebis') : uiText('Mâle')} • {a.race || 'Race N/C'})
                     </option>
                   ))}
                 </select>
@@ -433,25 +433,25 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Remarque à transmettre au vétérinaire *
+                  {uiText("Remarque à transmettre au vétérinaire *")}
                 </label>
                 <textarea
                   required
                   rows={3}
                   value={remarque}
                   onChange={e => setRemarque(e.target.value)}
-                  placeholder="Ex: Boiterie patte avant droite, plaie à l'oreille, toux depuis 2 jours, perte d'appétit..."
+                  placeholder={uiText("Ex: Boiterie patte avant droite, plaie à l'oreille, toux depuis 2 jours, perte d'appétit...")}
                   className="w-full border border-slate-300 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Photo (optionnelle)
+                  {uiText("Photo (optionnelle)")}
                 </label>
                 {photo ? (
                   <div className="relative rounded-xl overflow-hidden border border-slate-200">
-                    <img src={photo} alt="Aperçu" className="w-full max-h-48 object-cover" />
+                    <img src={photo} alt={uiText("Aperçu")} className="w-full max-h-48 object-cover" />
                     <button
                       type="button"
                       onClick={() => setPhoto(undefined)}
@@ -491,7 +491,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
                 disabled={photoLoading}
                 className="py-3 rounded-xl bg-[#2C5E43] text-white font-bold text-sm hover:bg-[#245035]"
               >
-                Enregistrer
+                {uiText("Enregistrer")}
               </button>
             </div>
           </form>
@@ -513,7 +513,7 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({ onBack }) =>
           </button>
           <img
             src={zoomPhoto}
-            alt="Zoom observation"
+            alt={uiText("Zoom observation")}
             className="max-w-full max-h-[85vh] rounded-xl object-contain"
           />
         </div>

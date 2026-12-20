@@ -85,9 +85,9 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
         <div className="flex justify-between items-center mb-3">
           <div>
             <h2 className="text-base font-extrabold text-slate-800">
-              Déclarer une issue de gestation
+              {uiText("Déclarer une issue de gestation")}
             </h2>
-            <p className="text-xs text-slate-500">Brebis {getAnimalDisplayTag(ewe)}</p>
+            <p className="text-xs text-slate-500">{uiText("Brebis")} {getAnimalDisplayTag(ewe)}</p>
           </div>
           <button
             type="button"
@@ -100,22 +100,22 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
 
         <div className="overflow-y-auto flex-1 space-y-3 pr-1 pb-4">
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Situation *</label>
+            <label className="block text-xs font-bold text-gray-700 mb-1">{uiText("Situation *")}</label>
             <select
               value={typeIssue}
               onChange={e => setTypeIssue(e.target.value as IssueGestationType)}
               className="w-full border border-gray-300 rounded-lg p-2.5 text-sm font-bold bg-white"
             >
-              <option value="mise_bas_normale">1. Mise bas normale (ouvrir Nouvelle Naissance)</option>
-              <option value="avortement">2. Avortement (perte confirmée)</option>
-              <option value="perte_embryonnaire">3. Perte embryonnaire constatée</option>
-              <option value="mort_ne">4. Mort-né (sans entrée en stock)</option>
-              <option value="naissance_mixte">5. Naissance mixte (vivants + mort-nés)</option>
-              <option value="diagnostic_errone">6. Diagnostic de gestation erroné</option>
-              <option value="deces_mere">7. Décès de la mère gestante</option>
-              <option value="vente_mere">8. Vente de la brebis gestante</option>
-              <option value="issue_inconnue">9. Issue inconnue (dossier à clarifier)</option>
-              <option value="suspicion_perte">10. Suspicion de perte (garde gestation ouverte)</option>
+              <option value="mise_bas_normale">{uiText("1. Mise bas normale (ouvrir Nouvelle Naissance)")}</option>
+              <option value="avortement">{uiText("2. Avortement (perte confirmée)")}</option>
+              <option value="perte_embryonnaire">{uiText("3. Perte embryonnaire constatée")}</option>
+              <option value="mort_ne">{uiText("4. Mort-né (sans entrée en stock)")}</option>
+              <option value="naissance_mixte">{uiText("5. Naissance mixte (vivants + mort-nés)")}</option>
+              <option value="diagnostic_errone">{uiText("6. Diagnostic de gestation erroné")}</option>
+              <option value="deces_mere">{uiText("7. Décès de la mère gestante")}</option>
+              <option value="vente_mere">{uiText("8. Vente de la brebis gestante")}</option>
+              <option value="issue_inconnue">{uiText("9. Issue inconnue (dossier à clarifier)")}</option>
+              <option value="suspicion_perte">{uiText("10. Suspicion de perte (garde gestation ouverte)")}</option>
             </select>
           </div>
 
@@ -123,7 +123,7 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
             <>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Date événement *</label>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">{uiText("Date événement *")}</label>
                   <input
                     type="date"
                     required
@@ -134,14 +134,14 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Nb fœtus perdus</label>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">{uiText("Nb fœtus perdus")}</label>
                   <input
                     type="number"
                     min="0"
                     max="10"
                     value={nombreFoetus}
                     onChange={e => setNombreFoetus(e.target.value)}
-                    placeholder="Si connu"
+                    placeholder={uiText("Si connu")}
                     className="w-full border border-gray-300 rounded-lg p-2 text-xs font-bold"
                   />
                 </div>
@@ -149,24 +149,24 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Statut de la cause</label>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">{uiText("Statut de la cause")}</label>
                   <select
                     value={causeStatut}
                     onChange={e => setCauseStatut(e.target.value as any)}
                     className="w-full border border-gray-300 rounded-lg p-2 text-xs font-bold bg-white"
                   >
-                    <option value="inconnue">Cause inconnue</option>
-                    <option value="suspectee">Cause suspectée</option>
-                    <option value="confirmee">Cause confirmée</option>
+                    <option value="inconnue">{uiText("Cause inconnue")}</option>
+                    <option value="suspectee">{uiText("Cause suspectée")}</option>
+                    <option value="confirmee">{uiText("Cause confirmée")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Vétérinaire</label>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">{uiText("Vétérinaire")}</label>
                   <input
                     type="text"
                     value={veterinaire}
                     onChange={e => setVeterinaire(e.target.value)}
-                    placeholder="Nom du vétérinaire"
+                    placeholder={uiText("Nom du vétérinaire")}
                     className="w-full border border-gray-300 rounded-lg p-2 text-xs"
                   />
                 </div>
@@ -176,14 +176,14 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
                 type="text"
                 value={causeDetail}
                 onChange={e => setCauseDetail(e.target.value)}
-                placeholder="Détail de la cause (si connue ou suspectée)"
+                placeholder={uiText("Détail de la cause (si connue ou suspectée)")}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
               />
               <input
                 type="text"
                 value={symptomes}
                 onChange={e => setSymptomes(e.target.value)}
-                placeholder="Symptômes observés (optionnel)"
+                placeholder={uiText("Symptômes observés (optionnel)")}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
               />
               <div className="grid grid-cols-2 gap-2.5">
@@ -191,7 +191,7 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
                   type="text"
                   value={medicaments}
                   onChange={e => setMedicaments(e.target.value)}
-                  placeholder="Médicaments administrés"
+                  placeholder={uiText("Médicaments administrés")}
                   className="w-full border border-gray-300 rounded-lg p-2 text-xs"
                 />
                 <input
@@ -199,7 +199,7 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
                   min="0"
                   value={coutDzd}
                   onChange={e => setCoutDzd(e.target.value)}
-                  placeholder="Coût engagé (DZD)"
+                  placeholder={uiText("Coût engagé (DZD)")}
                   className="w-full border border-gray-300 rounded-lg p-2 text-xs"
                 />
               </div>
@@ -207,12 +207,12 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
                 type="text"
                 value={traitements}
                 onChange={e => setTraitements(e.target.value)}
-                placeholder="Traitements / analyses demandées"
+                placeholder={uiText("Traitements / analyses demandées")}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
               />
               <div>
                 <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                  Prochain contrôle vétérinaire (rappel auto)
+                  {uiText("Prochain contrôle vétérinaire (rappel auto)")}
                 </label>
                 <input
                   type="date"
@@ -225,7 +225,7 @@ export const GestationOutcomeModal: React.FC<GestationOutcomeModalProps> = ({
                 rows={2}
                 value={observations}
                 onChange={e => setObservations(e.target.value)}
-                placeholder="Observations et évolution..."
+                placeholder={uiText("Observations et évolution...")}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
               />
             </>

@@ -366,7 +366,7 @@ export const GrowthTrackingView = ({
         )}
 
         {agneaux.length === 0 ? (
-          <p className="text-center text-gray-500 pt-10">Aucun agneau né sur l'exploitation.</p>
+          <p className="text-center text-gray-500 pt-10">{uiText("Aucun agneau né sur l'exploitation.")}</p>
         ) : (
           agneaux.map(a => {
             const days = getDaysSinceBirth(a.date_naissance || a.date_arrivee);
@@ -401,15 +401,17 @@ export const GrowthTrackingView = ({
                     <p className="font-extrabold text-slate-800">
                       {getAnimalDisplayTag(a)}{' '}
                       <span className="text-xs text-gray-400 font-normal">
-                        ({a.sexe === 'male' ? 'Mâle' : 'Femelle'})
+                        ({a.sexe === 'male' ? uiText('Mâle') : uiText('Femelle')})
                       </span>
                     </p>
                     <p className="text-xs text-gray-500">
-                      J+{days} • Statut : <span className="font-semibold text-slate-700">{getStatutLabel(a.statut)}</span>
+                      J+{days} {uiText("• Statut :")} <span className="font-semibold text-slate-700">{uiText(getStatutLabel(a.statut))}</span>
                     </p>
                   </div>
                   <span className={`text-xs font-bold text-white px-2 py-1 rounded-full flex-shrink-0 ${action.color}`}>
-                    {action.label}
+                    {isAr ? action.type === 'done' ? (a.statut === 'decede' ? 'نافق' : 'اكتملت المتابعة') :
+                      action.type === 'P0' ? 'وزن الولادة غير مسجّل' :
+                      `${action.type} · ${action.status === 'overdue' ? 'متأخر' : action.status === 'urgent' ? 'قريب' : 'قيد الانتظار'} · العمر بالأيام ${days}` : action.label}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs text-gray-600 border-t pt-2 mt-2">
@@ -418,11 +420,11 @@ export const GrowthTrackingView = ({
                   <span>P90: {p90Rec?.poids ?? '...'} {uiText("kg")}</span>
                   {liveGrowth?.gmqGlobal !== null && liveGrowth?.gmqGlobal !== undefined ? (
                     <span className="font-bold text-[#2C5E43]">
-                      GMQ: {liveGrowth.gmqGlobal} g/j ({liveGrowth.daysGlobal}j)
+                      {uiText("GMQ:")} {liveGrowth.gmqGlobal} g/j ({liveGrowth.daysGlobal}j)
                     </span>
                   ) : liveGrowth?.gmq1 !== null && liveGrowth?.gmq1 !== undefined ? (
                     <span className="font-bold text-slate-700">
-                      GMQ P0-P30: {liveGrowth.gmq1} g/j ({liveGrowth.days1}j)
+                      {uiText("GMQ P0-P30:")} {liveGrowth.gmq1} g/j ({liveGrowth.days1}j)
                     </span>
                   ) : null}
                 </div>
@@ -446,12 +448,12 @@ export const GrowthTrackingView = ({
                   {isAr ? "سجل الأوزان (للقراءة فقط)" : "Historique des Pesées (Lecture seule)"}
                 </h2>
                 <p className="text-center text-sm text-gray-500 mb-3">
-                  {getAnimalDisplayTag(selectedAgneau)} • <span className="font-bold text-slate-700">Décédé</span>
+                  {getAnimalDisplayTag(selectedAgneau)} • <span className="font-bold text-slate-700">{uiText("Décédé")}</span>
                   {selectedAgneau.date_deces ? ` le ${selectedAgneau.date_deces}` : ''}
                 </p>
 
                 <div className="bg-slate-100 text-slate-700 text-xs font-medium p-3 rounded-xl mb-4 text-center">
-                  Cet animal a été déclaré décédé : aucune nouvelle pesée ne peut être enregistrée.
+                  {uiText("Cet animal a été déclaré décédé : aucune nouvelle pesée ne peut être enregistrée.")}
                   {selectedAgneau.cause_deces ? ` (Cause : ${selectedAgneau.cause_deces})` : ''}
                 </div>
 
@@ -571,10 +573,10 @@ export const GrowthTrackingView = ({
               /* PROPOSITION DE CLASSEMENT AVEC VÉRIFICATION DE COMPATIBILITÉ DU LOT */
               <>
                 <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">
-                  Analyse de Croissance (P90 enregistrée)
+                  {uiText("Analyse de Croissance (P90 enregistrée)")}
                 </h2>
                 <p className="text-center text-xs text-gray-500 mb-4">
-                  Statut actuel conservé : <strong>{getStatutLabel(expectedStatutSnapshot)}</strong>
+                  {uiText("Statut actuel conservé :")} <strong>{getStatutLabel(expectedStatutSnapshot)}</strong>
                 </p>
 
                 <div className={`text-center p-5 rounded-2xl mb-4 ${routingResult.routeColor}`}>
@@ -584,16 +586,16 @@ export const GrowthTrackingView = ({
 
                 <div className="bg-gray-50 p-4 rounded-xl space-y-2 mb-4 text-sm">
                   <div className="flex justify-between">
-                    <span>GMQ P0 → P30 ({routingResult.days1 ?? 30} j) :</span>
+                    <span>{uiText("GMQ P0 → P30 (")}{routingResult.days1 ?? 30} j) :</span>
                     <b>{routingResult.gmq1} g/j</b>
                   </div>
                   <div className="flex justify-between">
-                    <span>GMQ P30 → P90 ({routingResult.days2 ?? 60} j) :</span>
+                    <span>{uiText("GMQ P30 → P90 (")}{routingResult.days2 ?? 60} j) :</span>
                     <b>{routingResult.gmq2} g/j</b>
                   </div>
                   <div className="flex justify-between border-t pt-2 mt-2 text-base">
                     <span className="font-bold">
-                      GMQ Global ({routingResult.daysGlobal ?? 90} j) :
+                      {uiText("GMQ Global (")}{routingResult.daysGlobal ?? 90} j) :
                     </span>
                     <b className="text-[#2C5E43]">{routingResult.gmqGlobal} g/j</b>
                   </div>
@@ -603,24 +605,24 @@ export const GrowthTrackingView = ({
                 {currentLotSnapshot && isLotIncompatible && (
                   <div className="bg-amber-50 border border-amber-300 text-amber-900 p-3.5 rounded-xl mb-4 text-xs space-y-1">
                     <p className="font-extrabold">
-                      ⚠️ Lot actuel incompatible : « {currentLotSnapshot.nom} » ({currentLotSnapshot.type})
+                      {uiText("⚠️ Lot actuel incompatible : «")} {currentLotSnapshot.nom} » ({currentLotSnapshot.type})
                     </p>
                     <p>
-                      Si vous confirmez ce reclassement, l'animal sera retiré de ce lot : effectif{' '}
+                      {uiText("Si vous confirmez ce reclassement, l'animal sera retiré de ce lot : effectif")}{' '}
                       <strong>
-                        {currentLotSnapshot.effectif_N} → {Math.max(0, currentLotSnapshot.effectif_N - 1)} tête(s)
+                        {currentLotSnapshot.effectif_N} → {Math.max(0, currentLotSnapshot.effectif_N - 1)} {uiText("tête(s)")}
                       </strong>
                       .
                     </p>
                     <p className="opacity-80">
-                      Il ne sera pas déplacé automatiquement vers un autre lot.
+                      {uiText("Il ne sera pas déplacé automatiquement vers un autre lot.")}
                     </p>
                   </div>
                 )}
 
                 {currentLotSnapshot && !isLotIncompatible && (
                   <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-xl mb-4 text-xs font-semibold">
-                    ✓ Compatible avec le lot actuel « {currentLotSnapshot.nom} » : l'animal y restera affecté.
+                    {uiText("✓ Compatible avec le lot actuel «")} {currentLotSnapshot.nom} {uiText("» : l'animal y restera affecté.")}
                   </div>
                 )}
 
@@ -643,7 +645,7 @@ export const GrowthTrackingView = ({
                     onClick={closeAndRefresh}
                     className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-xl transition-colors text-sm"
                   >
-                    Garder le statut actuel (ne pas reclasser)
+                    {uiText("Garder le statut actuel (ne pas reclasser)")}
                   </button>
                 </div>
               </>

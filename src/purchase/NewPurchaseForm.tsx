@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/purchase/NewPurchaseForm.tsx
 import React, { useState, useMemo } from 'react';
 import { db } from '../db';
@@ -390,7 +391,7 @@ export const NewPurchaseForm = () => {
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <label className="w-20 h-20 flex-shrink-0 bg-gray-100 border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors overflow-hidden">
               {photo ? (
-                <img src={photo} alt="Mouton" className="w-full h-full object-cover" />
+                <img src={photo} alt={uiText("Mouton")} className="w-full h-full object-cover" />
               ) : (
                 <>
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
@@ -481,27 +482,27 @@ export const NewPurchaseForm = () => {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
               <div className="flex justify-between bg-white/10 rounded px-2.5 py-1.5">
-                <span className="text-green-200">Poids Métab. (W0.75)</span>
+                <span className="text-green-200">{uiText("Poids Métab. (W0.75)")}</span>
                 <span className="font-bold">{besoins.poidsMetabolique}</span>
               </div>
               <div className="flex justify-between bg-white/10 rounded px-2.5 py-1.5">
-                <span className="text-green-200">UFL / jour</span>
+                <span className="text-green-200">{uiText("UFL / jour")}</span>
                 <span className="font-bold">{besoins.uflJour}</span>
               </div>
               <div className="flex justify-between bg-white/10 rounded px-2.5 py-1.5">
-                <span className="text-green-200">PDI (g/jour)</span>
+                <span className="text-green-200">{uiText("PDI (g/jour)")}</span>
                 <span className="font-bold">{besoins.pdiJour}</span>
               </div>
               <div className="flex justify-between bg-white/10 rounded px-2.5 py-1.5">
-                <span className="text-green-200">Ca (g/jour)</span>
+                <span className="text-green-200">{uiText("Ca (g/jour)")}</span>
                 <span className="font-bold">{besoins.calciumJour}</span>
               </div>
               <div className="flex justify-between bg-white/10 rounded px-2.5 py-1.5">
-                <span className="text-green-200">P (g/jour)</span>
+                <span className="text-green-200">{uiText("P (g/jour)")}</span>
                 <span className="font-bold">{besoins.phosphoreJour}</span>
               </div>
               <div className="flex justify-between bg-white/10 rounded px-2.5 py-1.5">
-                <span className="text-green-200">Ingest. (kg MS)</span>
+                <span className="text-green-200">{uiText("Ingest. (kg MS)")}</span>
                 <span className="font-bold">{besoins.capaciteIngestionKgMS}</span>
               </div>
             </div>

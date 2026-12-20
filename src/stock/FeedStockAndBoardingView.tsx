@@ -369,7 +369,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
           type="button"
           onClick={onBack}
           className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors"
-          aria-label="Retour"
+          aria-label={uiText("Retour")}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -416,31 +416,31 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         {tab === 'stocks' && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="text-sm font-extrabold text-gray-800">Produits en stock ({products.length})</h2>
+              <h2 className="text-sm font-extrabold text-gray-800">{uiText("Produits en stock (")}{products.length})</h2>
               <button
                 type="button"
                 onClick={() => setShowProductForm(v => !v)}
                 className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg"
               >
-                {showProductForm ? 'Fermer' : '+ Nouveau produit'}
+                {showProductForm ? uiText('Fermer') : isAr ? '+ منتج جديد' : '+ Nouveau produit'}
               </button>
             </div>
 
             {showProductForm && (
               <form onSubmit={handleCreateProduct} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-                <h3 className="text-xs font-extrabold text-gray-700 uppercase">Nouveau produit alimentaire</h3>
+                <h3 className="text-xs font-extrabold text-gray-700 uppercase">{uiText("Nouveau produit alimentaire")}</h3>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
                     required
-                    placeholder="Nom (ex: Mélange prêt, Paille...)"
+                    placeholder={uiText("Nom (ex: Mélange prêt, Paille...)")}
                     value={prodNom}
                     onChange={e => setProdNom(e.target.value)}
                     className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                   />
                   <input
                     type="text"
-                    placeholder="Nom arabe (ex: التبن)"
+                    placeholder={uiText("Nom arabe (ex: التبن)")}
                     value={prodNomAr}
                     onChange={e => setProdNomAr(e.target.value)}
                     className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
@@ -461,8 +461,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     onChange={e => setProdUnite(e.target.value as 'kg' | 'botte')}
                     className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                   >
-                    <option value="kg">Unité : kg</option>
-                    <option value="botte">Unité : botte</option>
+                    <option value="kg">{uiText("Unité : kg")}</option>
+                    <option value="botte">{uiText("Unité : botte")}</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -471,22 +471,22 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     onChange={e => setProdCompoStatut(e.target.value as 'inconnue' | 'partielle' | 'complete')}
                     className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                   >
-                    <option value="inconnue">Composition : inconnue</option>
-                    <option value="partielle">Composition : partielle</option>
-                    <option value="complete">Composition : complète</option>
+                    <option value="inconnue">{uiText("Composition : inconnue")}</option>
+                    <option value="partielle">{uiText("Composition : partielle")}</option>
+                    <option value="complete">{uiText("Composition : complète")}</option>
                   </select>
                   <input
                     type="number"
                     min="1"
                     value={prodSeuilJours}
                     onChange={e => setProdSeuilJours(e.target.value)}
-                    placeholder="Seuil alerte (jours)"
+                    placeholder={uiText("Seuil alerte (jours)")}
                     className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                   />
                 </div>
                 <input
                   type="text"
-                  placeholder="Composition libre (optionnel — jamais forcée)"
+                  placeholder={uiText("Composition libre (optionnel — jamais forcée)")}
                   value={prodCompoTexte}
                   onChange={e => setProdCompoTexte(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg p-2 text-xs"
@@ -495,7 +495,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   type="number"
                   step="0.1"
                   min="0"
-                  placeholder="Conso de référence manuelle / jour (optionnel)"
+                  placeholder={uiText("Conso de référence manuelle / jour (optionnel)")}
                   value={prodConsoRef}
                   onChange={e => setProdConsoRef(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg p-2 text-xs"
@@ -513,7 +513,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
             <div className="space-y-2">
               {products.length === 0 ? (
                 <p className="text-xs text-gray-500 bg-white rounded-xl p-4 border border-gray-200">
-                  Aucun produit enregistré. Ajoutez vos aliments (paille التبن, foin, luzerne sèche, concentré, mélange prêt).
+                  {uiText("Aucun produit enregistré. Ajoutez vos aliments (paille التبن, foin, luzerne sèche, concentré, mélange prêt).")}
                 </p>
               ) : (
                 products.map(p => {
@@ -531,7 +531,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                             {p.nom} {p.nom_ar ? `(${p.nom_ar})` : ''}
                           </p>
                           <p className="text-[11px] text-gray-500">
-                            {CATEGORY_LABELS[p.categorie]} · Composition : {p.composition_connue}
+                            {CATEGORY_LABELS[p.categorie]} {uiText("· Composition :")} {p.composition_connue}
                           </p>
                         </div>
                         <span className="text-sm font-black text-[#2C5E43]">
@@ -555,7 +555,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 onChange={e => setEntryProductId(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
               >
-                <option value="">-- Choisir un produit --</option>
+                <option value="">{uiText("-- Choisir un produit --")}</option>
                 {products.map(p => (
                   <option key={p.id} value={p.id}>{p.nom} ({p.unite_base})</option>
                 ))}
@@ -567,8 +567,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
                   <option value="achat">{isAr ? "شراء" : "Achat"}</option>
-                  <option value="inventaire_initial">Inventaire initial daté</option>
-                  <option value="correction">Correction motivée</option>
+                  <option value="inventaire_initial">{uiText("Inventaire initial daté")}</option>
+                  <option value="correction">{uiText("Correction motivée")}</option>
                 </select>
                 <input
                   type="date"
@@ -591,7 +591,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 />
                 <input
                   type="text"
-                  placeholder="Fournisseur (optionnel)"
+                  placeholder={uiText("Fournisseur (optionnel)")}
                   value={entrySupplier}
                   onChange={e => setEntrySupplier(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs"
@@ -603,7 +603,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     type="number"
                     step="0.1"
                     min="0.1"
-                    placeholder="Poids par botte (kg)"
+                    placeholder={uiText("Poids par botte (kg)")}
                     value={entryBaleKg}
                     onChange={e => setEntryBaleKg(e.target.value)}
                     className="flex-1 border border-gray-300 rounded-lg p-2 text-xs"
@@ -614,7 +614,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       checked={entryBaleEst}
                       onChange={e => setEntryBaleEst(e.target.checked)}
                     />
-                    Estimé
+                    {uiText("Estimé")}
                   </label>
                 </div>
               )}
@@ -624,9 +624,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   onChange={e => setEntryPriceMode(e.target.value as 'unit' | 'total' | 'inconnu')}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="unit">Prix unitaire (DA)</option>
-                  <option value="total">Prix total (DA)</option>
-                  <option value="inconnu">Prix à renseigner</option>
+                  <option value="unit">{uiText("Prix unitaire (DA)")}</option>
+                  <option value="total">{uiText("Prix total (DA)")}</option>
+                  <option value="inconnu">{uiText("Prix à renseigner")}</option>
                 </select>
                 {entryPriceMode !== 'inconnu' && (
                   <input
@@ -669,7 +669,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 onChange={e => setOutProductId(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
               >
-                <option value="">-- Choisir un produit --</option>
+                <option value="">{uiText("-- Choisir un produit --")}</option>
                 {products.map(p => (
                   <option key={p.id} value={p.id}>{p.nom} ({p.unite_base})</option>
                 ))}
@@ -739,7 +739,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               )}
               <input
                 type="text"
-                placeholder="Notes (optionnel)"
+                placeholder={uiText("Notes (optionnel)")}
                 value={outNotes}
                 onChange={e => setOutNotes(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
@@ -754,7 +754,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
             </form>
 
             <div className="space-y-2">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Historique des mouvements ({movements.length})</h3>
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{uiText("Historique des mouvements (")}{movements.length})</h3>
               {movements.slice(0, 20).map(m => {
                 const prod = products.find(p => p.id === m.product_id);
                 return (
@@ -768,7 +768,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                         {m.cout_total_dzd !== undefined ? ` · ${m.cout_total_dzd.toFixed(2)} DA` : ''}
                         {m.groupe_label ? ` · ${m.groupe_label}` : ''}
                       </p>
-                      {m.est_annule && <span className="text-rose-700 font-bold">Annulé par mouvement inverse</span>}
+                      {m.est_annule && <span className="text-rose-700 font-bold">{uiText("Annulé par mouvement inverse")}</span>}
                     </div>
                     {m.type_mouvement === 'sortie' && !m.est_annule && (
                       <button
@@ -796,10 +796,10 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 onChange={e => setStayAnimalId(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
               >
-                <option value="">-- Choisir un animal --</option>
+                <option value="">{uiText("-- Choisir un animal --")}</option>
                 {animals.map(a => (
                   <option key={a.id} value={a.id}>
-                    {getAnimalDisplayTag(a)} ({a.sexe === 'male' ? 'Mâle' : 'Femelle'})
+                    {getAnimalDisplayTag(a)} ({a.sexe === 'male' ? uiText('Mâle') : uiText('Femelle')})
                   </option>
                 ))}
               </select>
@@ -816,24 +816,24 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
                   <option value="heberge_pension">{isAr ? "إيواء حيوان للغير" : "Pension (hébergement tiers)"}</option>
-                  <option value="pret_reproduction">Prêt reproduction (ex: bélier)</option>
-                  <option value="ferme">Animal ferme</option>
+                  <option value="pret_reproduction">{uiText("Prêt reproduction (ex: bélier)")}</option>
+                  <option value="ferme">{uiText("Animal ferme")}</option>
                 </select>
                 <select
                   value={stayBilling}
                   onChange={e => setStayBilling(e.target.value as BillingAgreement)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="facturable_pension">Facturable (pension)</option>
-                  <option value="gratuit_pret">Gratuit (prêt)</option>
-                  <option value="non_facturable_ferme">Non facturable (ferme)</option>
+                  <option value="facturable_pension">{uiText("Facturable (pension)")}</option>
+                  <option value="gratuit_pret">{uiText("Gratuit (prêt)")}</option>
+                  <option value="non_facturable_ferme">{uiText("Non facturable (ferme)")}</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   required
-                  placeholder="Nom du propriétaire"
+                  placeholder={uiText("Nom du propriétaire")}
                   value={stayOwner}
                   onChange={e => setStayOwner(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
@@ -848,7 +848,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               </div>
               <input
                 type="text"
-                placeholder="Notes (optionnel)"
+                placeholder={uiText("Notes (optionnel)")}
                 value={stayNotes}
                 onChange={e => setStayNotes(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
@@ -863,7 +863,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
             </form>
 
             <div className="space-y-2">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">Animaux hébergés ({stays.length})</h3>
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{uiText("Animaux hébergés (")}{stays.length})</h3>
               {stays.map(s => {
                 const an = animalMap.get(s.animal_id);
                 return (
@@ -873,7 +873,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                         {an ? getAnimalDisplayTag(an) : s.animal_id} · {s.proprietaire_nom}
                       </p>
                       <p className="text-gray-500">
-                        {s.type_propriete} · {s.accord_facturation} · Depuis {s.date_entree}
+                        {s.type_propriete} · {s.accord_facturation} {uiText("· Depuis")} {s.date_entree}
                         {s.date_restitution ? ` → Restitué le ${s.date_restitution}` : ' (Présent)'}
                       </p>
                     </div>
@@ -916,15 +916,15 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   onChange={e => setSettleType(e.target.value as OwnerSettlementRecord['type_operation'])}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="reglement_argent">Paiement espèces</option>
-                  <option value="reglement_nature">Règlement en nature</option>
-                  <option value="frais_convenus">Frais convenus</option>
+                  <option value="reglement_argent">{uiText("Paiement espèces")}</option>
+                  <option value="reglement_nature">{uiText("Règlement en nature")}</option>
+                  <option value="frais_convenus">{uiText("Frais convenus")}</option>
                 </select>
                 <input
                   type="number"
                   step="0.01"
                   required
-                  placeholder="Montant (DA)"
+                  placeholder={uiText("Montant (DA)")}
                   value={settleAmount}
                   onChange={e => setSettleAmount(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
@@ -933,7 +933,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               <input
                 type="text"
                 required
-                placeholder="Description (ex: Avance espèces, 10 bottes foin...)"
+                placeholder={uiText("Description (ex: Avance espèces, 10 bottes foin...)")}
                 value={settleDesc}
                 onChange={e => setSettleDesc(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
@@ -949,13 +949,13 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
 
             {ownerNames.length > 0 && (
               <div className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-                <h3 className="text-xs font-extrabold text-gray-700 uppercase">Relevé de compte propriétaire</h3>
+                <h3 className="text-xs font-extrabold text-gray-700 uppercase">{uiText("Relevé de compte propriétaire")}</h3>
                 <select
                   value={selectedStatementOwner}
                   onChange={e => setSelectedStatementOwner(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="">-- Sélectionner un propriétaire --</option>
+                  <option value="">{uiText("-- Sélectionner un propriétaire --")}</option>
                   {ownerNames.map(n => (
                     <option key={n} value={n}>{n}</option>
                   ))}
@@ -977,17 +977,17 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 {statement && (
                   <div className="bg-slate-50 rounded-xl p-3 space-y-1.5 text-xs">
                     <p className="font-extrabold text-gray-800">
-                      {statement.proprietaireNom} — {statement.activeStaysCount} séjour(s) présent(s) · {statement.restitutedStaysCount} restitué(s)
+                      {statement.proprietaireNom} — {statement.activeStaysCount} {uiText("séjour(s) présent(s) ·")} {statement.restitutedStaysCount} {uiText("restitué(s)")}
                     </p>
-                    <p>Aliments imputés ({statement.totalFeedQuantityKg} kg) : <strong>{statement.totalFeedCostDzd.toFixed(2)} DA</strong></p>
-                    <p>Frais convenus : <strong>{statement.totalAgreedFeesDzd.toFixed(2)} DA</strong></p>
-                    <p>Règlements reçus : <strong>{statement.totalPaidDzd.toFixed(2)} DA</strong> (espèces : {statement.totalPaidCashDzd.toFixed(2)} DA · nature : {statement.totalPaidInKindDzd.toFixed(2)} DA)</p>
+                    <p>{uiText("Aliments imputés (")}{statement.totalFeedQuantityKg} {uiText("kg) :")} <strong>{statement.totalFeedCostDzd.toFixed(2)} {uiText("DA")}</strong></p>
+                    <p>{uiText("Frais convenus :")} <strong>{statement.totalAgreedFeesDzd.toFixed(2)} {uiText("DA")}</strong></p>
+                    <p>{uiText("Règlements reçus :")} <strong>{statement.totalPaidDzd.toFixed(2)} {uiText("DA")}</strong> {uiText("(espèces :")} {statement.totalPaidCashDzd.toFixed(2)} {uiText("DA · nature :")} {statement.totalPaidInKindDzd.toFixed(2)} {uiText("DA)")}</p>
                     <p className="text-sm font-black text-[#2C5E43]">
-                      Solde dû : {statement.soldeDuDzd.toFixed(2)} DA
+                      {uiText("Solde dû :")} {statement.soldeDuDzd.toFixed(2)} {uiText("DA")}
                     </p>
                     {statement.hasUnknownFeedCost && (
                       <p className="text-amber-700 font-semibold">
-                        ⚠️ Certaines imputations n'ont pas encore de prix unitaire renseigné.
+                        {uiText("⚠️ Certaines imputations n'ont pas encore de prix unitaire renseigné.")}
                       </p>
                     )}
                   </div>

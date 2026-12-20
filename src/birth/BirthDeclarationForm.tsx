@@ -324,12 +324,12 @@ export const BirthDeclarationForm = ({
         {/* 1. Date & Heure réelles de naissance */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
           <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-            1. Date réelle de mise bas
+            {uiText("1. Date réelle de mise bas")}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
-                Date réelle de naissance *
+                {uiText("Date réelle de naissance *")}
               </label>
               <input
                 type="date"
@@ -342,7 +342,7 @@ export const BirthDeclarationForm = ({
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
-                Heure de naissance (facultative)
+                {uiText("Heure de naissance (facultative)")}
               </label>
               <input
                 type="time"
@@ -358,7 +358,7 @@ export const BirthDeclarationForm = ({
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-              2. Parenté & Filiation
+              {uiText("2. Parenté & Filiation")}
             </h2>
             <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600 cursor-pointer">
               <input
@@ -367,18 +367,18 @@ export const BirthDeclarationForm = ({
                 onChange={e => setIncludeHistoricalParents(e.target.checked)}
                 className="rounded"
               />
-              Inclure parents vendus / décédés
+              {uiText("Inclure parents vendus / décédés")}
             </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-gray-700">Mère *</label>
+              <label className="block text-xs font-bold text-gray-700">{uiText("Mère *")}</label>
               <input
                 type="text"
                 value={motherSearch}
                 onChange={e => setMotherSearch(e.target.value)}
-                placeholder="Rechercher par boucle ou matricule..."
+                placeholder={uiText("Rechercher par boucle ou matricule...")}
                 className="w-full border border-gray-200 bg-gray-50 rounded-lg px-2.5 py-1.5 text-xs"
               />
               <select
@@ -387,7 +387,7 @@ export const BirthDeclarationForm = ({
                 onChange={e => setIdMere(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
               >
-                <option value="">Sélectionner la mère</option>
+                <option value="">{uiText("Sélectionner la mère")}</option>
                 {meresList.map(a => {
                   const lotNom = animalLotMap.get(a.id);
                   return (
@@ -398,13 +398,13 @@ export const BirthDeclarationForm = ({
                     </option>
                   );
                 })}
-                <option value={UNKNOWN_MOTHER_VALUE}>Mère inconnue (cas exceptionnel)</option>
+                <option value={UNKNOWN_MOTHER_VALUE}>{uiText("Mère inconnue (cas exceptionnel)")}</option>
               </select>
 
               {selectedMother && (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-[11px] text-emerald-900 space-y-1">
                   <p className="font-bold">
-                    Brebis {getAnimalDisplayTag(selectedMother)} • Lot : {animalLotMap.get(selectedMother.id) || 'Réserve'}
+                    {uiText("Brebis")} {getAnimalDisplayTag(selectedMother)} {uiText("• Lot :")} {animalLotMap.get(selectedMother.id) || 'Réserve'}
                   </p>
                   {selectedMother.est_gestante && (
                     <label className="flex items-center gap-2 cursor-pointer pt-1">
@@ -415,7 +415,7 @@ export const BirthDeclarationForm = ({
                         className="w-4 h-4 text-[#2C5E43] rounded"
                       />
                       <span className="font-semibold text-pink-900">
-                        Clôturer le suivi de gestation (agnelage effectué)
+                        {uiText("Clôturer le suivi de gestation (agnelage effectué)")}
                       </span>
                     </label>
                   )}
@@ -424,12 +424,12 @@ export const BirthDeclarationForm = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-gray-700">Père</label>
+              <label className="block text-xs font-bold text-gray-700">{uiText("Père")}</label>
               <input
                 type="text"
                 value={fatherSearch}
                 onChange={e => setFatherSearch(e.target.value)}
-                placeholder="Rechercher bélier par boucle..."
+                placeholder={uiText("Rechercher bélier par boucle...")}
                 className="w-full border border-gray-200 bg-gray-50 rounded-lg px-2.5 py-1.5 text-xs"
               />
               <select
@@ -437,7 +437,7 @@ export const BirthDeclarationForm = ({
                 onChange={e => setIdPere(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-[#2C5E43]"
               >
-                <option value={UNKNOWN_FATHER_VALUE}>Père inconnu (code 0)</option>
+                <option value={UNKNOWN_FATHER_VALUE}>{uiText("Père inconnu (code 0)")}</option>
                 {peresList.map(a => (
                   <option key={a.id} value={a.id}>
                     {getAnimalDisplayTag(a)} ({a.race || 'N/C'})
@@ -450,22 +450,22 @@ export const BirthDeclarationForm = ({
           {bothParentsUnknown && (
             <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2">
               <p className="text-xs font-extrabold text-amber-900">
-                ⚠️ Procédure exceptionnelle : les deux parents sont inconnus
+                {uiText("⚠️ Procédure exceptionnelle : les deux parents sont inconnus")}
               </p>
               <select
                 value={origineEntree}
                 onChange={e => setOrigineEntree(e.target.value as any)}
                 className="w-full border border-amber-300 bg-white rounded-lg p-2 text-xs font-bold"
               >
-                <option value="naissance_exploitation">Naissance dans l'exploitation (confusion / sans identification)</option>
-                <option value="recueilli_origine_inconnue">Entrée d'un animal recueilli d'origine inconnue</option>
+                <option value="naissance_exploitation">{uiText("Naissance dans l'exploitation (confusion / sans identification)")}</option>
+                <option value="recueilli_origine_inconnue">{uiText("Entrée d'un animal recueilli d'origine inconnue")}</option>
               </select>
               <input
                 type="text"
                 required={bothParentsUnknown}
                 value={justificationInconnus}
                 onChange={e => setJustificationInconnus(e.target.value)}
-                placeholder="Justification obligatoire (ex: agneau retrouvé sans boucle, confusion de mise bas...)"
+                placeholder={uiText("Justification obligatoire (ex: agneau retrouvé sans boucle, confusion de mise bas...)")}
                 className="w-full border border-amber-300 bg-white rounded-lg p-2 text-xs"
               />
             </div>
@@ -475,7 +475,7 @@ export const BirthDeclarationForm = ({
         {/* 3. Taille de la portée & Fiches individuelles */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-4">
           <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-            3. Portée (Simple ou Multiple)
+            {uiText("3. Portée (Simple ou Multiple)")}
           </h2>
 
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-xs font-bold">
@@ -496,7 +496,7 @@ export const BirthDeclarationForm = ({
                     : 'bg-white text-slate-700 border-gray-200'
                 }`}
               >
-                {opt.label}
+                {isAr ? ['','مولود واحد','توأم','ثلاثة مواليد','أربعة مواليد','خمسة مواليد'][opt.n] : opt.label}
               </button>
             ))}
             <input
@@ -506,7 +506,7 @@ export const BirthDeclarationForm = ({
               value={litterCount}
               onChange={e => handleLitterCountChange(parseInt(e.target.value, 10) || 1)}
               className="border border-gray-300 rounded-lg p-2 text-center font-bold"
-              title="Autre nombre"
+              title={uiText("Autre nombre")}
             />
           </div>
 
@@ -515,7 +515,7 @@ export const BirthDeclarationForm = ({
               <div key={idx} className="border border-gray-200 bg-gray-50/70 rounded-xl p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-slate-800">
-                    Agneau #{idx + 1}
+                    {uiText("Agneau #")}{idx + 1}
                   </span>
                   <span className="text-xs font-mono font-extrabold bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-full">
                     {previewMatricules[idx]}
@@ -531,13 +531,13 @@ export const BirthDeclarationForm = ({
                       onChange={e => updateLamb(idx, { sexe: e.target.value as any })}
                       className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-bold"
                     >
-                      <option value="">Choisir...</option>
+                      <option value="">{uiText("Choisir...")}</option>
                       <option value="male">{uiText("Mâle")}</option>
                       <option value="femelle">{uiText("Femelle")}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1">État à la naissance *</label>
+                    <label className="block text-[10px] font-bold text-gray-500 mb-1">{uiText("État à la naissance *")}</label>
                     <select
                       value={lamb.etatNaissance}
                       onChange={e => updateLamb(idx, { etatNaissance: e.target.value as any })}
@@ -555,16 +555,16 @@ export const BirthDeclarationForm = ({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1">Type de poids</label>
+                    <label className="block text-[10px] font-bold text-gray-500 mb-1">{uiText("Type de poids")}</label>
                     <select
                       value={lamb.poidsType}
                       onChange={e => updateLamb(idx, { poidsType: e.target.value as any })}
                       className="w-full border border-gray-300 bg-white rounded-lg p-2 text-xs font-semibold"
                     >
-                      <option value="mesure_naissance">Mesuré à la naissance</option>
-                      <option value="estime_naissance">Estimé à la naissance</option>
-                      <option value="mesure_ulterieur">Mesuré ultérieurement</option>
-                      <option value="inconnu">Poids inconnu</option>
+                      <option value="mesure_naissance">{uiText("Mesuré à la naissance")}</option>
+                      <option value="estime_naissance">{uiText("Estimé à la naissance")}</option>
+                      <option value="mesure_ulterieur">{uiText("Mesuré ultérieurement")}</option>
+                      <option value="inconnu">{uiText("Poids inconnu")}</option>
                     </select>
                   </div>
                   <div>
@@ -600,25 +600,25 @@ export const BirthDeclarationForm = ({
         {/* 4. Déroulement, Colostrum & Gestes */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-3">
           <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-            4. Déroulement & Colostrum (facultatif)
+            {uiText("4. Déroulement & Colostrum (facultatif)")}
           </h2>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Déroulement</label>
+              <label className="block text-xs font-bold text-gray-700 mb-1">{uiText("Déroulement")}</label>
               <select
                 value={deroulement}
                 onChange={e => setDeroulement(e.target.value as any)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-bold bg-white"
               >
-                <option value="normale">Mise bas normale</option>
-                <option value="assistee">Assistée par l'éleveur</option>
-                <option value="dystocie">Difficile (dystocie)</option>
-                <option value="cesarienne">Césarienne</option>
+                <option value="normale">{uiText("Mise bas normale")}</option>
+                <option value="assistee">{uiText("Assistée par l'éleveur")}</option>
+                <option value="dystocie">{uiText("Difficile (dystocie)")}</option>
+                <option value="cesarienne">{uiText("Césarienne")}</option>
                 <option value="autre">{uiText("Autre")}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Score Brix (%)</label>
+              <label className="block text-xs font-bold text-gray-700 mb-1">{uiText("Score Brix (%)")}</label>
               <input
                 type="number"
                 step="0.5"
@@ -626,7 +626,7 @@ export const BirthDeclarationForm = ({
                 max="50"
                 value={brixValue}
                 onChange={e => setBrixValue(e.target.value)}
-                placeholder="Ex: 26"
+                placeholder={uiText("Ex: 26")}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-bold"
               />
             </div>
@@ -634,7 +634,7 @@ export const BirthDeclarationForm = ({
 
           {colostrumBrix && (
             <p className={`text-xs font-bold p-2 rounded-lg ${colostrumBrix.isAlert ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
-              Colostrum Brix {colostrumBrix.brix}% : {colostrumBrix.status}
+              {uiText("Colostrum Brix")} {colostrumBrix.brix}% : {colostrumBrix.status}
             </p>
           )}
 
@@ -645,19 +645,19 @@ export const BirthDeclarationForm = ({
               onChange={e => setInterventionVet(e.target.checked)}
               className="w-4 h-4 text-[#2C5E43] rounded"
             />
-            Intervention du vétérinaire lors de la mise bas
+            {uiText("Intervention du vétérinaire lors de la mise bas")}
           </label>
 
           <textarea
             rows={2}
             value={observationsGenerales}
             onChange={e => setObservationsGenerales(e.target.value)}
-            placeholder="Observations générales sur la mise bas..."
+            placeholder={uiText("Observations générales sur la mise bas...")}
             className="w-full border border-gray-300 rounded-lg p-2 text-xs"
           />
 
           <div className="pt-1 space-y-1.5">
-            <p className="text-[11px] font-bold text-gray-500 uppercase">Gestes d'urgence néonatale</p>
+            <p className="text-[11px] font-bold text-gray-500 uppercase">{uiText("Gestes d'urgence néonatale")}</p>
             {gestes.map((g, i) => (
               <label key={i} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
@@ -668,7 +668,7 @@ export const BirthDeclarationForm = ({
                   }
                   className="w-4 h-4 text-[#2C5E43] rounded"
                 />
-                <span>{g}</span>
+                <span>{isAr ? ['تنظيف مجرى التنفس (الأنف والفم).','تطهير الحبل السري (يود 7٪).','فحص حلمة الأم (إزالة السدادة الشمعية).','المساعدة على الرضاعة الأولى خلال أول ساعتين.'][i] || g : g}</span>
               </label>
             ))}
           </div>
@@ -680,8 +680,8 @@ export const BirthDeclarationForm = ({
           className="w-full bg-[#2C5E43] hover:bg-[#245035] disabled:bg-gray-300 text-white font-bold py-4 rounded-xl shadow-md transition-colors"
         >
           {isSubmitting
-            ? 'Enregistrement atomique en cours...'
-            : `Enregistrer la mise bas (${litterCount} agneau${litterCount > 1 ? 'x' : ''})`}
+            ? isAr ? 'جارٍ الحفظ…' : 'Enregistrement atomique en cours...'
+            : isAr ? `تسجيل الولادة (عدد المواليد ${litterCount})` : `Enregistrer la mise bas (${litterCount} agneau${litterCount > 1 ? 'x' : ''})`}
         </button>
       </form>
     </div>

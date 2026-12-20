@@ -133,7 +133,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
           <button
             onClick={onBack}
             className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors active:scale-95"
-            aria-label="Retour"
+            aria-label={uiText("Retour")}
           >
             <ArrowLeft
               className="w-5 h-5"
@@ -154,7 +154,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
 
       <div className="p-4 space-y-4 max-w-2xl mx-auto">
         {loading ? (
-          <p className="text-center text-sm text-slate-400 py-16">Chargement...</p>
+          <p className="text-center text-sm text-slate-400 py-16">{uiText("Chargement...")}</p>
         ) : animals.length === 0 ? (
           <div className="bg-white border border-slate-100 rounded-2xl p-8 text-center space-y-2 text-slate-400">
             <BarChart3 className="w-12 h-12 mx-auto opacity-30" />
@@ -181,21 +181,21 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   <p className="text-2xl font-black text-slate-800">{total}</p>
                 </div>
                 <div className="bg-blue-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-blue-500 uppercase">Mâles</p>
+                  <p className="text-[10px] font-bold text-blue-500 uppercase">{uiText("Mâles")}</p>
                   <p className="text-2xl font-black text-blue-700">{males}</p>
                 </div>
                 <div className="bg-pink-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-pink-500 uppercase">Femelles</p>
+                  <p className="text-[10px] font-bold text-pink-500 uppercase">{uiText("Femelles")}</p>
                   <p className="text-2xl font-black text-pink-700">{femelles}</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2.5 text-xs pt-1">
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
-                  <span className="text-slate-500">Achats</span>
+                  <span className="text-slate-500">{uiText("Achats")}</span>
                   <span className="font-bold text-slate-800">{achats}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
-                  <span className="text-slate-500">Naissances</span>
+                  <span className="text-slate-500">{uiText("Naissances")}</span>
                   <span className="font-bold text-slate-800">{naissances}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
@@ -203,7 +203,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   <span className="font-bold text-slate-800">{enStock}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
-                  <span className="text-slate-500">Lots actifs</span>
+                  <span className="text-slate-500">{uiText("Lots actifs")}</span>
                   <span className="font-bold text-slate-800">{lots.length}</span>
                 </div>
                 <div className="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
@@ -216,7 +216,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                 </div>
                 {deceasedCount > 0 && (
                   <div className="flex justify-between bg-slate-200/70 px-3 py-2 rounded-xl col-span-2">
-                    <span className="text-slate-600 font-semibold">Décédés (hors cheptel vivant)</span>
+                    <span className="text-slate-600 font-semibold">{uiText("Décédés (hors cheptel vivant)")}</span>
                     <span className="font-extrabold text-slate-800">{deceasedCount}</span>
                   </div>
                 )}
@@ -231,7 +231,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
               </h2>
               <div className="grid grid-cols-3 gap-2.5 text-center">
                 <div className="bg-emerald-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-emerald-600 uppercase">Sains</p>
+                  <p className="text-[10px] font-bold text-emerald-600 uppercase">{uiText("Sains")}</p>
                   <p className="text-2xl font-black text-emerald-700">{sains}</p>
                 </div>
                 <div className="bg-amber-50 rounded-xl p-3">
@@ -239,12 +239,12 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   <p className="text-2xl font-black text-amber-700">{enTraitement}</p>
                 </div>
                 <div className="bg-red-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-red-600 uppercase">Malades</p>
+                  <p className="text-[10px] font-bold text-red-600 uppercase">{uiText("Malades")}</p>
                   <p className="text-2xl font-black text-red-700">{malades}</p>
                 </div>
               </div>
               <p className="text-xs text-slate-500 text-center">
-                {healthRecords.length} intervention{healthRecords.length > 1 ? 's' : ''} vétérinaire{healthRecords.length > 1 ? 's' : ''} enregistrée{healthRecords.length > 1 ? 's' : ''}
+                {healthRecords.length} {uiText("intervention")}{!isAr && healthRecords.length > 1 ? 's' : ''} {uiText("vétérinaire")}{!isAr && healthRecords.length > 1 ? 's' : ''} {uiText("enregistrée")}{!isAr && healthRecords.length > 1 ? 's' : ''}
               </p>
             </section>
 
@@ -258,19 +258,19 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                 <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
                   <span className="text-slate-600 flex items-center gap-2">
                     <Scale className="w-4 h-4 text-slate-400" />
-                    Poids moyen initial
+                    {uiText("Poids moyen initial")}
                   </span>
                   <span className="font-extrabold text-slate-800">{avgWeight.toFixed(1)} {uiText("kg")}</span>
                 </div>
                 <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
-                  <span className="text-slate-600">Total achats enregistrés</span>
+                  <span className="text-slate-600">{uiText("Total achats enregistrés")}</span>
                   <span className="font-extrabold text-slate-800">
                     {totalPurchaseCost.toLocaleString('fr-FR')} {uiText("DZD")}
                   </span>
                 </div>
                 {totalVetCost > 0 && (
                   <div className="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl">
-                    <span className="text-slate-600">Dépenses vétérinaires</span>
+                    <span className="text-slate-600">{uiText("Dépenses vétérinaires")}</span>
                     <span className="font-extrabold text-slate-800">
                       {totalVetCost.toLocaleString('fr-FR')} {uiText("DZD")}
                     </span>
@@ -279,7 +279,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                 {avgDailyFeedCostPerAnimal !== null && (
                   <div className="flex justify-between items-center bg-emerald-50 border border-emerald-100 px-3.5 py-2.5 rounded-xl">
                     <span className="text-emerald-800 font-semibold">
-                      Coût concentré / animal / jour
+                      {uiText("Coût concentré / animal / jour")}
                     </span>
                     <span className="font-black text-emerald-700">
                       {avgDailyFeedCostPerAnimal.toFixed(2)} {uiText("DZD")}
@@ -304,25 +304,25 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
 
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Prolificité</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">{uiText("Prolificité")}</p>
                   <p className="text-lg font-black text-slate-800">
                     {reproKPIs.prolificite !== null ? `${reproKPIs.prolificite} agn./MB` : 'N/D'}
                   </p>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Mises bas multiples</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">{uiText("Mises bas multiples")}</p>
                   <p className="text-lg font-black text-slate-800">
                     {reproKPIs.tauxMultiplesPct !== null ? `${reproKPIs.tauxMultiplesPct} %` : 'N/D'}
                   </p>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Mortinatalité</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">{uiText("Mortinatalité")}</p>
                   <p className="text-lg font-black text-slate-800">
                     {reproKPIs.mortinatalitePct !== null ? `${reproKPIs.mortinatalitePct} %` : 'N/D'}
                   </p>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Mortalité avant sevrage</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">{uiText("Mortalité avant sevrage")}</p>
                   <p className="text-lg font-black text-slate-800">
                     {reproKPIs.mortaliteAvantSevragePct !== null
                       ? `${reproKPIs.mortaliteAvantSevragePct} %`
@@ -330,7 +330,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   </p>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Intervalle mises bas</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">{uiText("Intervalle mises bas")}</p>
                   <p className="text-lg font-black text-slate-800">
                     {reproKPIs.intervalleMoyenMisesBasJours !== null
                       ? `${reproKPIs.intervalleMoyenMisesBasJours} j`
@@ -338,7 +338,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   </p>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Pertes de gestation</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">{uiText("Pertes de gestation")}</p>
                   <p className="text-lg font-black text-slate-800">
                     {reproKPIs.tauxPertesGestationPct !== null
                       ? `${reproKPIs.tauxPertesGestationPct} %`
@@ -347,7 +347,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                 </div>
               </div>
               <p className="text-[10px] text-slate-400">
-                N/D = données insuffisantes (aucune division par zéro). Pertes confirmées (30 j) : {vigilance.confirmedCount} • Suspectées : {vigilance.suspectedCount}.
+                {uiText("N/D = données insuffisantes (aucune division par zéro). Pertes confirmées (30 j) :")} {vigilance.confirmedCount} {uiText("• Suspectées :")} {vigilance.suspectedCount}.
               </p>
             </section>
 
@@ -363,11 +363,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
                   className="bg-[#2C5E43] text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5"
                 >
                   <Download className="w-4 h-4" />
-                  Exporter sauvegarde
+                  {uiText("Exporter sauvegarde")}
                 </button>
                 <label className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer">
                   <Upload className="w-4 h-4" />
-                  Restaurer fichier
+                  {uiText("Restaurer fichier")}
                   <input type="file" accept="application/json,.json" onChange={handleRestoreFile} className="hidden" />
                 </label>
               </div>

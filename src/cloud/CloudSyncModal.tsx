@@ -1,3 +1,4 @@
+import { uiText } from '../utils/uiText';
 // src/cloud/CloudSyncModal.tsx
 import React, { useState, useEffect } from 'react';
 import { Cloud, CloudOff, RefreshCw, LogOut, X, CheckCircle2, AlertTriangle } from 'lucide-react';
@@ -100,7 +101,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
             ) : (
               <Cloud className="w-5 h-5 text-[#2C5E43]" />
             )}
-            Synchronisation Téléphone ↔ PC
+            {uiText("Synchronisation Téléphone ↔ PC")}
           </h3>
           <button
             type="button"
@@ -139,11 +140,11 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
                 </span>
               </div>
               <p className="text-xs opacity-85">
-                Compte connecté : <strong>{syncState.userEmail}</strong>
+                {uiText("Compte connecté :")} <strong>{syncState.userEmail}</strong>
               </p>
               {syncState.lastSyncAt && (
                 <p className="text-[11px] opacity-75">
-                  Dernière synchro :{' '}
+                  {uiText("Dernière synchro :")}{' '}
                   {new Date(syncState.lastSyncAt).toLocaleTimeString('fr-FR', {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -157,7 +158,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
             </div>
 
             <p className="text-xs text-slate-500">
-              Connectez-vous avec ce même compte sur votre téléphone (APK) et sur votre PC : tout ce que vous saisissez est partagé automatiquement.
+              {uiText("Connectez-vous avec ce même compte sur votre téléphone (APK) et sur votre PC : tout ce que vous saisissez est partagé automatiquement.")}
             </p>
 
             {formError && (
@@ -174,7 +175,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
                 className="w-full py-3 rounded-xl bg-[#2C5E43] text-white font-bold text-sm hover:bg-[#245035] flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
-                Synchroniser maintenant
+                {uiText("Synchroniser maintenant")}
               </button>
               <button
                 type="button"
@@ -183,14 +184,14 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
                 className="w-full py-3 rounded-xl bg-red-50 text-red-600 font-bold text-sm hover:bg-red-100 flex items-center justify-center gap-2"
               >
                 <LogOut className="w-4 h-4" />
-                Se déconnecter
+                {uiText("Se déconnecter")}
               </button>
             </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <p className="text-xs text-slate-600 leading-relaxed">
-              Créez un compte ferme (ou connectez-vous avec le même compte sur votre téléphone APK et votre PC) pour synchroniser automatiquement votre troupeau, vos lots, vos tâches et vos observations.
+              {uiText("Créez un compte ferme (ou connectez-vous avec le même compte sur votre téléphone APK et votre PC) pour synchroniser automatiquement votre troupeau, vos lots, vos tâches et vos observations.")}
             </p>
 
             <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
@@ -204,7 +205,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
                   mode === 'login' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-500'
                 }`}
               >
-                Se connecter
+                {uiText("Se connecter")}
               </button>
               <button
                 type="button"
@@ -216,7 +217,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
                   mode === 'register' ? 'bg-white text-[#2C5E43] shadow-sm' : 'text-slate-500'
                 }`}
               >
-                Créer le compte
+                {uiText("Créer le compte")}
               </button>
             </div>
 
@@ -229,20 +230,20 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ onClose }) => {
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Adresse e-mail de la ferme *
+                  {uiText("Adresse e-mail de la ferme *")}
                 </label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="Ex: ferme.ghano@gmail.com"
+                  placeholder={uiText("Ex: ferme.ghano@gmail.com")}
                   className="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:ring-2 focus:ring-[#2C5E43]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Mot de passe (6 caractères min.) *
+                  {uiText("Mot de passe (6 caractères min.) *")}
                 </label>
                 <input
                   type="password"
