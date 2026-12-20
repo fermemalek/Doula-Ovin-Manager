@@ -94,6 +94,8 @@ export interface Lot {
 }
 
 export interface Ingredient {
+  prix_inconnu?: boolean;
+  tarifs?: {date:string; prix:number|null}[];
   id?: number;
   nom: string;
   ufl_kg_ms: number;
@@ -106,6 +108,8 @@ export interface Ingredient {
 }
 
 export interface Formula {
+  statut_formule?: 'draft'|'test'|'validated'|'archived';
+  prix_incomplet?: boolean;
   id?: number;
   nom: string;
   ingredients_list: {
@@ -115,6 +119,7 @@ export interface Formula {
     ufl_kg_ms?: number;
     pdi_g_kg_ms?: number;
     prix_dzd_kg?: number;
+    prix_inconnu?: boolean;
     calcium_g_kg_ms?: number;
     phosphore_g_kg_ms?: number;
     mat_percent?: number;
@@ -380,7 +385,12 @@ export type AnatomicalZone =
   | 'peau_laine'
   | 'general_neonatal';
 
+export interface FieldPhoto {
+  image: string; source: string; fr: string; ar: string; zone: string; stage: string; date: string;
+}
 export interface VetDiseaseRecord {
+  atlas?: FieldPhoto[];
+  seuil_animaux?: number;
   id: string; // Identifiant stable (ex: "DIS-ENTEROTOXEMIE")
   nom_fr: string;
   nom_ar: string;
@@ -411,6 +421,8 @@ export interface VetDiseaseRecord {
 }
 
 export interface VetProductRecord {
+  notices?: FieldPhoto[];
+  lots_pharmacie?: {numero:string; peremption:string}[];
   id: string; // Identifiant stable (ex: "PROD-COGLAVAX")
   nom_commercial: string;
   categorie: 'vaccin' | 'antibiotique' | 'antiparasitaire' | 'anti_inflammatoire' | 'vitamine_mineral' | 'antiseptique' | 'autre';

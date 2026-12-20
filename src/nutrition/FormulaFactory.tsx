@@ -1,8 +1,11 @@
+import {scaleMix} from './scale';
+import {useLanguage} from '../context/LanguageContext';
 // src/nutrition/FormulaFactory.tsx
 import { useState, useEffect, useMemo } from 'react';
 import { db, type Ingredient, type Formula } from '../db';
 
 interface LigneFormule {
+  prix_inconnu?: boolean;
   tempId: number;
   ingredient_id: number;
   quantite_kg: number;
@@ -17,6 +20,11 @@ interface LigneFormule {
 }
 
 export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void }) => {
+  const ar=useLanguage().language==='ar';
+  const states=ar?{draft:'مسودة',test:'قيد التجربة',validated:'معتمدة',archived:'مؤرشفة'}:{draft:'Brouillon',test:'En essai',validated:'Validée',archived:'Archivée'};
+  const [state,setState]=useState<keyof typeof states>('draft');
+  const [goal,setGoal]=useState('');
+  const [archives,setArchives]=useState(false);
   const [formulas, setFormulas] = useState<Formula[]>([]);
   const [ingredientsLib, setIngredientsLib] = useState<Ingredient[]>([]);
   const [isCreating, setIsCreating] = useState(false);
@@ -26,6 +34,8 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
   const [selectedFormulaId, setSelectedFormulaId] = useState<number | null>(null);
 
   const handleEditFormula = (formula: Formula) => {
+    setGoal('');
+    setState(formula.statut_formule||'draft');
     setSelectedFormulaId(formula.id || null);
     setNomFormule(formula.nom);
     const loadedLignes: LigneFormule[] = formula.ingredients_list.map((item, idx) => {
@@ -37,6 +47,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
         nom: item.nom || ing?.nom || 'Inconnu',
         ufl_kg_ms: item.ufl_kg_ms !== undefined ? item.ufl_kg_ms : (ing?.ufl_kg_ms || 0),
         pdi_g_kg_ms: item.pdi_g_kg_ms !== undefined ? item.pdi_g_kg_ms : (ing?.pdi_g_kg_ms || 0),
+        prix_inconnu: item.prix_inconnu ?? (item.prix_dzd_kg===undefined ? ing?.prix_inconnu : false),
         prix_dzd_kg: item.prix_dzd_kg !== undefined ? item.prix_dzd_kg : (ing?.prix_dzd_kg || 0),
         calcium_g_kg_ms: item.calcium_g_kg_ms !== undefined ? item.calcium_g_kg_ms : (ing?.calcium_g_kg_ms || 0),
         phosphore_g_kg_ms: item.phosphore_g_kg_ms !== undefined ? item.phosphore_g_kg_ms : (ing?.phosphore_g_kg_ms || 0),
@@ -184,6 +195,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
       nom: ing.nom,
       ufl_kg_ms: ing.ufl_kg_ms,
       pdi_g_kg_ms: ing.pdi_g_kg_ms,
+      prix_inconnu: ing.prix_inconnu,
       prix_dzd_kg: ing.prix_dzd_kg,
       calcium_g_kg_ms: ing.calcium_g_kg_ms,
       phosphore_g_kg_ms: ing.phosphore_g_kg_ms,
@@ -255,10 +267,14 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
     };
   }, [lignes]);
 
+  const incomplete=lignes.some(l=>l.prix_inconnu&&l.quantite_kg>0);
   const handleSaveFormula = async () => {
     if (!nomFormule || lignes.length === 0 || calculs.totalPoids === 0) return alert("Nommez la formule et ajoutez des ingrédients avec un poids > 0");
     
+    if(lignes.some(l=>l.quantite_kg<0||l.prix_dzd_kg<0))return alert('Valeur négative · قيمة سالبة');
     const formulaData = {
+      statut_formule:state,
+      prix_incomplet:incomplete,
       nom: nomFormule,
       ingredients_list: lignes.map(l => ({ 
         ingredient_id: l.ingredient_id, 
@@ -266,6 +282,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
         nom: l.nom,
         ufl_kg_ms: l.ufl_kg_ms,
         pdi_g_kg_ms: l.pdi_g_kg_ms,
+        prix_inconnu:l.prix_inconnu,
         prix_dzd_kg: l.prix_dzd_kg,
         calcium_g_kg_ms: l.calcium_g_kg_ms,
         phosphore_g_kg_ms: l.phosphore_g_kg_ms,
@@ -297,6 +314,8 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
 
   const resetForm = () => {
     setIsCreating(false);
+    setGoal('');
+    setState('draft');
     setSelectedFormulaId(null);
     setNomFormule('');
     setLignes([]);
@@ -330,12 +349,14 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
 
       {/* LISTE DES FORMULES EXISTANTES */}
       <div className="p-4 space-y-3">
-        {formulas.map(f => (
+        <label className="text-sm"><input type="checkbox" checked={archives} onChange={e=>setArchives(e.target.checked)}/> {ar?'إظهار الأرشيف':'Afficher les archives'} ({formulas.filter(x=>x.statut_formule==='archived').length})</label>
+        {formulas.filter(f=>archives||f.statut_formule!=='archived').map(f => (
           <div key={f.id} onClick={() => handleEditFormula(f)} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 cursor-pointer active:bg-gray-50 hover:border-gray-200 transition-all space-y-3">
             <div className="flex justify-between items-start">
               <div>
                 <h3 className="font-extrabold text-lg text-slate-800">{f.nom}</h3>
-                <p className="text-xs text-gray-500">Mélange de concentré • {f.total_poids_kg} kg • {f.cout_dzd_kg} DZD/kg</p>
+                <span className="text-xs font-bold text-emerald-800">{f.statut_formule?states[f.statut_formule]:(ar?'غير مصنفة':'Non classée')}</span>
+                <p className="text-xs text-gray-500">Mélange de concentré • {f.total_poids_kg} kg • {f.prix_incomplet?'—':f.cout_dzd_kg} DZD/kg</p>
               </div>
               <button onClick={(e) => { e.stopPropagation(); handleDeleteFormula(f.id!); }} className="text-red-500 hover:text-red-700 p-1">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -424,8 +445,8 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                             <span className="text-[8px] text-gray-400 block font-normal">({amidon}%)</span>
                           </td>
                           <td className="px-2 py-1 text-right font-medium">
-                            <span className="text-slate-800">{totalCout.toFixed(0)}</span>
-                            <span className="text-[8px] text-gray-400 block font-normal">({prix})</span>
+                            <span className="text-slate-800">{ing.prix_inconnu?'—':totalCout.toFixed(0)}</span>
+                            <span className="text-[8px] text-gray-400 block font-normal">({ing.prix_inconnu?'—':prix})</span>
                           </td>
                         </tr>
                       );
@@ -444,7 +465,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                           <td className="px-2 py-1 text-center font-black">{totalPSum.toFixed(1)}</td>
                           <td className="px-2 py-1 text-center font-black">{totalMatSum.toFixed(2)} kg</td>
                           <td className="px-2 py-1 text-center font-black">{totalAmidonSum.toFixed(2)} kg</td>
-                          <td className="px-2 py-1 text-right font-black">{totalCoutSum.toFixed(0)} DZD</td>
+                          <td className="px-2 py-1 text-right font-black">{f.prix_incomplet?'—':totalCoutSum.toFixed(0)} DZD</td>
                         </tr>
                         {/* LIGNE DES MOYENNES (TAUX GLOBAL / KG DE RATION) */}
                         <tr className="bg-gray-50 font-bold text-gray-700 border-t border-gray-200">
@@ -456,7 +477,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{(f.phosphore_final || 0).toFixed(2)}</td>
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{(f.mat_final || 0).toFixed(1)}%</td>
                           <td className="px-2 py-1.5 text-center font-black text-slate-800">{(f.amidon_final || 0).toFixed(1)}%</td>
-                          <td className="px-2 py-1.5 text-right font-black text-[#2C5E43]">{f.cout_dzd_kg} DZD/kg</td>
+                          <td className="px-2 py-1.5 text-right font-black text-[#2C5E43]">{f.prix_incomplet?'—':f.cout_dzd_kg} DZD/kg</td>
                         </tr>
                       </>
                     );
@@ -482,6 +503,26 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
               <input type="text" value={nomFormule} onChange={e => setNomFormule(e.target.value)} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="Ex: Concentré Finition Agneaux" />
             </div>
 
+            <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm space-y-2">
+              <select className="p-2 rounded w-full" value={state} onChange={e=>setState(e.target.value as keyof typeof states)}>
+                {Object.entries(states).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+              </select>
+              <div className="flex gap-2">
+                <input className="min-w-0 flex-1 rounded p-2" type="number" min="0" step="any" placeholder={ar?'الوزن المطلوب (كغ)':'Poids visé (kg)'} value={goal} onChange={e=>setGoal(e.target.value)}/>
+                <button className="text-white bg-emerald-800 p-2 rounded" onClick={()=>{
+                  try{setLignes(scaleMix(lignes,Number(goal)))}catch(e){alert(String(e))}
+                }}>{ar?'تعديل الكميات':'Redimensionner'}</button>
+              </div>
+              <button className="underline" onClick={async()=>{
+                const lib=await db.ingredients.toArray();
+                setLignes(prev=>prev.map(l=>{
+                  const ing=lib.find(i=>i.id===l.ingredient_id);
+                  return ing?{...l,prix_dzd_kg:ing.prix_dzd_kg,prix_inconnu:ing.prix_inconnu}:l;
+                }));
+              }}>{ar?'تطبيق أسعار المكتبة':'Appliquer les tarifs de la bibliothèque'}</button>
+              {incomplete&&<p>{ar?'السعر غير مكتمل':'Coût incomplet'}</p>}
+              {selectedFormulaId&&<button className="block underline" onClick={()=>{setSelectedFormulaId(null);setState('draft');setNomFormule(nomFormule+' (2)')}}>{ar?'متابعة العمل على نسخة':'Continuer sur une copie'}</button>}
+            </div>
             {/* SÉLECTEUR D'INGRÉDIENTS */}
             <div className="bg-white p-4 rounded-xl shadow-sm mb-4 flex gap-2">
               <select value={selectedIngredientToAdd || ''} onChange={e => setSelectedIngredientToAdd(Number(e.target.value))} className="flex-1 border border-gray-300 rounded-lg p-3 bg-white outline-none">
@@ -519,11 +560,11 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                           </div>
                           <div className="col-span-4 text-center">
                             <label className="block text-[10px] text-gray-500 font-bold mb-0.5">Prix (DZD/kg)</label>
-                            <input type="number" step="1" value={l.prix_dzd_kg || ''} onChange={e => updateLigneField(l.tempId, 'prix_dzd_kg', parseFloat(e.target.value) || 0)} className="w-full border border-gray-300 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43] text-sm text-center bg-white" placeholder="DZD" />
+                            <input type="number" step="any" min="0" value={l.prix_inconnu?'':l.prix_dzd_kg} onChange={e=>setLignes(lignes.map(x=>x===l?{...x,prix_inconnu:e.target.value==='',prix_dzd_kg:Number(e.target.value)}:x))} className="w-full border border-gray-300 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-[#2C5E43] text-sm text-center bg-white" placeholder="DZD" />
                           </div>
                           <div className="col-span-3 text-right">
                             <span className="block text-[10px] text-gray-500 font-bold mb-0.5">Total (DZD)</span>
-                            <span className="text-sm font-black text-[#2C5E43]">{coutTotal.toFixed(2)} DZD</span>
+                            <span className="text-sm font-black text-[#2C5E43]">{l.prix_inconnu?'—':coutTotal.toFixed(2)} DZD</span>
                           </div>
                         </div>
 
@@ -571,7 +612,7 @@ export const FormulaFactory = ({ onNavigate }: { onNavigate: (view: any) => void
                   </div>
                   <div className="bg-white/10 rounded-lg p-2">
                     <p className="text-xs text-green-200">Coût / kg</p>
-                    <p className="text-xl font-black">{calculs.cout_dzd_kg} <span className="text-xs font-normal">DZD</span></p>
+                    <p className="text-xl font-black">{incomplete?'—':calculs.cout_dzd_kg} <span className="text-xs font-normal">DZD</span></p>
                   </div>
                 </div>
                 <div className="border-t border-white/20 pt-3 grid grid-cols-2 gap-3 text-center">

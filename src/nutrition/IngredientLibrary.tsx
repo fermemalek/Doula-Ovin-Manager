@@ -48,7 +48,7 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
   };
 
   const openAdd = () => {
-    setSelected(null);
+    setSelected({nom:'',prix_inconnu:true,prix_dzd_kg:0,ufl_kg_ms:0,pdi_g_kg_ms:0,calcium_g_kg_ms:0,phosphore_g_kg_ms:0,mat_percent:0,amidon_percent:0});
     setForm({ 
       nom: '', 
       ufl_kg_ms: '', 
@@ -68,7 +68,7 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
       nom: ing.nom, 
       ufl_kg_ms: ing.ufl_kg_ms.toString(), 
       pdi_g_kg_ms: ing.pdi_g_kg_ms.toString(), 
-      prix_dzd_kg: ing.prix_dzd_kg.toString(),
+      prix_dzd_kg: ing.prix_inconnu ? '' : String(ing.prix_dzd_kg ?? ''),
       calcium_g_kg_ms: (ing.calcium_g_kg_ms || 0).toString(),
       phosphore_g_kg_ms: (ing.phosphore_g_kg_ms || 0).toString(),
       mat_percent: (ing.mat_percent || 0).toString(),
@@ -79,7 +79,11 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
 
   const handleSave = async () => {
     if (!form.nom) return alert("Le nom est obligatoire");
-    const data = { 
+    const price=form.prix_dzd_kg===''?null:Number(form.prix_dzd_kg);
+    if(price!==null&&(!Number.isFinite(price)||price<0))return alert('Prix invalide · سعر غير صالح');
+    const entry={date:new Date().toISOString(),prix:price};
+    const data = {
+      prix_inconnu:price===null,
       nom: form.nom, 
       ufl_kg_ms: parseFloat(form.ufl_kg_ms) || 0, 
       pdi_g_kg_ms: parseFloat(form.pdi_g_kg_ms) || 0, 
@@ -90,9 +94,17 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
       amidon_percent: parseFloat(form.amidon_percent) || 0
     };
     if (isEditing && selected?.id) {
-      await db.ingredients.update(selected.id, data);
+      const saved=await db.transaction('rw',db.ingredients,async()=>{
+        const current=await db.ingredients.get(selected.id!);
+        if(!current||JSON.stringify(current)!==JSON.stringify(selected))throw Error('Actualiser · تحديث');
+        const old=current.prix_inconnu?null:current.prix_dzd_kg;
+        const tarifs=current.tarifs||[{date:'',prix:old}];
+        await db.ingredients.update(selected.id!,{...data,tarifs:old===price?tarifs:[...tarifs,entry]});
+        return true;
+      }).catch(e=>{alert(String(e));return false});
+      if(!saved)return;
     } else {
-      await db.ingredients.add(data);
+      await db.ingredients.add({...data,tarifs:[entry]});
     }
     setSelected(null);
     load();
@@ -139,7 +151,8 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
                 <span><b>{ing.pdi_g_kg_ms}</b> g PDI</span>
               </div>
             </div>
-            {ing.prix_dzd_kg > 0 && (
+            {ing.prix_inconnu && <span>— DZD</span>}
+            {!ing.prix_inconnu && (
               <span className="text-sm font-black text-[#2C5E43] bg-green-50 px-2 py-1 rounded">{ing.prix_dzd_kg} DZD</span>
             )}
           </div>
@@ -150,7 +163,7 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
       {selected !== null && (
         <div className="absolute inset-0 z-50 flex flex-col justify-end">
           <div className="absolute inset-0 bg-black/40" onClick={() => setSelected(null)}></div>
-          <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl">
+          <div className="relative max-h-[92vh] overflow-y-auto bg-white rounded-t-3xl p-6 shadow-2xl">
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
             <h2 className="text-lg font-extrabold text-gray-800 text-center mb-6">{isEditing ? `Modifier : ${selected.nom}` : 'Nouvel Ingrédient'}</h2>
             
@@ -166,33 +179,35 @@ export const IngredientLibrary = ({ onNavigate }: { onNavigate: (view: any) => v
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">PDI (g) / kg MS</label>
-                  <input type="number" step="1" value={form.pdi_g_kg_ms} onChange={e => setForm({...form, pdi_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="0" />
+                  <input type="number" step="1" value={form.pdi_g_kg_ms} onChange={e => setForm({...form, pdi_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Calcium (Ca)</label>
-                  <input type="number" step="0.1" value={form.calcium_g_kg_ms} onChange={e => setForm({...form, calcium_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="0" />
+                  <input type="number" step="0.1" value={form.calcium_g_kg_ms} onChange={e => setForm({...form, calcium_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Phosphore (P)</label>
-                  <input type="number" step="0.1" value={form.phosphore_g_kg_ms} onChange={e => setForm({...form, phosphore_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="0" />
+                  <input type="number" step="0.1" value={form.phosphore_g_kg_ms} onChange={e => setForm({...form, phosphore_g_kg_ms: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">MAT (%)</label>
-                  <input type="number" step="0.1" value={form.mat_percent} onChange={e => setForm({...form, mat_percent: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="0" />
+                  <input type="number" step="0.1" value={form.mat_percent} onChange={e => setForm({...form, mat_percent: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Amidon (%)</label>
-                  <input type="number" step="0.1" value={form.amidon_percent} onChange={e => setForm({...form, amidon_percent: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="0" />
+                  <input type="number" step="0.1" value={form.amidon_percent} onChange={e => setForm({...form, amidon_percent: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
                 </div>
               </div>
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-1">Prix d'achat (DZD / kg)</label>
-                <input type="number" step="1" value={form.prix_dzd_kg} onChange={e => setForm({...form, prix_dzd_kg: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="0" />
-                <p className="text-[10px] text-gray-400 mt-1">Laisser à 0 si non pertinent (ex: additifs)</p>
+                <span className="block text-xs">Vide = inconnu · 0 = gratuit<br/>فارغ = غير معروف · 0 = مجاني</span>
+                <details className="text-xs"><summary>Historique · سجل الأسعار</summary>{selected.tarifs?.slice().reverse().map((h,i)=><p key={i}>{h.date?new Date(h.date).toLocaleString():'Ancien tarif'} · {h.prix??'—'} DZD/kg</p>)}</details>
+                <input type="number" min="0" step="any" value={form.prix_dzd_kg} onChange={e => setForm({...form, prix_dzd_kg: e.target.value})} className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#2C5E43]" placeholder="—" />
+                <p className="text-[10px] text-gray-400 mt-1"></p>
               </div>
             </div>
 

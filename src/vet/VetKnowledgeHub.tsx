@@ -1,3 +1,4 @@
+import {Atlas,Pharmacy} from './FieldTools';
 import { useLanguage } from '../context/LanguageContext';
 // src/vet/VetKnowledgeHub.tsx
 import React, { useState, useEffect, useMemo } from 'react';
@@ -242,7 +243,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
 
     return (
       <div className="space-y-4">
-        {/* Couverture & lacunes */}
+        <Atlas items={diseases} cases={cases} reload={loadAll}/>
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
           <div className="flex justify-between items-center">
             <h2 className="text-xs font-extrabold uppercase text-slate-700">
@@ -455,6 +456,16 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
 
     return (
       <div className="space-y-4 text-xs">
+        <details className="bg-white rounded-xl p-3">
+          <summary className="cursor-pointer font-bold">{isAr?'أسئلة لتوثيق الملاحظات':'Questions pour préciser les observations'}</summary>
+          {(isAr?['متى ظهرت العلامات؟','أين تقع بالضبط؟','كيف تطورت؟','هل تغير الأكل أو الحركة؟']:['Depuis quand les signes sont-ils visibles ?','Où exactement ?','Comment ont-ils évolué ?','Appétit ou déplacements modifiés ?']).map(q=>
+            <button key={q} className="block py-2 text-emerald-800" onClick={()=>setCaseObs(v=>v.includes(q)?v:v+(v?'\n':'')+q+' ')}>+ {q}</button>)}
+          {presentSignsInput.trim() && <button className="text-emerald-800 block py-2" onClick={()=>{
+            const question=(isAr?'كم حيوانًا ظهرت عليه هذه العلامات؟ ':'Combien d’animaux présentent ces signes ? ')+presentSignsInput.trim();
+            setCaseObs(v=>v.includes(question)?v:v+(v?'\n':'')+question+' ');
+          }}>+ {isAr?'كم حيوانًا ظهرت عليه هذه العلامات؟':'Combien d’animaux présentent ces signes ?'}</button>}
+          <textarea className="w-full border rounded p-2" value={caseObs} onChange={e=>setCaseObs(e.target.value)}/>
+        </details>
         {/* Carte anatomique interactive + Symptômes */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <h2 className="font-extrabold uppercase text-slate-700">
@@ -745,6 +756,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
 
     return (
       <div className="space-y-4 text-xs">
+        <Pharmacy items={products.filter(x=>!x.archive)} reload={loadAll}/>
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <div className="flex justify-between items-center">
             <h2 className="font-extrabold uppercase text-slate-700">
@@ -802,7 +814,7 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 onClick={async () => {
                   if (!prodName.trim() || !prodSub.trim()) return alert('Nom commercial et substance obligatoires.');
                   await saveVetProductAtomic({
-                    ...(editingProduct || {
+                    ...(editingProduct ? await db.vet_products.get(editingProduct.id) || editingProduct : {
                       id: `PROD-${Date.now().toString(36).toUpperCase()}`,
                       indications: [],
                       maladie_ids: [],

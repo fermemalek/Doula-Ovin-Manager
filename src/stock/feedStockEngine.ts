@@ -451,6 +451,7 @@ export interface FeedAutonomyEstimate {
   joursAutonomie?: number;
   seuilJours: number;
   seuilQuantite?: number;
+  niveau?: 'critique'|'alerte'|'anticipation';
   alerteRupture: boolean;
   dateRupturePrevue?: string;
   message: string;
@@ -544,8 +545,10 @@ export const computeFeedAutonomy = (params: {
     seuilJours,
     seuilQuantite,
     alerteRupture,
+    niveau: joursAutonomie <= 3 ? 'critique' : alerteRupture ? 'alerte' : joursAutonomie <= 15 ? 'anticipation' : undefined,
     dateRupturePrevue,
-    message: alerteRupture
+    message: joursAutonomie <= 3 ? `Stock critique · مخزون حرج · ${product.nom} · ${joursAutonomie} j` :
+      !alerteRupture && joursAutonomie <= 15 ? `Prévoir le réapprovisionnement · تذكير بالتموين · ${product.nom} · ${joursAutonomie} j` : alerteRupture
       ? `Alerte rupture stock « ${product.nom} » : ${soldeActuel} ${product.unite_base} restant(s) (seuil ${seuilJours} j = ${seuilQuantite} ${product.unite_base} à ${consoJour} ${product.unite_base}/j).`
       : `Autonomie estimée : ${joursAutonomie} jour(s) (${soldeActuel} ${product.unite_base} à ${consoJour} ${product.unite_base}/j).`
   };

@@ -33,8 +33,9 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
           setFormuleId(l.formula_id);
         }
       }
-      const f = await db.formulas.toArray();
+      const f = (await db.formulas.toArray()).filter(item=>item.statut_formule!=='archived');
       setFormulas(f);
+      if(l?.formula_id&&!f.some(x=>x.id===l.formula_id))setFormuleId(null);
       if (f.length > 0 && !l?.formula_id) {
         setFormuleId(f[0].id || null); // Pré-sélectionner la première formule
       }
@@ -78,7 +79,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
       nom_formule: formuleChoisie.nom,
       nom_fourrage: calculs.nomFourrage,
       effectif_N: lot.effectif_N,
-      cout_journalier_lot: calculs.coutTotalLot,
+      cout_journalier_lot: formuleChoisie.prix_incomplet?undefined:calculs.coutTotalLot,
       ordre_aliments: ordreAliments,
       dependance_active: dependanceActive,
       notification_sonore: notificationSonore
@@ -191,6 +192,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-1">{t('solver_formula_label')}</label>
             <select value={formuleId || ''} onChange={e => handleFormuleChange(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg p-3 bg-white outline-none">
+              <option value="" disabled>{language==="ar"?"اختر تركيبة":"Choisir une formule"}</option>
               {formulas.map(f => <option key={f.id} value={f.id}>{f.nom} ({f.ufl_final} UFL)</option>)}
             </select>
           </div>
@@ -310,7 +312,7 @@ export const LotRationSolver: React.FC<Props> = ({ lotId, onBack }) => {
               </div>
               <div>
                 <p className="text-[10px] text-green-200">{t('solver_lot_cost')}</p>
-                <p className="text-xl font-black">{calculs.coutTotalLot} <span className="text-sm font-normal">DZD</span></p>
+                <p className="text-xl font-black">{formuleChoisie?.prix_incomplet?'—':calculs.coutTotalLot} <span className="text-sm font-normal">DZD</span></p>
               </div>
             </div>
 

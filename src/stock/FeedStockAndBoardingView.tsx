@@ -521,7 +521,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     <div
                       key={p.id}
                       className={`bg-white rounded-2xl p-3 border shadow-sm ${
-                        auto.alerteRupture ? 'border-rose-400 bg-rose-50/40' : 'border-gray-200'
+                        auto.niveau==='critique' ? 'border-red-600 bg-red-100' : auto.alerteRupture ? 'border-rose-400 bg-rose-50/40' : auto.niveau==='anticipation' ? 'border-amber-400 bg-amber-50' : 'border-gray-200'
                       }`}
                     >
                       <div className="flex justify-between items-start gap-2">

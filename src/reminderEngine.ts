@@ -383,8 +383,8 @@ export async function readReminders() {
         batches: allFeedBatches,
         movements: allFeedMovements
       });
-      if (!autonomy.alerteRupture) continue;
-      const stockReminderId = `stock-low-${product.id}`;
+      if (!autonomy.alerteRupture && !autonomy.niveau) continue;
+      const stockReminderId = `stock-low-${product.id}-${autonomy.niveau}`;
       if (overrideMap.get(stockReminderId)?.deleted) continue;
       const dueIso = autonomy.dateRupturePrevue
         ? new Date(`${autonomy.dateRupturePrevue}T08:00:00`).toISOString()
@@ -395,7 +395,7 @@ export async function readReminders() {
         type: 'STOCK',
         title: autonomy.message,
         dueDate: dueIso,
-        status: autonomy.soldeActuel <= 0 ? 'overdue' : 'urgent',
+        status: autonomy.soldeActuel <= 0 ? 'overdue' : autonomy.niveau === 'anticipation' ? 'waiting' : 'urgent',
         joursRestants: autonomy.joursAutonomie ?? 0
       });
     }
