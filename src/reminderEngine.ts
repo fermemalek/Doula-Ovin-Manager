@@ -20,6 +20,7 @@ export interface Reminder {
   feedTaskKey?: string;
   feedPlanId?: number;
   feedDetailTotal?: string;
+  feedRecipientIds?: string[];
   feedDetailParAnimal?: string;
   blockedByStep1?: boolean;
   silent?: boolean;
@@ -240,6 +241,7 @@ export async function readReminders() {
             feedTaskKey: inst.taskKey,
             feedPlanId: inst.planId,
             feedDetailTotal: inst.detailTotal,
+            feedRecipientIds: inst.recipientIds,
             feedDetailParAnimal: inst.detailParAnimal,
             blockedByStep1: inst.blockedByStep1,
             silent: !inst.notificationSonore

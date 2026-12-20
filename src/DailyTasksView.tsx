@@ -172,7 +172,7 @@ export const DailyTasksView = () => {
         alert("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
         return;
       }
-      await completeFeedingTaskAtomic(
+      const saved = await completeFeedingTaskAtomic(
         inst.taskKey,
         inst.planId,
         `${inst.feedType === 'fourrage' ? 'Fourrage' : 'Concentré'} (${inst.lotNom}) : ${inst.detailTotal}`,
@@ -180,8 +180,11 @@ export const DailyTasksView = () => {
         inst.blockedByStep1,
         inst.detailTotal,
         inst.detailParAnimal,
-        isAr
+        isAr,
+        inst.recipientIds
       );
+      if (!saved) alert(isAr ? 'لم يتم تسجيل الوجبة. راجع الحيوانات والتوقيت بعد التحديث.' :
+        'Repas non enregistré. Vérifiez les animaux et l’horaire après actualisation du planning.');
     } else {
       const task = item.data;
       if (!task.id) return;
@@ -498,6 +501,7 @@ export const DailyTasksView = () => {
                               Total lot : {inst.detailTotal}
                             </p>
                             <p className="text-xs text-slate-500">({inst.detailParAnimal})</p>
+                            {inst.recipientIds && <p className="text-xs break-words">{isAr ? 'الحيوانات' : 'Animaux'} · {inst.recipientIds.join(' · ')}</p>}
 
                             {inst.blockedByStep1 && (
                               <p className="text-[11px] font-semibold text-slate-600 bg-slate-100 rounded-lg px-2 py-1 mt-1">
@@ -776,6 +780,9 @@ export const DailyTasksView = () => {
                       </span>
                     </div>
                     <p className="text-sm font-bold text-slate-800">{log.titre}</p>
+                    {log.source === 'feeding' && log.statut === 'fait' && <p className="text-xs break-words">
+                      {log.animal_ids_snapshot?.join(' · ') || (isAr ? 'قائمة غير مسجلة' : 'Liste des animaux non enregistrée')}
+                    </p>}
                     {log.note_probleme && (
                       <p className="text-xs text-red-700 bg-red-50 rounded-lg px-2.5 py-1.5">
                         {log.note_probleme}

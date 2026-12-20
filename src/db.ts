@@ -197,6 +197,7 @@ export interface TaskLog {
   nouvelle_date?: string;
   note_probleme?: string;
   responsable?: string;
+  animal_ids_snapshot?: string[];
   detail_total_snapshot?: string;
   detail_par_animal_snapshot?: string;
 }

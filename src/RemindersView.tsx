@@ -143,7 +143,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
         setModalError("Confirmez d'abord le 1ᵉʳ aliment avant de valider le 2ᵉ.");
         return;
       }
-      await completeFeedingTaskAtomic(
+      const saved = await completeFeedingTaskAtomic(
         selectedReminder.feedTaskKey,
         selectedReminder.feedPlanId,
         selectedReminder.title,
@@ -151,8 +151,10 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
         false,
         selectedReminder.feedDetailTotal,
         selectedReminder.feedDetailParAnimal,
-        false
+        false,
+        selectedReminder.feedRecipientIds
       );
+      if (!saved) alert('Repas non enregistré. Vérifiez les animaux et l’horaire après actualisation des rappels.');
       setSelectedReminder(null);
       await generateReminders();
       return;
@@ -347,6 +349,7 @@ export const RemindersView = ({ onOpenGrowthForAnimal, onOpenBirthForMother, onO
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
 
             <h2 className="text-lg font-extrabold text-gray-800 text-center mb-1">{selectedReminder.title}</h2>
+            {selectedReminder.feedRecipientIds && <p className="text-xs text-center break-words">Animaux · {selectedReminder.feedRecipientIds.join(' · ')}</p>}
             <p className="text-center text-sm text-gray-500 mb-4">
               Type : {selectedReminder.type === 'VET' ? 'Rappel Vétérinaire' : selectedReminder.type}
             </p>

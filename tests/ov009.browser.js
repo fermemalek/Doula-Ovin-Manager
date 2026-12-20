@@ -24,7 +24,7 @@ for(const type of ['reproduction','engraissement']){
  const {vetCase:v}=await declare({titre:a,dateDebut:date,cibleType:'lots',selectedLotIds:[l],excludedAnimalIds:[b],quarantaine:true})
  const current=await tasks()
  check(current[0].effectif===1 && current[0].detailTotal.startsWith('2.0') && current[1].effectif===1,'ration réduite')
- check(!await complete(old.taskKey,plan.id,'test',old.scheduledAt.toISOString(),false,old.detailTotal,old.detailParAnimal),'repas obsolète')
+ check(!await complete(old.taskKey,plan.id,'test',old.scheduledAt.toISOString(),false,old.detailTotal,old.detailParAnimal,false,old.recipientIds),'repas obsolète')
  const meal={productId:'QA',dateMouvement:date,quantite:0.8,beneficiaireAnimalIds:[a]}
  await reject(()=>feed({...meal,lotId:l}),'sortie collective')
  await feed(meal)

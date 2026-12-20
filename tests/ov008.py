@@ -24,5 +24,7 @@ try:
   print(p.evaluate(Path(__file__).with_name('ov008.browser.js').read_text()))
   p.reload()
   print(p.evaluate(Path(__file__).with_name("ov009.browser.js").read_text()))
+  from ov010 import swap_test
+  swap_test(c,"http://127.0.0.1:4719/src/index.css")
 finally:
  for s in servers:s.terminate()

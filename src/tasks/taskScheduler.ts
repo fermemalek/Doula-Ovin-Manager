@@ -8,6 +8,7 @@ export interface FeedingTaskInstance {
   lotId: number;
   lotNom: string;
   effectif: number;
+  recipientIds?: string[];
   session: 1 | 2;
   step: 1 | 2;
   feedType: 'fourrage' | 'concentre';
@@ -180,7 +181,8 @@ export const completeFeedingTaskAtomic = async (
   blockedByStep1: boolean,
   expectedDetailTotal?: string,
   expectedDetailParAnimal?: string,
-  isAr = false
+  isAr = false,
+  expectedIds?: readonly string[]
 ): Promise<boolean> => {
   if (blockedByStep1) return false;
   return db.transaction('rw', db.feeding_plans, db.lots, db.animals, db.task_logs, async () => {
@@ -188,7 +190,11 @@ export const completeFeedingTaskAtomic = async (
     const freshPlan = await db.feeding_plans.get(planId);
     if (!freshPlan) return false;
     const freshLot = await groupById(freshPlan.lot_id);
-    if (!freshLot?.effectif_N) return false;
+    if (!freshLot?.effectif_N || !expectedIds || !taskKey.startsWith('feed-' + planId + '-')) return false;
+    // Compare identities inside the same transaction as the journal write.
+    const served = [...freshLot.animal_ids].sort();
+    const expected = [...expectedIds].sort();
+    if (served.length !== expected.length || served.some((id,i) => id !== expected[i])) return false;
 
     const match = /^feed-\d+-(\d{4})-(\d{2})-(\d{2})-s([12])-(fourrage|concentre)$/.exec(taskKey);
     let frozenTotal = expectedDetailTotal;
@@ -263,6 +269,7 @@ export const completeFeedingTaskAtomic = async (
       date_prevue: frozenScheduledIso,
       date_action: new Date().toISOString(),
       statut: 'fait',
+      animal_ids_snapshot: served,
       detail_total_snapshot: frozenTotal,
       detail_par_animal_snapshot: frozenPerAnimal
     });
@@ -409,7 +416,8 @@ export const buildFeedingInstancesForDate = (
       planId: plan.id,
       lotId: plan.lot_id,
       lotNom: lot.nom || plan.lot_nom,
-      effectif: n,
+      effectif: doneLog1?.animal_ids_snapshot?.length ?? n,
+      recipientIds: doneLog1 ? doneLog1.animal_ids_snapshot : [...lot.animal_ids],
       session,
       step: 1,
       feedType: step1Type,
@@ -482,7 +490,8 @@ export const buildFeedingInstancesForDate = (
       planId: plan.id,
       lotId: plan.lot_id,
       lotNom: lot.nom || plan.lot_nom,
-      effectif: n,
+      effectif: doneLog2?.animal_ids_snapshot?.length ?? n,
+      recipientIds: doneLog2 ? doneLog2.animal_ids_snapshot : [...lot.animal_ids],
       session,
       step: 2,
       feedType: step2Type,
