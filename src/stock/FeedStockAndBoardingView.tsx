@@ -629,8 +629,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   onChange={e => setEntryType(e.target.value as 'achat' | 'inventaire_initial' | 'correction')}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="achat">{isAr ? "شراء" : "Achat"}</option>
-                  <option value="inventaire_initial">{uiText("Inventaire initial daté")}</option>
+                  <option value="achat">{isAr ? "شراء (يُضاف إلى المخزون)" : "Achat (s'ajoute au stock)"}</option>
+                  <option value="inventaire_initial">{isAr ? "جرد أولي (يعوّض المخزون السابق)" : "Inventaire initial (remplace l'ancien stock)"}</option>
                   <option value="correction">{uiText("Correction motivée")}</option>
                 </select>
                 <input
@@ -641,6 +641,13 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 />
               </div>
+              {entryType === 'inventaire_initial' && (
+                <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-2.5 text-[11px] font-semibold">
+                  {isAr
+                    ? "⚠️ الجرد الأولي يعوّض كل الإدخالات السابقة لهذا التاريخ. لتسجيل عدة مشتريات قديمة وجمعها (مثلاً 102 + 90)، اختر « شراء » مع تاريخ كل شراء."
+                    : "⚠️ L'inventaire initial remplace les entrées précédentes à cette date ou avant. Pour enregistrer et cumuler plusieurs anciens achats (ex. 102 + 90), choisissez « Achat » avec la date de chaque achat."}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
@@ -780,6 +787,28 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       <p className={`text-xs mt-1.5 font-semibold ${auto.alerteRupture ? 'text-rose-700' : 'text-gray-600'}`}>
                         {auto.message}
                       </p>
+                      {(() => {
+                        const prodBatches = batches
+                          .filter(b => b.product_id === p.id && b.statut === 'actif' && b.quantite_restante > 0)
+                          .sort((a, b) => a.date_entree.localeCompare(b.date_entree));
+                        if (prodBatches.length === 0) return null;
+                        return (
+                          <div className="mt-2 pt-2 border-t border-gray-100 space-y-1">
+                            {prodBatches.map(b => (
+                              <div key={b.id} className="flex justify-between text-[11px] text-gray-600">
+                                <span>
+                                  {b.date_entree} · {b.type_entree === 'achat' ? (isAr ? 'شراء' : 'Achat') : b.type_entree === 'inventaire_initial' ? (isAr ? 'جرد' : 'Inventaire') : (isAr ? 'تصحيح' : 'Correction')}
+                                  {b.fournisseur ? ` (${b.fournisseur})` : ''}
+                                </span>
+                                <span className="font-bold text-gray-800">
+                                  {b.quantite_restante} {b.unite}
+                                  {b.prix_unitaire_dzd !== undefined ? ` · ${b.prix_unitaire_dzd} DA` : ''}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>
