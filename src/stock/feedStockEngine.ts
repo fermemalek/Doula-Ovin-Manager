@@ -863,11 +863,14 @@ export const computeFeedAutonomy = (params: {
   );
 
   const windowStart = addDaysYmd(todayYmd, -(windowDays - 1));
+  const isRegularizationOutflow = (m: FeedStockMovementRecord) =>
+    Boolean(m.motif && /^r[eé]gularisation stock r[eé]el/i.test(m.motif.trim()));
   const confirmedOutflows = movements.filter(
     m =>
       m.product_id === product.id &&
       m.type_mouvement === 'sortie' &&
       !m.est_annule &&
+      !isRegularizationOutflow(m) &&
       m.date_mouvement >= windowStart &&
       m.date_mouvement <= todayYmd
   );
@@ -920,6 +923,19 @@ export const computeFeedAutonomy = (params: {
     soldeActuel <= seuilQuantite || round3(soldeActuel - consoJour) < seuilQuantite;
   const dateRupturePrevue = addDaysYmd(todayYmd, joursAutonomie);
 
+  const consoDisplay =
+    product.unite_base === 'quintal'
+      ? `${round2(consoJour * 100)} kg/j`
+      : `${consoJour} ${product.unite_base}/j`;
+  const soldeDisplay =
+    product.unite_base === 'quintal'
+      ? `${soldeActuel} quintal (${round2(soldeActuel * 100)} kg)`
+      : `${soldeActuel} ${product.unite_base}`;
+  const seuilDisplay =
+    product.unite_base === 'quintal'
+      ? `${round2(seuilQuantite * 100)} kg`
+      : `${seuilQuantite} ${product.unite_base}`;
+
   return {
     productId: product.id,
     productName: product.nom,
@@ -937,7 +953,7 @@ export const computeFeedAutonomy = (params: {
     dateRupturePrevue,
     message: joursAutonomie <= 3 ? `Stock critique · مخزون حرج · ${product.nom} · ${joursAutonomie} j` :
       !alerteRupture && joursAutonomie <= 15 ? `Prévoir le réapprovisionnement · تذكير بالتموين · ${product.nom} · ${joursAutonomie} j` : alerteRupture
-      ? `Alerte rupture stock « ${product.nom} » : ${soldeActuel} ${product.unite_base} restant(s) (seuil ${seuilJours} j = ${seuilQuantite} ${product.unite_base} à ${consoJour} ${product.unite_base}/j).`
-      : `Autonomie estimée : ${joursAutonomie} jour(s) (${soldeActuel} ${product.unite_base} à ${consoJour} ${product.unite_base}/j).`
+      ? `Alerte rupture stock « ${product.nom} » : ${soldeDisplay} restant(s) (seuil ${seuilJours} j = ${seuilDisplay} à ${consoDisplay}).`
+      : `Autonomie estimée : ${joursAutonomie} jour(s) (${soldeDisplay} à ${consoDisplay}).`
   };
 };
