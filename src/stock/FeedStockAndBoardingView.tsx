@@ -256,7 +256,15 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         prixTotalDzd: totalPriceToStore,
         justificatif: entryMotif.trim() || undefined
       });
+      setEntryProductId('');
+      setEntryType('achat');
+      setEntryDate(getTodayLocalYmd());
+      setEntrySupplier('');
       setEntryQty('');
+      setEntryPurchaseUnit('kg');
+      setEntryBaleKg('');
+      setEntryBaleEst(true);
+      setEntryPriceMode('unit');
       setEntryPriceVal('');
       setEntryMotif('');
       setBanner({
