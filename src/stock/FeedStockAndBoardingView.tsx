@@ -43,6 +43,7 @@ import { AnimalEditModal } from '../components/AnimalEditModal';
 
 interface FeedStockAndBoardingViewProps {
   onBack: () => void;
+  initialTab?: 'stocks' | 'sorties' | 'pensions';
 }
 
 const CATEGORY_LABELS: Record<FeedProductCategory, string> = {
@@ -60,9 +61,12 @@ const FORM_CATEGORIES: FeedProductCategory[] = ['fourrage', 'concentre', 'melang
 const formatProductTitle = (p: Pick<FeedProductRecord, 'nom' | 'nom_ar'>): string =>
   p.nom_ar && !p.nom.includes(p.nom_ar) ? `${p.nom} (${p.nom_ar})` : p.nom;
 
-export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> = ({ onBack }) => {
+export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> = ({
+  onBack,
+  initialTab = 'stocks'
+}) => {
   const isAr = useLanguage().language === 'ar';
-  const [tab, setTab] = useState<'stocks' | 'sorties' | 'pensions'>('stocks');
+  const [tab, setTab] = useState<'stocks' | 'sorties' | 'pensions'>(initialTab);
   const [products, setProducts] = useState<FeedProductRecord[]>([]);
   const [batches, setBatches] = useState<FeedStockBatchRecord[]>([]);
   const [movements, setMovements] = useState<FeedStockMovementRecord[]>([]);
@@ -116,9 +120,14 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [editBatchError, setEditBatchError] = useState<string | null>(null);
 
   // Formulaire sortie stock / Distribution du jour
+  const getCurrentLocalHm = () => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
   const [outProductId, setOutProductId] = useState('');
-  const [outMealSlot, setOutMealSlot] = useState<'matin' | 'soir'>('matin');
+  const [outMealSlot, setOutMealSlot] = useState<'matin' | 'soir'>(() => (new Date().getHours() < 13 ? 'matin' : 'soir'));
   const [outDate, setOutDate] = useState(getTodayLocalYmd());
+  const [outTime, setOutTime] = useState(getCurrentLocalHm);
   const [outQty, setOutQty] = useState('');
   const [outQtyUnit, setOutQtyUnit] = useState<FeedUnit>('kg');
   const [outLotId, setOutLotId] = useState('');
@@ -363,13 +372,18 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
       if (outLotId && (!selectedLot || !outAnimalIds.length)) throw new Error('Sélectionner les bénéficiaires du lot.');
       if (outAnimalIds.some(id => !eligible.some(a => a.id === id))) throw new Error('Vérifier la présence des animaux à la date du repas.');
       const mealLabel = outMealSlot === 'matin' ? 'Matin' : 'Après-midi / Soir';
-      const combinedMotif = [mealLabel, outNotes.trim()].filter(Boolean).join(' · ');
+      const timeLabel = outTime.trim() ? `à ${outTime.trim()}` : '';
+      const combinedMotif = [mealLabel, timeLabel, outNotes.trim()].filter(Boolean).join(' · ');
       const res = await recordFeedOutflowAtomic({
         productId: outProductId,
         dateMouvement: outDate,
         quantite: qty,
         lotId: selectedLot?.id,
-        groupeLabel: selectedLot?.nom || (outAnimalIds.length > 0 ? `${mealLabel} (${outAnimalIds.length} têtes)` : mealLabel),
+        groupeLabel:
+          selectedLot?.nom ||
+          (outAnimalIds.length > 0
+            ? `${mealLabel}${timeLabel ? ` ${timeLabel}` : ''} (${outAnimalIds.length} têtes)`
+            : `${mealLabel}${timeLabel ? ` ${timeLabel}` : ''}`),
         beneficiaireAnimalIds: outAnimalIds,
         movementId: outSubmitKey,
         motif: combinedMotif || undefined
@@ -1817,20 +1831,40 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="date"
-                  required
-                  value={outDate}
-                  onChange={e => { setOutDate(e.target.value); setOutLotId(''); setOutAnimalIds([]); }}
-                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                    {isAr ? 'تاريخ الوجبة' : 'Date du repas'}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={outDate}
+                    onChange={e => { setOutDate(e.target.value); setOutLotId(''); setOutAnimalIds([]); }}
+                    className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                    {isAr ? 'وقت الوجبة' : 'Heure du repas'}
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={outTime}
+                    onChange={e => setOutTime(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
                   step="0.001"
                   min="0.001"
                   required
-                  placeholder={`Qté (${outQtyUnit})`}
+                  placeholder={`Quantité (${outQtyUnit})`}
                   value={outQty}
                   onChange={e => setOutQty(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"

@@ -33,7 +33,7 @@ type UnifiedTodayItem =
   | { kind: 'feeding'; sortMs: number; data: FeedingTaskInstance }
   | { kind: 'farm'; sortMs: number; data: FarmTask; isOverdue: boolean };
 
-export const DailyTasksView = () => {
+export const DailyTasksView = ({ onOpenDailyDistribution }: { onOpenDailyDistribution?: () => void } = {}) => {
   const { t, language } = useLanguage();
   const isAr = language === 'ar';
 
@@ -409,6 +409,27 @@ export const DailyTasksView = () => {
           <p className="text-center text-sm text-slate-400 py-16">{isAr ? "جارٍ التحميل…" : "Chargement..."}</p>
         ) : activeTab === 'today' ? (
           <>
+            {onOpenDailyDistribution && (
+              <button
+                type="button"
+                onClick={onOpenDailyDistribution}
+                className="w-full bg-[#2C5E43] hover:bg-[#245035] active:scale-[0.99] text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3 text-left transition-all"
+              >
+                <div>
+                  <p className="text-sm font-extrabold">
+                    {isAr ? '🌾 توزيع وجبة اليوم (خصم مباشر من المخزون)' : '🌾 Distribuer un repas du jour (débit stock)'}
+                  </p>
+                  <p className="text-[11px] text-green-100 mt-0.5">
+                    {isAr
+                      ? 'الصباح / المساء · النعاج المرضعات · باقي القطيع · 1/3 بالة · 400 غ/رأس'
+                      : 'Matin / Soir · Brebis allaitantes / Autres · 1/3 botte · 400 g/tête'}
+                  </p>
+                </div>
+                <span className="bg-white/20 px-2.5 py-1 rounded-lg text-xs font-black flex-shrink-0">
+                  {isAr ? 'فتح' : 'Ouvrir'}
+                </span>
+              </button>
+            )}
             {overdueCount > 0 && (
               <div className="bg-red-50 border border-red-200 text-red-800 rounded-2xl p-3.5 text-xs font-bold flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />

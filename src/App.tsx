@@ -32,6 +32,7 @@ export default function App() {
 
 function MainApp() {
   const [currentView, setCurrentView] = useState<ViewType>('home');
+  const [feedStockInitialTab, setFeedStockInitialTab] = useState<'stocks' | 'sorties' | 'pensions'>('stocks');
   const [growthTarget, setGrowthTarget] = useState<{ animalId: string; targetPesee: 'P30' | 'P90' } | null>(null);
   const [birthMotherId, setBirthMotherId] = useState<string | null>(null);
   useAlarms((action) => {
@@ -60,7 +61,12 @@ function MainApp() {
         <button onClick={() => setCurrentView('home')} className={`absolute top-4 ${isRtl ? 'right-4' : 'left-4'} z-50 bg-white p-2 rounded-full shadow-lg border border-gray-200 active:scale-95 transition-transform`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-800" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <DailyTasksView />
+        <DailyTasksView
+          onOpenDailyDistribution={() => {
+            setFeedStockInitialTab('sorties');
+            setCurrentView('feed-stock');
+          }}
+        />
       </div>
     );
   }
@@ -180,7 +186,15 @@ function MainApp() {
   }
 
   if (currentView === 'feed-stock') {
-    return <FeedStockAndBoardingView onBack={() => setCurrentView('home')} />;
+    return (
+      <FeedStockAndBoardingView
+        initialTab={feedStockInitialTab}
+        onBack={() => {
+          setFeedStockInitialTab('stocks');
+          setCurrentView('home');
+        }}
+      />
+    );
   }
 
   if (currentView === 'vet') {
