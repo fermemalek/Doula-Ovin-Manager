@@ -137,33 +137,39 @@ export const DEFAULT_DAILY_MEAL_SLOTS: DailyMealSlotConfig[] = [
 export const loadDailyMealProgram = (): DailyMealSlotConfig[] => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_DAILY_MEAL_SLOTS.map(s => ({ ...s }));
+    if (raw === null) return DEFAULT_DAILY_MEAL_SLOTS.map(s => ({ ...s }));
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
+    if (!Array.isArray(parsed)) {
       return DEFAULT_DAILY_MEAL_SLOTS.map(s => ({ ...s }));
     }
-    const byId = new Map<string, DailyMealSlotConfig>();
-    const customSlots: DailyMealSlotConfig[] = [];
-    const defaultIds = new Set(DEFAULT_DAILY_MEAL_SLOTS.map(d => d.id));
-    for (const item of parsed) {
-      if (item && typeof item.id === 'string') {
-        if (defaultIds.has(item.id)) {
-          byId.set(item.id, item as DailyMealSlotConfig);
-        } else {
-          customSlots.push({ ...(item as DailyMealSlotConfig), isCustom: true });
-        }
-      }
-    }
-    return [
-      ...DEFAULT_DAILY_MEAL_SLOTS.map(def => ({
-        ...def,
-        ...(byId.get(def.id) || {})
-      })),
-      ...customSlots
-    ];
+    return parsed.filter(
+      (item): item is DailyMealSlotConfig => Boolean(item && typeof item.id === 'string')
+    );
   } catch {
     return DEFAULT_DAILY_MEAL_SLOTS.map(s => ({ ...s }));
   }
+};
+
+export const resetDailyMealProgram = (): DailyMealSlotConfig[] => {
+  const defaults = DEFAULT_DAILY_MEAL_SLOTS.map(s => ({ ...s }));
+  saveDailyMealProgram(defaults);
+  return defaults;
+};
+
+export const inferFeedKindFromProduct = (
+  product?: FeedProductRecord
+): DailyMealFeedKind => {
+  if (!product) return 'fourrage';
+  if (
+    product.categorie === 'fourrage' ||
+    product.categorie === 'paille' ||
+    product.categorie === 'foin' ||
+    product.categorie === 'luzerne_seche' ||
+    product.unite_base === 'botte'
+  ) {
+    return 'fourrage';
+  }
+  return 'concentre';
 };
 
 export const saveDailyMealProgram = (slots: DailyMealSlotConfig[]): void => {

@@ -25,10 +25,11 @@ import {
   computeSlotPlannedQuantity,
   getMealMovementIdForDate,
   getProductStockBalance,
+  inferFeedKindFromProduct,
   loadDailyMealProgram,
+  resetDailyMealProgram,
   resolveProductForMealSlot,
   saveDailyMealProgram,
-  type DailyMealFeedKind,
   type DailyMealGroupKind,
   type DailyMealPeriod,
   type DailyMealQtyMode,
@@ -68,7 +69,6 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
   // Formulaire d'ajout d'un nouveau menu automatique
   const [showAddForm, setShowAddForm] = useState(false);
   const [newPeriode, setNewPeriode] = useState<DailyMealPeriod>('matin');
-  const [newFeedKind, setNewFeedKind] = useState<DailyMealFeedKind>('fourrage');
   const [newGroupKind, setNewGroupKind] = useState<DailyMealGroupKind>('sans_allaitement');
   const [newLotId, setNewLotId] = useState('');
   const [newProductId, setNewProductId] = useState('');
@@ -165,6 +165,10 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
   const handleAddCustomSlot = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newProductId) {
+      setBanner({ type: 'err', text: 'Choisissez un produit en stock.' });
+      return;
+    }
     const val = Number(newQtyVal.replace(',', '.'));
     if (!Number.isFinite(val) || val <= 0) {
       setBanner({ type: 'err', text: 'Indiquez une quantité valide (> 0).' });
@@ -174,22 +178,24 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
       setBanner({ type: 'err', text: 'Sélectionnez un lot.' });
       return;
     }
+    const chosenProd = products.find(p => p.id === newProductId);
+    const inferredKind = inferFeedKindFromProduct(chosenProd);
     const created: DailyMealSlotConfig = {
       id: `custom-${Date.now().toString(36)}`,
       periode: newPeriode,
-      feedKind: newFeedKind,
+      feedKind: inferredKind,
       groupKind: newGroupKind,
       lotId: newGroupKind === 'lot' ? Number(newLotId) : undefined,
       titre: newTitre.trim() || undefined,
       isCustom: true,
       heure: newHeure || (newPeriode === 'matin' ? '07:30' : '16:30'),
       productHint:
-        newFeedKind === 'concentre'
+        inferredKind === 'concentre'
           ? 'concentre'
           : newGroupKind === 'allaitantes'
           ? 'luzerne'
           : 'paille',
-      productId: newProductId || undefined,
+      productId: newProductId,
       qtyMode: newQtyMode,
       qtyValue: val,
       qtyUnit: newQtyMode === 'g_par_tete' ? 'kg' : newQtyUnit,
@@ -199,19 +205,43 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
     setSlots(next);
     saveDailyMealProgram(next);
     setShowAddForm(false);
+    setNewProductId('');
     setNewTitre('');
     setBanner({ type: 'ok', text: 'Nouveau menu automatique ajouté au programme quotidien.' });
   };
 
-  const handleDeleteCustomSlot = (slotId: string) => {
-    if (!window.confirm('Supprimer ce menu automatique du programme ?')) return;
+  const handleDeleteSlot = (slotId: string) => {
+    if (!window.confirm('Supprimer ce menu du programme quotidien ?')) return;
     const next = slots.filter(s => s.id !== slotId);
     setSlots(next);
     saveDailyMealProgram(next);
-    setBanner({ type: 'ok', text: 'Menu automatique supprimé.' });
+    setEditingSlotId(null);
+    setBanner({ type: 'ok', text: 'Menu supprimé du programme.' });
   };
 
-  const activeSlots = slots.filter(s => s.actif);
+  const handleReloadDefaultTemplate = () => {
+    if (!window.confirm('Recharger le modèle par défaut (8 repas : Paille / Luzerne / Concentré) ?')) return;
+    const defaults = resetDailyMealProgram();
+    setSlots(defaults);
+    setEditingSlotId(null);
+    setBanner({ type: 'ok', text: 'Modèle 8 repas rechargé.' });
+  };
+
+  // Masque automatiquement les menus "Brebis allaitantes" quand il n'y a aucune brebis allaitante active aujourd'hui
+  const isSlotVisibleToday = (slot: DailyMealSlotConfig): boolean => {
+    if (
+      slot.groupKind === 'allaitantes' &&
+      groups.lactatingEwes.length === 0 &&
+      !movById.has(getMealMovementIdForDate(todayYmd, slot.id))
+    ) {
+      return false;
+    }
+    return true;
+  };
+
+  const visibleSlots = slots.filter(isSlotVisibleToday);
+  const hiddenLactatingCount = slots.length - visibleSlots.length;
+  const activeSlots = visibleSlots.filter(s => s.actif);
   const doneCount = activeSlots.filter(s => movById.has(getMealMovementIdForDate(todayYmd, s.id))).length;
 
   const stockedProducts = products
@@ -591,17 +621,15 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                   >
                     <Edit3 className="w-3 h-3" /> {isAr ? 'تعديل' : 'Modifier'}
                   </button>
-                  {slot.isCustom && (
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleDeleteCustomSlot(slot.id)}
-                      className="bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold px-1.5 py-1 rounded-lg"
-                      title="Supprimer ce menu automatique"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleDeleteSlot(slot.id)}
+                    className="bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold px-1.5 py-1 rounded-lg"
+                    title="Supprimer ce menu du programme"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
                 </>
               )}
             </div>
@@ -820,8 +848,8 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
     );
   };
 
-  const morningSlots = slots.filter(s => s.periode === 'matin');
-  const eveningSlots = slots.filter(s => s.periode === 'soir');
+  const morningSlots = visibleSlots.filter(s => s.periode === 'matin');
+  const eveningSlots = visibleSlots.filter(s => s.periode === 'soir');
   const allPendingCount = activeSlots.filter(
     s => !movById.has(getMealMovementIdForDate(todayYmd, s.id))
   ).length;
@@ -944,43 +972,55 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Type d’aliment</label>
-                  <select
-                    value={newFeedKind}
-                    onChange={e => {
-                      const fk = e.target.value as DailyMealFeedKind;
-                      setNewFeedKind(fk);
-                      if (fk === 'concentre') {
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+                  {isAr ? 'المنتج المتوفر في المخزون *' : 'Produit en stock *'}
+                </label>
+                <select
+                  required
+                  value={newProductId}
+                  onChange={e => {
+                    const pid = e.target.value;
+                    setNewProductId(pid);
+                    const pr = products.find(x => x.id === pid);
+                    if (pr) {
+                      const kind = inferFeedKindFromProduct(pr);
+                      if (kind === 'concentre') {
                         setNewQtyMode('g_par_tete');
                         setNewQtyVal('400');
                         setNewQtyUnit('kg');
                       } else {
                         setNewQtyMode('fixe');
                         setNewQtyVal('0.333');
-                        setNewQtyUnit('botte');
+                        setNewQtyUnit(pr.unite_base === 'botte' ? 'botte' : 'kg');
                       }
-                    }}
-                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
-                  >
-                    <option value="fourrage">1. Fourrage</option>
-                    <option value="concentre">2. Concentré</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Groupe servi</label>
-                  <select
-                    value={newGroupKind}
-                    onChange={e => setNewGroupKind(e.target.value as DailyMealGroupKind)}
-                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
-                  >
-                    <option value="sans_allaitement">Troupeau sans allaitement ({groups.nonLactatingFlock.length})</option>
-                    <option value="allaitantes">Brebis allaitantes ({groups.lactatingEwes.length})</option>
-                    <option value="tout_troupeau">Tout le troupeau ≥ 30j ({groups.allAdultOrOlder.length})</option>
-                    <option value="lot">Un lot précis…</option>
-                  </select>
-                </div>
+                    }
+                  }}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                >
+                  <option value="">-- Choisir un produit en stock --</option>
+                  {(stockedProducts.length > 0 ? stockedProducts : products.map(p => ({ p, solde: 0 }))).map(
+                    ({ p, solde }) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nom} ({solde} {p.unite_base})
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Groupe servi</label>
+                <select
+                  value={newGroupKind}
+                  onChange={e => setNewGroupKind(e.target.value as DailyMealGroupKind)}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                >
+                  <option value="sans_allaitement">Troupeau sans allaitement ({groups.nonLactatingFlock.length})</option>
+                  <option value="allaitantes">Brebis allaitantes ({groups.lactatingEwes.length})</option>
+                  <option value="tout_troupeau">Tout le troupeau ≥ 30j ({groups.allAdultOrOlder.length})</option>
+                  <option value="lot">Un lot précis…</option>
+                </select>
               </div>
 
               {newGroupKind === 'lot' && (
@@ -998,31 +1038,6 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                   ))}
                 </select>
               )}
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Produit en stock</label>
-                <select
-                  value={newProductId}
-                  onChange={e => {
-                    const pid = e.target.value;
-                    setNewProductId(pid);
-                    const pr = products.find(x => x.id === pid);
-                    if (pr && newQtyMode === 'fixe') {
-                      setNewQtyUnit(pr.unite_base === 'botte' ? 'botte' : 'kg');
-                    }
-                  }}
-                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
-                >
-                  <option value="">-- Automatique selon le type --</option>
-                  {(stockedProducts.length > 0 ? stockedProducts : products.map(p => ({ p, solde: 0 }))).map(
-                    ({ p, solde }) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nom} ({solde} {p.unite_base})
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
 
               <div className="grid grid-cols-3 gap-1.5">
                 <div>
@@ -1143,17 +1158,34 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
             <div className="space-y-2">{eveningSlots.map(renderSlotCard)}</div>
           </div>
 
-          {onOpenManualDistribution && (
+          {hiddenLactatingCount > 0 && (
+            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+              {isAr
+                ? `تم إخفاء ${hiddenLactatingCount} وجبات للنعاج المرضعات تلقائياً (لا توجد نعجة مرضعة حالياً).`
+                : `${hiddenLactatingCount} menu(s) « Brebis allaitantes » masqué(s) automatiquement (0 allaitante active aujourd’hui).`}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {onOpenManualDistribution && (
+              <button
+                type="button"
+                onClick={onOpenManualDistribution}
+                className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+              >
+                {isAr
+                  ? 'توزيع حر أو تعديل السجل ←'
+                  : 'Distribution libre / Historique →'}
+              </button>
+            )}
             <button
               type="button"
-              onClick={onOpenManualDistribution}
-              className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+              onClick={handleReloadDefaultTemplate}
+              className="py-2 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold transition-colors"
             >
-              {isAr
-                ? 'توزيع حر أو تعديل سجل الوجبات السابقة ←'
-                : 'Distribution libre / Historique et modification des repas →'}
+              {isAr ? 'استعادة نموذج 8 وجبات' : 'Modèle 8 repas'}
             </button>
-          )}
+          </div>
         </div>
       )}
     </div>
