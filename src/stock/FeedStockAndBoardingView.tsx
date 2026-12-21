@@ -88,6 +88,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [entryDate, setEntryDate] = useState(getTodayLocalYmd());
   const [entrySupplier, setEntrySupplier] = useState('');
   const [entryQty, setEntryQty] = useState('');
+  const [entryPurchaseUnit, setEntryPurchaseUnit] = useState<FeedUnit>('kg');
   const [entryBaleKg, setEntryBaleKg] = useState('');
   const [entryBaleEst, setEntryBaleEst] = useState(true);
   const [entryPriceMode, setEntryPriceMode] = useState<'unit' | 'total' | 'inconnu'>('unit');
@@ -226,8 +227,23 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
     setBusy(true);
     setBanner(null);
     try {
-      const qty = Number(entryQty.replace(',', '.'));
-      const priceNum = entryPriceVal ? Number(entryPriceVal.replace(',', '.')) : undefined;
+      const rawQty = Number(entryQty.replace(',', '.'));
+      const rawPrice = entryPriceVal ? Number(entryPriceVal.replace(',', '.')) : undefined;
+      const baseUnit = selectedEntryProduct?.unite_base || 'kg';
+      let qty = rawQty;
+      let unitPriceToStore = entryPriceMode === 'unit' ? rawPrice : undefined;
+      const totalPriceToStore = entryPriceMode === 'total' ? rawPrice : undefined;
+      if (baseUnit === 'kg' && entryPurchaseUnit === 'quintal') {
+        qty = Math.round(rawQty * 100 * 1000) / 1000;
+        if (unitPriceToStore !== undefined) {
+          unitPriceToStore = Math.round((unitPriceToStore / 100) * 10000) / 10000;
+        }
+      } else if (baseUnit === 'quintal' && entryPurchaseUnit === 'kg') {
+        qty = Math.round((rawQty / 100) * 1000) / 1000;
+        if (unitPriceToStore !== undefined) {
+          unitPriceToStore = Math.round(unitPriceToStore * 100 * 100) / 100;
+        }
+      }
       await recordFeedEntryAtomic({
         productId: entryProductId,
         typeEntree: entryType,
@@ -236,8 +252,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         quantite: qty,
         poidsParBotteKg: entryBaleKg ? Number(entryBaleKg.replace(',', '.')) : undefined,
         poidsBotteEstime: entryBaleKg ? entryBaleEst : undefined,
-        prixUnitaireDzd: entryPriceMode === 'unit' ? priceNum : undefined,
-        prixTotalDzd: entryPriceMode === 'total' ? priceNum : undefined,
+        prixUnitaireDzd: unitPriceToStore,
+        prixTotalDzd: totalPriceToStore,
         justificatif: entryMotif.trim() || undefined
       });
       setEntryQty('');
@@ -623,6 +639,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   const id = e.target.value;
                   setEntryProductId(id);
                   const prod = products.find(p => p.id === id);
+                  if (prod) {
+                    setEntryPurchaseUnit(prod.unite_base);
+                  }
                   if (prod?.unite_base === 'botte') {
                     const txt = `${prod.nom} ${prod.nom_ar || ''}`.toLowerCase();
                     if (prod.categorie === 'luzerne_seche' || txt.includes('luzerne') || txt.includes('فصة')) {
@@ -666,26 +685,40 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   step="0.01"
                   min="0.01"
                   required
-                  placeholder={`Quantité (${selectedEntryProduct?.unite_base || 'kg / botte / quintal'})`}
+                  placeholder={`Quantité (${entryPurchaseUnit})`}
                   value={entryQty}
                   onChange={e => setEntryQty(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 />
-                <input
-                  type="text"
-                  required={entryType === 'emprunt'}
-                  placeholder={
-                    entryType === 'emprunt'
-                      ? isAr
-                        ? 'عند من؟ (اسم الجار) *'
-                        : 'Emprunté chez qui ? (voisin) *'
-                      : uiText('Fournisseur (optionnel)')
-                  }
-                  value={entrySupplier}
-                  onChange={e => setEntrySupplier(e.target.value)}
-                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                />
+                <select
+                  value={entryPurchaseUnit}
+                  onChange={e => setEntryPurchaseUnit(e.target.value as FeedUnit)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
+                >
+                  {selectedEntryProduct?.unite_base === 'botte' ? (
+                    <option value="botte">{isAr ? 'الوحدة : بالة (botte)' : 'Unité : Botte'}</option>
+                  ) : (
+                    <>
+                      <option value="kg">{isAr ? 'الوحدة : كيلوغرام (kg)' : 'Unité : Kilo (kg)'}</option>
+                      <option value="quintal">{isAr ? 'الوحدة : قنطار (100 كغ)' : 'Unité : Quintal (100 kg)'}</option>
+                    </>
+                  )}
+                </select>
               </div>
+              <input
+                type="text"
+                required={entryType === 'emprunt'}
+                placeholder={
+                  entryType === 'emprunt'
+                    ? isAr
+                      ? 'عند من؟ (اسم الجار) *'
+                      : 'Emprunté chez qui ? (voisin) *'
+                    : uiText('Fournisseur (optionnel)')
+                }
+                value={entrySupplier}
+                onChange={e => setEntrySupplier(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+              />
               {selectedEntryProduct?.unite_base === 'botte' && (
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-bold text-gray-700">
@@ -759,11 +792,16 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   }
                   const computedTotal = entryPriceMode === 'unit' ? Math.round(q * p * 100) / 100 : Math.round(p * 100) / 100;
                   const computedUnit = entryPriceMode === 'total' ? Math.round((p / q) * 100) / 100 : Math.round(p * 100) / 100;
+                  const baseUnit = selectedEntryProduct?.unite_base || 'kg';
+                  const convNote =
+                    baseUnit === 'kg' && entryPurchaseUnit === 'quintal'
+                      ? ` (= ${Math.round(q * 100 * 100) / 100} kg · ${Math.round((computedUnit / 100) * 100) / 100} DA/kg)`
+                      : '';
                   return (
                     <p className="text-[11px] font-extrabold text-[#2C5E43] px-1">
                       {isAr
-                        ? `المجموع : ${computedTotal.toLocaleString('fr-FR')} دج (${computedUnit.toLocaleString('fr-FR')} دج/وحدة)`
-                        : `Total : ${computedTotal.toLocaleString('fr-FR')} DA (${computedUnit.toLocaleString('fr-FR')} DA / ${selectedEntryProduct?.unite_base || 'unité'})`}
+                        ? `المجموع : ${computedTotal.toLocaleString('fr-FR')} دج (${computedUnit.toLocaleString('fr-FR')} دج/${entryPurchaseUnit})${convNote}`
+                        : `Total : ${computedTotal.toLocaleString('fr-FR')} DA (${computedUnit.toLocaleString('fr-FR')} DA / ${entryPurchaseUnit})${convNote}`}
                     </p>
                   );
                 })()}
