@@ -20,10 +20,12 @@ import {
 } from '../db';
 import {
   computeFeedAutonomy,
+  ensureDefaultAndIngredientFeedProducts,
   recordFeedEntryAtomic,
   recordFeedOutflowAtomic,
   reverseFeedOutflowAtomic,
-  saveFeedProductAtomic
+  saveFeedProductAtomic,
+  suggestArabicFeedName
 } from './feedStockEngine';
 import {
   computeOwnerAccountStatement,
@@ -117,6 +119,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [statement, setStatement] = useState<OwnerAccountStatement | null>(null);
 
   const loadAll = useCallback(async () => {
+    await ensureDefaultAndIngredientFeedProducts();
     const [p, b, m, s, al, st, an, l] = await Promise.all([
       db.feed_products.toArray(),
       db.feed_stock_batches.toArray(),
@@ -450,7 +453,12 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       required
                       placeholder={isAr ? "مثال: تبن، قرط، شعير، خلطة جاهزة" : "Ex : Paille, Foin, Orge, Mélange prêt"}
                       value={prodNom}
-                      onChange={e => setProdNom(e.target.value)}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setProdNom(val);
+                        const suggested = suggestArabicFeedName(val);
+                        if (suggested) setProdNomAr(suggested);
+                      }}
                       className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                     />
                   </div>
@@ -645,7 +653,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               >
                 <option value="">{uiText("-- Choisir un produit --")}</option>
                 {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.nom} ({p.unite_base})</option>
+                  <option key={p.id} value={p.id}>
+                    {p.nom}{p.nom_ar ? ` (${p.nom_ar})` : ''} — {p.unite_base}
+                  </option>
                 ))}
               </select>
               <div className="grid grid-cols-2 gap-2">
@@ -780,7 +790,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               >
                 <option value="">{uiText("-- Choisir un produit --")}</option>
                 {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.nom} ({p.unite_base})</option>
+                  <option key={p.id} value={p.id}>
+                    {p.nom}{p.nom_ar ? ` (${p.nom_ar})` : ''} — {p.unite_base}
+                  </option>
                 ))}
               </select>
               <div className="grid grid-cols-2 gap-2">

@@ -13,6 +13,159 @@ import { addDaysYmd, diffDaysYmd, getTodayLocalYmd } from '../utils/gestation';
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
+const normalizeFeedName = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+const ARABIC_FEED_MAP: Array<[string, string]> = [
+  ['son de ble', 'النخالة'],
+  ['melange pret', 'خلطة جاهزة'],
+  ['luzerne seche', 'الفصة الجافة'],
+  ['luzerne', 'الفصة'],
+  ['paille', 'التبن'],
+  ['foin', 'القرط'],
+  ['orge', 'الشعير'],
+  ['mais', 'الذرة'],
+  ['soja', 'الصويا'],
+  ['ble', 'القمح'],
+  ['son', 'النخالة'],
+  ['avoine', 'الشوفان'],
+  ['tchicha', 'الدشيشة'],
+  ['dchicha', 'الدشيشة'],
+  ['feverole', 'الفول'],
+  ['feve', 'الفول'],
+  ['tourteau', 'كسبة'],
+  ['bicarbonate', 'بيكربونات الصوديوم'],
+  ['calcaire', 'الكلس'],
+  ['cmv', 'مكمل معدني وفيتامينات'],
+  ['sel', 'الملح'],
+  ['levure', 'الخميرة'],
+  ['mycotoxine', 'مضاد السموم الفطرية'],
+  ['acide organique', 'حمض عضوي']
+];
+
+/**
+ * Suggère automatiquement le nom arabe d'un aliment courant à partir de son nom français.
+ */
+export const suggestArabicFeedName = (nom: string): string => {
+  const norm = normalizeFeedName(nom);
+  if (!norm) return '';
+  for (const [key, ar] of ARABIC_FEED_MAP) {
+    if (norm === key || norm.includes(key)) return ar;
+  }
+  return '';
+};
+
+const CORE_FEED_PRODUCTS: Array<
+  Omit<FeedProductRecord, 'date_creation' | 'date_modification'>
+> = [
+  {
+    id: 'FEED-BASE-PAILLE',
+    nom: 'Paille',
+    nom_ar: 'التبن',
+    categorie: 'fourrage',
+    unite_base: 'botte',
+    composition_connue: 'inconnue',
+    seuil_alerte_jours: 7
+  },
+  {
+    id: 'FEED-BASE-FOIN',
+    nom: 'Foin',
+    nom_ar: 'القرط',
+    categorie: 'fourrage',
+    unite_base: 'botte',
+    composition_connue: 'inconnue',
+    seuil_alerte_jours: 7
+  },
+  {
+    id: 'FEED-BASE-LUZERNE',
+    nom: 'Luzerne sèche',
+    nom_ar: 'الفصة الجافة',
+    categorie: 'fourrage',
+    unite_base: 'botte',
+    composition_connue: 'inconnue',
+    seuil_alerte_jours: 7
+  },
+  {
+    id: 'FEED-BASE-MELANGE-PRET',
+    nom: 'Mélange prêt',
+    nom_ar: 'خلطة جاهزة',
+    categorie: 'melange_pret',
+    unite_base: 'kg',
+    composition_connue: 'inconnue',
+    seuil_alerte_jours: 7
+  }
+];
+
+/**
+ * Synchronise automatiquement dans `feed_products` (sans doublon et sans écraser les fiches existantes) :
+ * 1. Les 4 aliments de base (Paille, Foin, Luzerne sèche, Mélange prêt) avec leur nom arabe.
+ * 2. Toutes les matières premières de la Bibliothèque d'ingrédients (`db.ingredients`), avec nom arabe automatique.
+ * Ne modifie jamais `db.ingredients` ni `db.formulas`, et n'invente aucune composition pour `tchicha` / `Mélange prêt`.
+ */
+export const ensureDefaultAndIngredientFeedProducts = async (): Promise<void> => {
+  const [existingProducts, ingredients] = await Promise.all([
+    db.feed_products.toArray(),
+    db.ingredients.toArray()
+  ]);
+
+  const existingNames = new Set(existingProducts.map(p => normalizeFeedName(p.nom)));
+  const nowIso = new Date().toISOString();
+  const toAdd: FeedProductRecord[] = [];
+
+  for (const base of CORE_FEED_PRODUCTS) {
+    const norm = normalizeFeedName(base.nom);
+    if (!existingNames.has(norm)) {
+      existingNames.add(norm);
+      toAdd.push({
+        ...base,
+        date_creation: nowIso,
+        date_modification: nowIso
+      });
+    }
+  }
+
+  for (const ing of ingredients) {
+    const rawName = (ing.nom || '').trim();
+    if (!rawName) continue;
+    const norm = normalizeFeedName(rawName);
+    if (existingNames.has(norm)) continue;
+    existingNames.add(norm);
+
+    const isMineralOrAdditive =
+      norm.includes('calcaire') ||
+      norm.includes('bicarbonate') ||
+      norm.includes('cmv') ||
+      norm === 'sel' ||
+      norm.includes('levure') ||
+      norm.includes('mycotoxine') ||
+      norm.includes('acide');
+    const isForage =
+      norm.includes('paille') || norm.includes('foin') || norm.includes('luzerne');
+    const isTchicha = norm.includes('tchicha') || norm.includes('dchicha');
+
+    const slug = norm.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').toUpperCase().slice(0, 20);
+    toAdd.push({
+      id: `FEED-ING-${ing.id ?? slug}-${slug}`.slice(0, 40),
+      nom: rawName,
+      nom_ar: suggestArabicFeedName(rawName) || undefined,
+      categorie: isForage ? 'fourrage' : isMineralOrAdditive ? 'autre' : 'concentre',
+      unite_base: isForage ? 'botte' : 'kg',
+      composition_connue: isTchicha ? 'inconnue' : 'partielle',
+      seuil_alerte_jours: 7,
+      date_creation: nowIso,
+      date_modification: nowIso
+    });
+  }
+
+  if (toAdd.length > 0) {
+    await db.feed_products.bulkPut(toAdd);
+  }
+};
+
 export const saveFeedProductAtomic = async (
   product: Omit<FeedProductRecord, 'date_creation' | 'date_modification'> & {
     date_creation?: string;
