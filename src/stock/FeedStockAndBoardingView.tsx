@@ -429,7 +429,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         {tab === 'stocks' && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="text-sm font-extrabold text-gray-800">{uiText("Produits en stock (")}{products.length})</h2>
+              <h2 className="text-sm font-extrabold text-gray-800">
+                {isAr ? "تسجيل شراء أو مخزون" : "Achats & Entrées de stock"}
+              </h2>
               <button
                 type="button"
                 onClick={() => setShowProductForm(v => !v)}
@@ -592,43 +594,6 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               </form>
             )}
 
-            <div className="space-y-2">
-              {products.length === 0 ? (
-                <p className="text-xs text-gray-500 bg-white rounded-xl p-4 border border-gray-200">
-                  {uiText("Aucun produit enregistré. Ajoutez vos aliments (paille التبن, foin, luzerne sèche, concentré, mélange prêt).")}
-                </p>
-              ) : (
-                products.map(p => {
-                  const auto = computeFeedAutonomy({ product: p, batches, movements });
-                  return (
-                    <div
-                      key={p.id}
-                      className={`bg-white rounded-2xl p-3 border shadow-sm ${
-                        auto.niveau==='critique' ? 'border-red-600 bg-red-100' : auto.alerteRupture ? 'border-rose-400 bg-rose-50/40' : auto.niveau==='anticipation' ? 'border-amber-400 bg-amber-50' : 'border-gray-200'
-                      }`}
-                    >
-                      <div className="flex justify-between items-start gap-2">
-                        <div>
-                          <p className="font-extrabold text-sm text-gray-800">
-                            {p.nom} {p.nom_ar ? `(${p.nom_ar})` : ''}
-                          </p>
-                          <p className="text-[11px] text-gray-500">
-                            {CATEGORY_LABELS[p.categorie]} {uiText("· Composition :")} {p.composition_connue}
-                          </p>
-                        </div>
-                        <span className="text-sm font-black text-[#2C5E43]">
-                          {auto.soldeActuel} {p.unite_base}
-                        </span>
-                      </div>
-                      <p className={`text-xs mt-1.5 font-semibold ${auto.alerteRupture ? 'text-rose-700' : 'text-gray-600'}`}>
-                        {auto.message}
-                      </p>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
             <form onSubmit={handleRecordEntry} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
               <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل شراء أو مخزون أولي أو تصحيح" : "Enregistrer un achat / inventaire initial / correction"}</h3>
               <select
@@ -775,6 +740,51 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 {isAr ? "تسجيل الكمية الواردة" : "Enregistrer l'entrée"}
               </button>
             </form>
+
+            {(() => {
+              const stocked = products
+                .map(p => ({ p, auto: computeFeedAutonomy({ product: p, batches, movements }) }))
+                .filter(({ auto }) => auto.soldeActuel > 0 || auto.alerteRupture || Boolean(auto.niveau));
+              if (stocked.length === 0) return null;
+              return (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-extrabold text-gray-700 uppercase">
+                    {isAr ? `المخزون المتوفر حالياً (${stocked.length})` : `Stock disponible (${stocked.length})`}
+                  </h3>
+                  {stocked.map(({ p, auto }) => (
+                    <div
+                      key={p.id}
+                      className={`bg-white rounded-2xl p-3 border shadow-sm ${
+                        auto.niveau === 'critique'
+                          ? 'border-red-600 bg-red-100'
+                          : auto.alerteRupture
+                          ? 'border-rose-400 bg-rose-50/40'
+                          : auto.niveau === 'anticipation'
+                          ? 'border-amber-400 bg-amber-50'
+                          : 'border-gray-200'
+                      }`}
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <p className="font-extrabold text-sm text-gray-800">
+                            {p.nom} {p.nom_ar ? `(${p.nom_ar})` : ''}
+                          </p>
+                          <p className="text-[11px] text-gray-500">
+                            {uiText(CATEGORY_LABELS[p.categorie])}
+                          </p>
+                        </div>
+                        <span className="text-sm font-black text-[#2C5E43]">
+                          {auto.soldeActuel} {p.unite_base}
+                        </span>
+                      </div>
+                      <p className={`text-xs mt-1.5 font-semibold ${auto.alerteRupture ? 'text-rose-700' : 'text-gray-600'}`}>
+                        {auto.message}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         )}
 
