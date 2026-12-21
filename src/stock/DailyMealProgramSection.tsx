@@ -174,6 +174,83 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
     }
   };
 
+  const handleValidateBatch = async (targetSlots: DailyMealSlotConfig[], label: string) => {
+    const pending = targetSlots.filter(
+      s => s.actif && !movById.has(getMealMovementIdForDate(todayYmd, s.id))
+    );
+    if (pending.length === 0) {
+      setBanner({ type: 'ok', text: `Tous les repas (${label}) sont déjà validés aujourd’hui.` });
+      return;
+    }
+
+    setBusyId(`batch-${label}`);
+    setBanner(null);
+    let okCount = 0;
+    const errors: string[] = [];
+
+    try {
+      for (const slot of pending) {
+        const targetAnimals =
+          slot.groupKind === 'allaitantes' ? groups.lactatingEwes : groups.nonLactatingFlock;
+        if (targetAnimals.length === 0) {
+          errors.push(
+            `${slot.groupKind === 'allaitantes' ? 'Allaitantes' : 'Autres'} (${slot.feedKind}) : 0 animal`
+          );
+          continue;
+        }
+        const prod = resolveProductForMealSlot(slot, products, batches);
+        if (!prod) {
+          errors.push(`${slot.feedKind} (${slot.periode}) : produit non défini`);
+          continue;
+        }
+        const { qtyInBaseUnit, displayText } = computeSlotPlannedQuantity(
+          slot,
+          targetAnimals.length,
+          prod
+        );
+        if (qtyInBaseUnit <= 0) continue;
+
+        try {
+          const periodLabel = slot.periode === 'matin' ? 'Matin' : 'Après-midi / Soir';
+          const groupLabel =
+            slot.groupKind === 'allaitantes'
+              ? `Brebis allaitantes (${targetAnimals.length} têtes)`
+              : `Troupeau sans allaitement (${targetAnimals.length} têtes)`;
+          const feedLabel = slot.feedKind === 'fourrage' ? 'Fourrage' : 'Concentré';
+          const movementId = getMealMovementIdForDate(todayYmd, slot.id);
+
+          const res = await recordFeedOutflowAtomic({
+            movementId,
+            productId: prod.id,
+            dateMouvement: todayYmd,
+            quantite: qtyInBaseUnit,
+            groupeLabel: `${periodLabel} à ${slot.heure} · ${groupLabel}`,
+            beneficiaireAnimalIds: targetAnimals.map(a => a.id),
+            motif: `${periodLabel} · à ${slot.heure} · ${feedLabel} (${displayText})`
+          });
+          if (!res.alreadyExists) okCount++;
+        } catch (err: any) {
+          errors.push(`${prod.nom} : ${err?.message || 'erreur'}`);
+        }
+      }
+
+      if (errors.length === 0) {
+        setBanner({
+          type: 'ok',
+          text: `${okCount} repas validé${okCount > 1 ? 's' : ''} (${label}) et débité${okCount > 1 ? 's' : ''} du stock.`
+        });
+      } else {
+        setBanner({
+          type: okCount > 0 ? 'ok' : 'err',
+          text: `${okCount} repas validé${okCount > 1 ? 's' : ''}. Ignoré(s) : ${errors.join(' · ')}`
+        });
+      }
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const openSlotEditor = (slot: DailyMealSlotConfig) => {
     const resolved = resolveProductForMealSlot(slot, products, batches);
     setEditingDoneMovId(null);
@@ -639,28 +716,67 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
   const morningSlots = slots.filter(s => s.periode === 'matin');
   const eveningSlots = slots.filter(s => s.periode === 'soir');
+  const allPendingCount = activeSlots.filter(
+    s => !movById.has(getMealMovementIdForDate(todayYmd, s.id))
+  ).length;
+  const morningPendingCount = morningSlots.filter(
+    s => s.actif && !movById.has(getMealMovementIdForDate(todayYmd, s.id))
+  ).length;
+  const eveningPendingCount = eveningSlots.filter(
+    s => s.actif && !movById.has(getMealMovementIdForDate(todayYmd, s.id))
+  ).length;
 
   return (
     <div className="bg-white border border-emerald-200 rounded-2xl shadow-sm overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setExpanded(v => !v)}
-        className="w-full bg-[#2C5E43] text-white px-4 py-3 flex items-center justify-between gap-2 text-left"
-      >
-        <div>
-          <p className="text-sm font-black">
+      <div className="w-full bg-[#2C5E43] text-white px-4 py-3 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setExpanded(v => !v)}
+          className="flex-1 text-left min-w-0"
+        >
+          <p className="text-sm font-black leading-tight">
             {isAr
-              ? `🌾 برنامج الوجبات اليومية التلقائي (${doneCount}/${activeSlots.length})`
-              : `🌾 Programme automatique des 8 repas (${doneCount}/${activeSlots.length} faits)`}
+              ? `🌾 برنامج الوجبات اليومية (${doneCount}/${activeSlots.length})`
+              : `🌾 Programme automatique des 8 repas (${doneCount}/${activeSlots.length})`}
           </p>
           <p className="text-[11px] text-green-100 mt-0.5">
             {isAr
               ? `المرضعات: ${groups.lactatingEwes.length} · الباقي: ${groups.nonLactatingFlock.length}${groups.youngLambsUnder30.length > 0 ? ` · رضاعة فقط (<30 ي): ${groups.youngLambsUnder30.length}` : ''}`
               : `Allaitantes : ${groups.lactatingEwes.length} · Autres : ${groups.nonLactatingFlock.length}${groups.youngLambsUnder30.length > 0 ? ` · Allaitement <30j : ${groups.youngLambsUnder30.length}` : ''}`}
           </p>
+        </button>
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {allPendingCount > 0 ? (
+            <button
+              type="button"
+              disabled={busyId !== null}
+              onClick={e => {
+                e.stopPropagation();
+                void handleValidateBatch(activeSlots, 'Journée complète');
+              }}
+              className="bg-white text-[#2C5E43] hover:bg-green-50 disabled:opacity-50 text-[11px] font-black px-2.5 py-1.5 rounded-lg shadow-sm whitespace-nowrap"
+            >
+              {busyId === 'batch-Journée complète'
+                ? '...'
+                : isAr
+                ? `تأكيد الكل (${allPendingCount})`
+                : `Valider les ${allPendingCount} repas`}
+            </button>
+          ) : (
+            <span className="bg-emerald-500/30 border border-emerald-300/40 text-white text-[10px] font-black px-2 py-1 rounded-lg whitespace-nowrap">
+              ✓ {isAr ? 'الكل تمّ' : '8/8 faits'}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setExpanded(v => !v)}
+            className="p-1 rounded-lg hover:bg-white/10"
+            aria-label={expanded ? 'Réduire' : 'Déplier'}
+          >
+            {expanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          </button>
         </div>
-        {expanded ? <ChevronUp className="w-5 h-5 flex-shrink-0" /> : <ChevronDown className="w-5 h-5 flex-shrink-0" />}
-      </button>
+      </div>
 
       {expanded && (
         <div className="p-3 space-y-3">
@@ -678,18 +794,58 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
           {/* MATIN */}
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-black text-amber-800 uppercase">
-              <Sun className="w-4 h-4 text-amber-500" />
-              <span>{isAr ? 'وجبات الصباح (4 وجبات)' : 'Matin (4 repas)'}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-black text-amber-800 uppercase">
+                <Sun className="w-4 h-4 text-amber-500" />
+                <span>{isAr ? 'وجبات الصباح (4 وجبات)' : 'Matin (4 repas)'}</span>
+              </div>
+              {morningPendingCount > 0 ? (
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() => void handleValidateBatch(morningSlots, 'Matin')}
+                  className="bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap"
+                >
+                  {busyId === 'batch-Matin'
+                    ? '...'
+                    : isAr
+                    ? `تأكيد الصباح (${morningPendingCount})`
+                    : `Valider les ${morningPendingCount} repas`}
+                </button>
+              ) : (
+                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  ✓ {isAr ? 'تم الصباح' : '4/4 faits'}
+                </span>
+              )}
             </div>
             <div className="space-y-2">{morningSlots.map(renderSlotCard)}</div>
           </div>
 
           {/* APRÈS-MIDI / SOIR */}
           <div className="space-y-2 pt-1">
-            <div className="flex items-center gap-1.5 text-xs font-black text-indigo-800 uppercase">
-              <Sunset className="w-4 h-4 text-indigo-500" />
-              <span>{isAr ? 'وجبات المساء (4 وجبات)' : 'Après-midi / Soir (4 repas)'}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-black text-indigo-800 uppercase">
+                <Sunset className="w-4 h-4 text-indigo-500" />
+                <span>{isAr ? 'وجبات المساء (4 وجبات)' : 'Après-midi / Soir (4 repas)'}</span>
+              </div>
+              {eveningPendingCount > 0 ? (
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() => void handleValidateBatch(eveningSlots, 'Après-midi')}
+                  className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap"
+                >
+                  {busyId === 'batch-Après-midi'
+                    ? '...'
+                    : isAr
+                    ? `تأكيد المساء (${eveningPendingCount})`
+                    : `Valider les ${eveningPendingCount} repas`}
+                </button>
+              ) : (
+                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  ✓ {isAr ? 'تم المساء' : '4/4 faits'}
+                </span>
+              )}
             </div>
             <div className="space-y-2">{eveningSlots.map(renderSlotCard)}</div>
           </div>
