@@ -555,6 +555,7 @@ export interface DeathRectificationLog {
 }
 
 export type FeedProductCategory =
+  | 'fourrage'
   | 'paille'
   | 'foin'
   | 'luzerne_seche'
@@ -562,12 +563,14 @@ export type FeedProductCategory =
   | 'melange_pret'
   | 'autre';
 
+export type FeedUnit = 'kg' | 'botte' | 'quintal';
+
 export interface FeedProductRecord {
   id: string; // Identifiant stable (séparé de `formulas`!)
   nom: string;
   nom_ar?: string;
   categorie: FeedProductCategory;
-  unite_base: 'kg' | 'botte';
+  unite_base: FeedUnit;
   composition_connue: 'complete' | 'partielle' | 'inconnue';
   composition_notes?: string; // Jamais de composition inventée (ex: tchicha)
   prix_remplacement_actuel_dzd?: number; // Par kg ou par botte (undefined = à renseigner)
@@ -586,7 +589,7 @@ export interface FeedStockBatchRecord {
   fournisseur?: string;
   quantite_initiale: number; // En unité du produit (fractions de botte acceptées)
   quantite_restante: number;
-  unite: 'kg' | 'botte';
+  unite: FeedUnit;
   poids_par_botte_kg?: number; // Propre à chaque achat
   poids_botte_estime?: boolean; // Mention « estimé » si nécessaire
   prix_unitaire_dzd?: number; // Prix payé par kg ou botte (undefined = à renseigner)
@@ -612,7 +615,7 @@ export interface FeedStockMovementRecord {
   date_mouvement: string; // YYYY-MM-DD
   quantite: number; // Positif pour entrée/annulation, positif en valeur absolue pour sortie
   quantite_kg_equiv?: number;
-  unite: 'kg' | 'botte';
+  unite: FeedUnit;
   groupe_label?: string;
   lot_id?: number;
   beneficiaire_animal_ids?: string[];
@@ -655,7 +658,7 @@ export interface BoardingAllocationRecord {
   proprietaire_nom: string;
   animal_id: string;
   quantite: number;
-  unite: 'kg' | 'botte';
+  unite: FeedUnit;
   quantite_kg_equiv?: number;
   mode_mesure: 'mesuree' | 'estimee';
   prix_unitaire_fige_dzd?: number;

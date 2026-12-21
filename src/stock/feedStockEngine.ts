@@ -5,7 +5,8 @@ import {
   type FeedBatchConsumptionSlice,
   type FeedProductRecord,
   type FeedStockBatchRecord,
-  type FeedStockMovementRecord
+  type FeedStockMovementRecord,
+  type FeedUnit
 } from '../db';
 import { addDaysYmd, diffDaysYmd, getTodayLocalYmd } from '../utils/gestation';
 
@@ -138,6 +139,8 @@ export const recordFeedEntryAtomic = async (
         quantite_kg_equiv:
           product.unite_base === 'kg'
             ? round3(input.quantite)
+            : product.unite_base === 'quintal'
+            ? round3(input.quantite * 100)
             : input.poidsParBotteKg
             ? round3(input.quantite * input.poidsParBotteKg)
             : undefined,
@@ -267,7 +270,7 @@ export const recordFeedOutflowAtomic = async (
       let totalCost = 0;
       let costUnknown = false;
       let totalKgEquiv = 0;
-      let hasKgEquiv = product.unite_base === 'kg';
+      let hasKgEquiv = product.unite_base === 'kg' || product.unite_base === 'quintal';
 
       for (const batch of activeBatches) {
         if (toDebit <= 0) break;
@@ -285,6 +288,8 @@ export const recordFeedOutflowAtomic = async (
 
         if (product.unite_base === 'kg') {
           totalKgEquiv = round3(totalKgEquiv + take);
+        } else if (product.unite_base === 'quintal') {
+          totalKgEquiv = round3(totalKgEquiv + take * 100);
         } else if (batch.poids_par_botte_kg) {
           hasKgEquiv = true;
           totalKgEquiv = round3(totalKgEquiv + take * batch.poids_par_botte_kg);
@@ -354,7 +359,12 @@ export const recordFeedOutflowAtomic = async (
             animal_id: aid,
             quantite: qte,
             unite: product.unite_base,
-            quantite_kg_equiv: product.unite_base === 'kg' ? qte : undefined,
+            quantite_kg_equiv:
+              product.unite_base === 'kg'
+                ? qte
+                : product.unite_base === 'quintal'
+                ? round3(qte * 100)
+                : undefined,
             mode_mesure: isMeasured ? 'mesuree' : 'estimee',
             prix_unitaire_fige_dzd: effectiveUnitPrice,
             cout_fige_dzd:
@@ -442,7 +452,7 @@ export const reverseFeedOutflowAtomic = async (
 export interface FeedAutonomyEstimate {
   productId: string;
   productName: string;
-  unite: 'kg' | 'botte';
+  unite: FeedUnit;
   soldeActuel: number;
   status: 'disponible' | 'indisponible';
   sourceConso: 'historique' | 'reference_manuelle' | 'aucune';

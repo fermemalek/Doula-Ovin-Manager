@@ -13,6 +13,7 @@ import {
   type FeedProductRecord,
   type FeedStockBatchRecord,
   type FeedStockMovementRecord,
+  type FeedUnit,
   type Lot,
   type OwnerSettlementRecord,
   type OwnershipType
@@ -39,13 +40,16 @@ interface FeedStockAndBoardingViewProps {
 }
 
 const CATEGORY_LABELS: Record<FeedProductCategory, string> = {
+  fourrage: 'Fourrage (paille, foin, luzerne…)',
   paille: 'Paille (التبن)',
   foin: 'Foin',
   luzerne_seche: 'Luzerne sèche',
-  concentre: 'Concentré / Orge / Maïs',
+  concentre: 'Concentré (orge, maïs, son…)',
   melange_pret: 'Mélange prêt',
   autre: 'Autre aliment'
 };
+
+const FORM_CATEGORIES: FeedProductCategory[] = ['fourrage', 'concentre', 'melange_pret', 'autre'];
 
 export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> = ({ onBack }) => {
   const isAr = useLanguage().language === 'ar';
@@ -65,8 +69,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [showProductForm, setShowProductForm] = useState(false);
   const [prodNom, setProdNom] = useState('');
   const [prodNomAr, setProdNomAr] = useState('');
-  const [prodCat, setProdCat] = useState<FeedProductCategory>('concentre');
-  const [prodUnite, setProdUnite] = useState<'kg' | 'botte'>('kg');
+  const [prodCat, setProdCat] = useState<FeedProductCategory>('fourrage');
+  const [prodUnite, setProdUnite] = useState<FeedUnit>('kg');
   const [prodCompoStatut, setProdCompoStatut] = useState<'inconnue' | 'partielle' | 'complete'>('inconnue');
   const [prodCompoTexte, setProdCompoTexte] = useState('');
   const [prodConsoRef, setProdConsoRef] = useState('');
@@ -406,7 +410,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         ))}
       </div>
 
-      <div className="p-4 space-y-4">
+      <div className="p-4 space-y-4 max-w-2xl mx-auto">
         {banner && (
           <div
             className={`p-3 rounded-xl text-xs font-bold border ${
@@ -434,78 +438,142 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
 
             {showProductForm && (
               <form onSubmit={handleCreateProduct} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-                <h3 className="text-xs font-extrabold text-gray-700 uppercase">{uiText("Nouveau produit alimentaire")}</h3>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    required
-                    placeholder={uiText("Nom (ex: Mélange prêt, Paille...)")}
-                    value={prodNom}
-                    onChange={e => setProdNom(e.target.value)}
-                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                  />
-                  <input
-                    type="text"
-                    placeholder={uiText("Nom arabe (ex: التبن)")}
-                    value={prodNomAr}
-                    onChange={e => setProdNomAr(e.target.value)}
-                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                  />
+                <h3 className="text-xs font-extrabold text-gray-800 uppercase">{uiText("Nouveau produit alimentaire")}</h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      {isAr ? "اسم العلف *" : "Nom de l'aliment *"}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder={isAr ? "مثال: تبن، قرط، شعير، خلطة جاهزة" : "Ex : Paille, Foin, Orge, Mélange prêt"}
+                      value={prodNom}
+                      onChange={e => setProdNom(e.target.value)}
+                      className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      {isAr ? "الاسم بالعربية (اختياري)" : "Nom en arabe (facultatif)"}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={isAr ? "مثال: التبن" : "Ex : التبن"}
+                      value={prodNomAr}
+                      onChange={e => setProdNomAr(e.target.value)}
+                      className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={prodCat}
-                    onChange={e => setProdCat(e.target.value as FeedProductCategory)}
-                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                  >
-                    {(Object.keys(CATEGORY_LABELS) as FeedProductCategory[]).map(k => (
-                      <option key={k} value={k}>{CATEGORY_LABELS[k]}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={prodUnite}
-                    onChange={e => setProdUnite(e.target.value as 'kg' | 'botte')}
-                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                  >
-                    <option value="kg">{uiText("Unité : kg")}</option>
-                    <option value="botte">{uiText("Unité : botte")}</option>
-                  </select>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      {isAr ? "عائلة العلف" : "Famille d'aliment"}
+                    </label>
+                    <select
+                      value={prodCat}
+                      onChange={e => setProdCat(e.target.value as FeedProductCategory)}
+                      className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
+                    >
+                      {FORM_CATEGORIES.map(k => (
+                        <option key={k} value={k}>{uiText(CATEGORY_LABELS[k])}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      {isAr ? "وحدة القياس" : "Unité de mesure"}
+                    </label>
+                    <select
+                      value={prodUnite}
+                      onChange={e => setProdUnite(e.target.value as FeedUnit)}
+                      className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
+                    >
+                      <option value="kg">{isAr ? "كيلوغرام (kg)" : "Kilo (kg)"}</option>
+                      <option value="botte">{isAr ? "بالة (botte)" : "Botte"}</option>
+                      <option value="quintal">{isAr ? "قنطار (100 كغ)" : "Quintal (100 kg)"}</option>
+                    </select>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={prodCompoStatut}
-                    onChange={e => setProdCompoStatut(e.target.value as 'inconnue' | 'partielle' | 'complete')}
-                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                  >
-                    <option value="inconnue">{uiText("Composition : inconnue")}</option>
-                    <option value="partielle">{uiText("Composition : partielle")}</option>
-                    <option value="complete">{uiText("Composition : complète")}</option>
-                  </select>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      {isAr ? "هل تعرف مكونات هذا العلف؟" : "Connaissez-vous la composition ?"}
+                    </label>
+                    <select
+                      value={prodCompoStatut}
+                      onChange={e => setProdCompoStatut(e.target.value as 'inconnue' | 'partielle' | 'complete')}
+                      className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
+                    >
+                      <option value="inconnue">{isAr ? "غير معروفة" : "Je ne la connais pas"}</option>
+                      <option value="partielle">{isAr ? "معروفة جزئياً" : "En partie seulement"}</option>
+                      <option value="complete">{isAr ? "معروفة بالكامل" : "Oui, composition connue"}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      {isAr ? "تنبيه قبل النفاد (بالأيام)" : "Alerte stock bas (jours d'avance)"}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={prodSeuilJours}
+                      onChange={e => setProdSeuilJours(e.target.value)}
+                      className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                    <p className="text-[10px] text-gray-500 mt-0.5">
+                      {isAr ? "مثال: 7 = تنبيه قبل انتهاء المخزون بـ 7 أيام" : "Ex : 7 = alerte 7 jours avant la fin du stock"}
+                    </p>
+                  </div>
+                </div>
+
+                {prodCompoStatut !== 'inconnue' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      {isAr ? "تفاصيل المكونات (اختياري)" : "Détails de la composition (facultatif)"}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={isAr ? "مثال: 50% شعير، 30% ذرة، 20% نخالة" : "Ex : 50 % orge, 30 % maïs, 20 % son"}
+                      value={prodCompoTexte}
+                      onChange={e => setProdCompoTexte(e.target.value)}
+                      className="w-full border border-gray-300 rounded-lg p-2 text-xs"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                    {isAr
+                      ? `الاستهلاك اليومي المعتاد (${prodUnite}/يوم — اختياري)`
+                      : `Consommation habituelle par jour (${prodUnite}/jour — facultatif)`}
+                  </label>
                   <input
                     type="number"
-                    min="1"
-                    value={prodSeuilJours}
-                    onChange={e => setProdSeuilJours(e.target.value)}
-                    placeholder={uiText("Seuil alerte (jours)")}
-                    className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    step="0.1"
+                    min="0"
+                    placeholder={
+                      prodUnite === 'botte'
+                        ? 'Ex : 2 bottes/jour'
+                        : prodUnite === 'quintal'
+                        ? 'Ex : 0,2 quintal/jour'
+                        : 'Ex : 12,8 kg/jour'
+                    }
+                    value={prodConsoRef}
+                    onChange={e => setProdConsoRef(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-2 text-xs"
                   />
+                  <p className="text-[10px] text-gray-500 mt-0.5">
+                    {isAr
+                      ? "تُستخدم لحساب الأيام المتبقية قبل تسجيل أولى عمليات الصرف."
+                      : "Sert à estimer vos jours de stock restants dès le début, avant vos premières sorties."}
+                  </p>
                 </div>
-                <input
-                  type="text"
-                  placeholder={uiText("Composition libre (optionnel — jamais forcée)")}
-                  value={prodCompoTexte}
-                  onChange={e => setProdCompoTexte(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg p-2 text-xs"
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  placeholder={uiText("Conso de référence manuelle / jour (optionnel)")}
-                  value={prodConsoRef}
-                  onChange={e => setProdConsoRef(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg p-2 text-xs"
-                />
+
                 <button
                   type="submit"
                   disabled={busy}
@@ -590,7 +658,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   step="0.01"
                   min="0.01"
                   required
-                  placeholder={`Quantité (${selectedEntryProduct?.unite_base || 'kg/botte'})`}
+                  placeholder={`Quantité (${selectedEntryProduct?.unite_base || 'kg / botte / quintal'})`}
                   value={entryQty}
                   onChange={e => setEntryQty(e.target.value)}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
