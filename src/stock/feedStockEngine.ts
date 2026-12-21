@@ -313,6 +313,34 @@ export const recordFeedEntryAtomic = async (
   );
 };
 
+/**
+ * Réactive un lot précédemment masqué par un « Inventaire initial » (`statut === 'inclus_inventaire'`)
+ * afin qu'il se cumule à nouveau dans le stock disponible.
+ */
+export const reactivateReplacedBatchAtomic = async (
+  batchId: string
+): Promise<FeedStockBatchRecord> => {
+  return db.transaction('rw', [db.feed_stock_batches], async () => {
+    const batch = await db.feed_stock_batches.get(batchId);
+    if (!batch) throw new Error('Lot introuvable.');
+    if (batch.statut !== 'inclus_inventaire') {
+      return batch;
+    }
+    const restoredQty = round3(batch.quantite_initiale);
+    await db.feed_stock_batches.update(batchId, {
+      statut: 'actif',
+      quantite_restante: restoredQty,
+      inclus_dans_inventaire_id: undefined
+    });
+    return {
+      ...batch,
+      statut: 'actif',
+      quantite_restante: restoredQty,
+      inclus_dans_inventaire_id: undefined
+    };
+  });
+};
+
 export interface IndividualShareInput {
   animalId: string;
   quantite: number;

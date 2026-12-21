@@ -21,6 +21,7 @@ import {
 import {
   computeFeedAutonomy,
   ensureDefaultAndIngredientFeedProducts,
+  reactivateReplacedBatchAtomic,
   recordFeedEntryAtomic,
   recordFeedOutflowAtomic,
   reverseFeedOutflowAtomic,
@@ -811,6 +812,73 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       })()}
                     </div>
                   ))}
+                </div>
+              );
+            })()}
+
+            {(() => {
+              const hiddenBatches = batches
+                .filter(b => b.statut === 'inclus_inventaire')
+                .sort((a, b) => b.date_entree.localeCompare(a.date_entree));
+              if (hiddenBatches.length === 0) return null;
+              return (
+                <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2">
+                  <h3 className="text-xs font-extrabold text-amber-900 uppercase">
+                    {isAr
+                      ? `مشتريات سابقة مخفية بسبب الجرد الأولي (${hiddenBatches.length})`
+                      : `Entrées antérieures remplacées par un inventaire (${hiddenBatches.length})`}
+                  </h3>
+                  <p className="text-[11px] text-amber-800">
+                    {isAr
+                      ? "يمكنك استرجاع أي كمية سابقة بنقرة واحدة لإضافتها مجدداً إلى المخزون."
+                      : "Vos quantités précédentes ne sont pas perdues : cliquez sur « Réactiver » pour les cumuler à nouveau dans votre stock."}
+                  </p>
+                  <div className="space-y-1.5">
+                    {hiddenBatches.map(b => {
+                      const prod = products.find(p => p.id === b.product_id);
+                      return (
+                        <div
+                          key={b.id}
+                          className="bg-white rounded-xl p-2.5 border border-amber-200 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-extrabold text-gray-800">
+                              {prod ? `${prod.nom}${prod.nom_ar ? ` (${prod.nom_ar})` : ''}` : b.product_id} —{' '}
+                              <span className="text-[#2C5E43]">{b.quantite_initiale} {b.unite}</span>
+                            </p>
+                            <p className="text-[11px] text-gray-500">
+                              {b.date_entree}
+                              {b.fournisseur ? ` · ${b.fournisseur}` : ''}
+                              {b.prix_unitaire_dzd !== undefined ? ` · ${b.prix_unitaire_dzd} DA` : ''}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              setBanner(null);
+                              try {
+                                await reactivateReplacedBatchAtomic(b.id);
+                                setBanner({
+                                  type: 'ok',
+                                  text: `Lot réactivé (+${b.quantite_initiale} ${b.unite} ajoutés au stock).`
+                                });
+                                await loadAll();
+                              } catch (err: any) {
+                                setBanner({ type: 'err', text: err?.message || 'Erreur de réactivation.' });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                            className="bg-[#2C5E43] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex-shrink-0"
+                          >
+                            {isAr ? "استرجاع" : "Réactiver"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}
