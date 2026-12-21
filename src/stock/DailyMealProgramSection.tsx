@@ -1,0 +1,712 @@
+// src/stock/DailyMealProgramSection.tsx
+import React, { useState, useEffect, useCallback } from 'react';
+import { CheckCircle2, Edit3, RotateCcw, Sun, Sunset, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  db,
+  type Animal,
+  type AnimalStayRecord,
+  type FeedProductRecord,
+  type FeedStockBatchRecord,
+  type FeedStockMovementRecord,
+  type FeedUnit
+} from '../db';
+import { useLanguage } from '../context/LanguageContext';
+import { getTodayLocalYmd } from '../utils/gestation';
+import {
+  ensureDefaultAndIngredientFeedProducts,
+  recordFeedOutflowAtomic,
+  reverseFeedOutflowAtomic,
+  updateFeedOutflowAtomic
+} from './feedStockEngine';
+import {
+  computeDailyMealGroups,
+  computeSlotPlannedQuantity,
+  getMealMovementIdForDate,
+  getProductStockBalance,
+  loadDailyMealProgram,
+  resolveProductForMealSlot,
+  saveDailyMealProgram,
+  type DailyMealQtyMode,
+  type DailyMealSlotConfig
+} from './dailyMealProgram';
+
+interface DailyMealProgramSectionProps {
+  onOpenManualDistribution?: () => void;
+}
+
+const extractTimeFromText = (text?: string): string => {
+  if (!text) return '';
+  const m = text.match(/\b(\d{2}:\d{2})\b/);
+  return m ? m[1] : '';
+};
+
+export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = ({
+  onOpenManualDistribution
+}) => {
+  const { language } = useLanguage();
+  const isAr = language === 'ar';
+  const todayYmd = getTodayLocalYmd();
+
+  const [slots, setSlots] = useState<DailyMealSlotConfig[]>(() => loadDailyMealProgram());
+  const [products, setProducts] = useState<FeedProductRecord[]>([]);
+  const [batches, setBatches] = useState<FeedStockBatchRecord[]>([]);
+  const [todayMovements, setTodayMovements] = useState<FeedStockMovementRecord[]>([]);
+  const [animals, setAnimals] = useState<Animal[]>([]);
+  const [stays, setStays] = useState<AnimalStayRecord[]>([]);
+  const [expanded, setExpanded] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Édition de la règle d'un créneau du programme
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [editSlotProductId, setEditSlotProductId] = useState('');
+  const [editSlotHeure, setEditSlotHeure] = useState('07:30');
+  const [editSlotQtyMode, setEditSlotQtyMode] = useState<DailyMealQtyMode>('fixe');
+  const [editSlotQtyVal, setEditSlotQtyVal] = useState('');
+  const [editSlotQtyUnit, setEditSlotQtyUnit] = useState<FeedUnit>('botte');
+  const [editSlotActif, setEditSlotActif] = useState(true);
+
+  // Édition d'un repas déjà validé aujourd'hui
+  const [editingDoneMovId, setEditingDoneMovId] = useState<string | null>(null);
+  const [editDoneProductId, setEditDoneProductId] = useState('');
+  const [editDoneTime, setEditDoneTime] = useState('07:30');
+  const [editDoneQty, setEditDoneQty] = useState('');
+  const [editDoneUnit, setEditDoneUnit] = useState<FeedUnit>('kg');
+  const [editDoneNote, setEditDoneNote] = useState('');
+
+  const loadData = useCallback(async () => {
+    await ensureDefaultAndIngredientFeedProducts();
+    const [p, b, m, a, s] = await Promise.all([
+      db.feed_products.toArray(),
+      db.feed_stock_batches.toArray(),
+      db.feed_stock_movements
+        .where('date_mouvement')
+        .equals(todayYmd)
+        .toArray(),
+      db.animals.toArray(),
+      db.animal_stays.toArray()
+    ]);
+    setProducts(p.filter(x => !x.archive));
+    setBatches(b);
+    setTodayMovements(m.filter(x => x.type_mouvement === 'sortie' && !x.est_annule));
+    setAnimals(a);
+    setStays(s);
+  }, [todayYmd]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const groups = computeDailyMealGroups(animals, stays, todayYmd);
+  const movById = new Map(todayMovements.map(m => [m.id, m]));
+
+  const activeSlots = slots.filter(s => s.actif);
+  const doneCount = activeSlots.filter(s => movById.has(getMealMovementIdForDate(todayYmd, s.id))).length;
+
+  const stockedProducts = products
+    .map(p => ({ p, solde: getProductStockBalance(p.id, batches) }))
+    .filter(item => item.solde > 0);
+
+  const handleValidateSlot = async (slot: DailyMealSlotConfig) => {
+    const targetAnimals =
+      slot.groupKind === 'allaitantes' ? groups.lactatingEwes : groups.nonLactatingFlock;
+    if (targetAnimals.length === 0) {
+      setBanner({
+        type: 'err',
+        text:
+          slot.groupKind === 'allaitantes'
+            ? 'Aucune brebis allaitante active aujourd’hui.'
+            : 'Aucun animal éligible dans ce groupe aujourd’hui.'
+      });
+      return;
+    }
+
+    const prod = resolveProductForMealSlot(slot, products, batches);
+    if (!prod) {
+      setBanner({
+        type: 'err',
+        text: 'Aucun produit correspondant trouvé. Cliquez sur « Modifier » pour choisir le produit en stock.'
+      });
+      return;
+    }
+
+    const { qtyInBaseUnit, displayText } = computeSlotPlannedQuantity(
+      slot,
+      targetAnimals.length,
+      prod
+    );
+    if (qtyInBaseUnit <= 0) {
+      setBanner({ type: 'err', text: 'Quantité invalide pour ce repas.' });
+      return;
+    }
+
+    setBusyId(slot.id);
+    setBanner(null);
+    try {
+      const periodLabel = slot.periode === 'matin' ? 'Matin' : 'Après-midi / Soir';
+      const groupLabel =
+        slot.groupKind === 'allaitantes'
+          ? `Brebis allaitantes (${targetAnimals.length} têtes)`
+          : `Troupeau sans allaitement (${targetAnimals.length} têtes)`;
+      const feedLabel = slot.feedKind === 'fourrage' ? 'Fourrage' : 'Concentré';
+      const movementId = getMealMovementIdForDate(todayYmd, slot.id);
+
+      const res = await recordFeedOutflowAtomic({
+        movementId,
+        productId: prod.id,
+        dateMouvement: todayYmd,
+        quantite: qtyInBaseUnit,
+        groupeLabel: `${periodLabel} à ${slot.heure} · ${groupLabel}`,
+        beneficiaireAnimalIds: targetAnimals.map(a => a.id),
+        motif: `${periodLabel} · à ${slot.heure} · ${feedLabel} (${displayText})`
+      });
+      setBanner({
+        type: 'ok',
+        text: res.alreadyExists
+          ? 'Repas déjà validé aujourd’hui.'
+          : `Repas validé : ${prod.nom} — ${displayText} débités du stock.`
+      });
+      await loadData();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la validation du repas.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openSlotEditor = (slot: DailyMealSlotConfig) => {
+    const resolved = resolveProductForMealSlot(slot, products, batches);
+    setEditingDoneMovId(null);
+    setEditingSlotId(slot.id);
+    setEditSlotProductId(slot.productId || resolved?.id || '');
+    setEditSlotHeure(slot.heure);
+    setEditSlotQtyMode(slot.qtyMode);
+    setEditSlotQtyVal(String(slot.qtyValue));
+    setEditSlotQtyUnit(slot.qtyUnit);
+    setEditSlotActif(slot.actif);
+  };
+
+  const saveSlotEditor = (slotId: string) => {
+    const val = Number(editSlotQtyVal.replace(',', '.'));
+    if (!Number.isFinite(val) || val <= 0) {
+      setBanner({ type: 'err', text: 'Indiquez une quantité valide (> 0).' });
+      return;
+    }
+    const next = slots.map(s =>
+      s.id === slotId
+        ? {
+            ...s,
+            productId: editSlotProductId || undefined,
+            heure: editSlotHeure || s.heure,
+            qtyMode: editSlotQtyMode,
+            qtyValue: val,
+            qtyUnit: editSlotQtyMode === 'g_par_tete' ? 'kg' : editSlotQtyUnit,
+            actif: editSlotActif
+          }
+        : s
+    );
+    setSlots(next);
+    saveDailyMealProgram(next);
+    setEditingSlotId(null);
+    setBanner({ type: 'ok', text: 'Programme du repas mis à jour.' });
+  };
+
+  const openDoneMovementEditor = (mov: FeedStockMovementRecord, slot: DailyMealSlotConfig) => {
+    setEditingSlotId(null);
+    setEditingDoneMovId(mov.id);
+    setEditDoneProductId(mov.product_id);
+    setEditDoneTime(extractTimeFromText(mov.motif) || extractTimeFromText(mov.groupe_label) || slot.heure);
+    const prod = products.find(p => p.id === mov.product_id);
+    if (prod?.unite_base === 'quintal') {
+      setEditDoneUnit('kg');
+      setEditDoneQty(String(Math.round(mov.quantite * 100 * 1000) / 1000));
+    } else {
+      setEditDoneUnit(mov.unite);
+      setEditDoneQty(String(mov.quantite));
+    }
+    setEditDoneNote(mov.motif || '');
+  };
+
+  const saveDoneMovementEditor = async (mov: FeedStockMovementRecord, slot: DailyMealSlotConfig) => {
+    const rawQty = Number(editDoneQty.replace(',', '.'));
+    if (!Number.isFinite(rawQty) || rawQty <= 0) {
+      setBanner({ type: 'err', text: 'Indiquez une quantité valide (> 0).' });
+      return;
+    }
+    const targetProd = products.find(p => p.id === editDoneProductId);
+    const baseUnit = targetProd?.unite_base || mov.unite;
+    let qtyToStore = rawQty;
+    if (baseUnit === 'quintal' && editDoneUnit === 'kg') {
+      qtyToStore = Math.round((rawQty / 100) * 10000) / 10000;
+    } else if (baseUnit === 'kg' && editDoneUnit === 'quintal') {
+      qtyToStore = Math.round(rawQty * 100 * 1000) / 1000;
+    }
+
+    setBusyId(slot.id);
+    setBanner(null);
+    try {
+      const periodLabel = slot.periode === 'matin' ? 'Matin' : 'Après-midi / Soir';
+      const nTetes = mov.beneficiaire_animal_ids?.length || 0;
+      const groupName =
+        slot.groupKind === 'allaitantes'
+          ? `Brebis allaitantes (${nTetes} têtes)`
+          : `Troupeau sans allaitement (${nTetes} têtes)`;
+      const timePart = editDoneTime.trim() ? `à ${editDoneTime.trim()}` : '';
+      const cleanedNote = editDoneNote.trim();
+      const nextMotif = cleanedNote
+        ? cleanedNote.replace(/\b\d{2}:\d{2}\b/, editDoneTime.trim() || slot.heure)
+        : [periodLabel, timePart].filter(Boolean).join(' · ');
+
+      await updateFeedOutflowAtomic({
+        movementId: mov.id,
+        productId: editDoneProductId,
+        quantite: qtyToStore,
+        groupeLabel: `${periodLabel}${timePart ? ` ${timePart}` : ''} · ${groupName}`,
+        motif: nextMotif
+      });
+      setEditingDoneMovId(null);
+      setBanner({ type: 'ok', text: 'Repas modifié et stock FIFO recalculé.' });
+      await loadData();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la modification du repas.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const cancelDoneMovement = async (mov: FeedStockMovementRecord, slotId: string) => {
+    const motif = window.prompt('Motif de l’annulation du repas (stock restauré) :', 'Erreur de saisie');
+    if (!motif || !motif.trim()) return;
+    setBusyId(slotId);
+    setBanner(null);
+    try {
+      await reverseFeedOutflowAtomic(mov.id, motif.trim());
+      setEditingDoneMovId(null);
+      setBanner({ type: 'ok', text: 'Repas annulé et quantité restaurée dans le stock.' });
+      await loadData();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de l’annulation.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const renderSlotCard = (slot: DailyMealSlotConfig) => {
+    const targetAnimals =
+      slot.groupKind === 'allaitantes' ? groups.lactatingEwes : groups.nonLactatingFlock;
+    const prod = resolveProductForMealSlot(slot, products, batches);
+    const solde = prod ? getProductStockBalance(prod.id, batches) : 0;
+    const { displayText } = computeSlotPlannedQuantity(slot, targetAnimals.length, prod);
+    const movId = getMealMovementIdForDate(todayYmd, slot.id);
+    const doneMov = movById.get(movId);
+    const isBusy = busyId === slot.id;
+    const isEditingRule = editingSlotId === slot.id;
+    const isEditingDone = doneMov && editingDoneMovId === doneMov.id;
+    const doneProd = doneMov ? products.find(p => p.id === doneMov.product_id) : undefined;
+    const doneTime = doneMov
+      ? extractTimeFromText(doneMov.motif) || extractTimeFromText(doneMov.groupe_label) || slot.heure
+      : slot.heure;
+
+    const groupTitle =
+      slot.groupKind === 'allaitantes'
+        ? isAr
+          ? `النعاج المرضعات (${targetAnimals.length})`
+          : `Brebis allaitantes (${targetAnimals.length} tête${targetAnimals.length > 1 ? 's' : ''})`
+        : isAr
+        ? `باقي القطيع بدون رضاعة (${targetAnimals.length})`
+        : `Troupeau sans allaitement (${targetAnimals.length} tête${targetAnimals.length > 1 ? 's' : ''})`;
+
+    return (
+      <div
+        key={slot.id}
+        className={`rounded-xl border p-3 space-y-2 transition-all ${
+          !slot.actif
+            ? 'bg-slate-50 border-slate-200 opacity-60'
+            : doneMov
+            ? 'bg-emerald-50/80 border-emerald-300'
+            : slot.groupKind === 'allaitantes'
+            ? 'bg-green-50/40 border-green-200'
+            : 'bg-white border-slate-200'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-black text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded">
+                {doneMov ? doneTime : slot.heure}
+              </span>
+              <span
+                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                  slot.feedKind === 'fourrage'
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-orange-100 text-orange-900'
+                }`}
+              >
+                {slot.feedKind === 'fourrage'
+                  ? isAr ? '1. علف خشن' : '1. Fourrage'
+                  : isAr ? '2. مركز (بعد 30 د)' : '2. Concentré (+30 min)'}
+              </span>
+              {doneMov && (
+                <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" /> {isAr ? 'تمّ' : 'Fait'}
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-extrabold text-slate-800 mt-1">{groupTitle}</p>
+            {doneMov ? (
+              <p className="text-[11px] font-bold text-emerald-800">
+                {doneProd?.nom || doneMov.product_id} —{' '}
+                {doneMov.unite === 'quintal'
+                  ? `${Math.round(doneMov.quantite * 100 * 100) / 100} kg (${doneMov.quantite} q)`
+                  : `${doneMov.quantite} ${doneMov.unite}`}
+                {doneMov.cout_total_dzd !== undefined ? ` · ${doneMov.cout_total_dzd.toFixed(0)} DA` : ''}
+              </p>
+            ) : (
+              <p className="text-[11px] font-semibold text-slate-600">
+                {prod ? (
+                  <>
+                    <span className="font-extrabold text-[#2C5E43]">{prod.nom}</span> — {displayText}{' '}
+                    <span className="text-[10px] text-slate-400">
+                      (stock : {solde} {prod.unite_base})
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-rose-600">Produit à sélectionner</span>
+                )}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1 flex-shrink-0 items-end">
+            {!doneMov && slot.actif && (
+              <button
+                type="button"
+                disabled={isBusy || targetAnimals.length === 0}
+                onClick={() => void handleValidateSlot(slot)}
+                className="bg-[#2C5E43] hover:bg-[#234b35] disabled:opacity-40 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg"
+              >
+                {isBusy ? '...' : isAr ? 'تأكيد' : 'Valider'}
+              </button>
+            )}
+            <div className="flex gap-1">
+              {doneMov ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() =>
+                      isEditingDone ? setEditingDoneMovId(null) : openDoneMovementEditor(doneMov, slot)
+                    }
+                    className="bg-white border border-slate-300 text-slate-700 text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1"
+                  >
+                    <Edit3 className="w-3 h-3" /> {isAr ? 'تعديل' : 'Modifier'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void cancelDoneMovement(doneMov, slot.id)}
+                    className="bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1"
+                    title="Annuler et restaurer le stock"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => (isEditingRule ? setEditingSlotId(null) : openSlotEditor(slot))}
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1"
+                >
+                  <Edit3 className="w-3 h-3" /> {isAr ? 'تعديل' : 'Modifier'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Formulaire d'édition de la règle du programme */}
+        {isEditingRule && (
+          <div className="pt-2 border-t border-slate-200 space-y-2 text-xs bg-slate-50 rounded-lg p-2.5">
+            <p className="text-[10px] font-extrabold uppercase text-slate-600">
+              {isAr ? 'تعديل إعدادات الوجبة اليومية' : 'Modifier ce repas (programme quotidien)'}
+            </p>
+            <select
+              value={editSlotProductId}
+              onChange={e => {
+                const pid = e.target.value;
+                setEditSlotProductId(pid);
+                const pr = products.find(x => x.id === pid);
+                if (pr && editSlotQtyMode === 'fixe') {
+                  setEditSlotQtyUnit(pr.unite_base === 'botte' ? 'botte' : 'kg');
+                }
+              }}
+              className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+            >
+              <option value="">-- Produit automatique --</option>
+              {(stockedProducts.length > 0 ? stockedProducts : products.map(p => ({ p, solde: 0 }))).map(
+                ({ p, solde: s }) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nom} ({s} {p.unite_base})
+                  </option>
+                )
+              )}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500">Heure</label>
+                <input
+                  type="time"
+                  value={editSlotHeure}
+                  onChange={e => setEditSlotHeure(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500">Mode de calcul</label>
+                <select
+                  value={editSlotQtyMode}
+                  onChange={e => setEditSlotQtyMode(e.target.value as DailyMealQtyMode)}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                >
+                  <option value="fixe">Quantité fixe</option>
+                  <option value="g_par_tete">Grammes / tête</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                step="0.001"
+                min="0.001"
+                value={editSlotQtyVal}
+                onChange={e => setEditSlotQtyVal(e.target.value)}
+                placeholder={editSlotQtyMode === 'g_par_tete' ? 'Ex: 400 (g/tête)' : 'Ex: 0.333'}
+                className="border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+              />
+              {editSlotQtyMode === 'g_par_tete' ? (
+                <div className="flex items-center px-2 text-[11px] font-bold text-slate-600 bg-slate-100 rounded-lg">
+                  g / tête
+                </div>
+              ) : (
+                <select
+                  value={editSlotQtyUnit}
+                  onChange={e => setEditSlotQtyUnit(e.target.value as FeedUnit)}
+                  className="border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                >
+                  <option value="botte">Botte</option>
+                  <option value="kg">kg</option>
+                  <option value="quintal">quintal</option>
+                </select>
+              )}
+            </div>
+            {editSlotQtyMode === 'fixe' && editSlotQtyUnit === 'botte' && (
+              <div className="flex flex-wrap gap-1">
+                {[
+                  ['1/6 (0,17)', '0.167'],
+                  ['1/3 (0,33)', '0.333'],
+                  ['1/2 (0,5)', '0.5'],
+                  ['1 botte', '1']
+                ].map(([lbl, v]) => (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => setEditSlotQtyVal(v)}
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900"
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={editSlotActif}
+                onChange={e => setEditSlotActif(e.target.checked)}
+              />
+              Repas actif dans le programme quotidien
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => saveSlotEditor(slot.id)}
+                className="flex-1 bg-[#2C5E43] text-white font-bold py-1.5 rounded-lg text-xs"
+              >
+                Enregistrer
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingSlotId(null)}
+                className="px-3 bg-slate-200 text-slate-700 font-bold py-1.5 rounded-lg text-xs"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Formulaire d'édition d'un repas déjà validé aujourd'hui */}
+        {isEditingDone && doneMov && (
+          <div className="pt-2 border-t border-emerald-200 space-y-2 text-xs bg-white rounded-lg p-2.5">
+            <p className="text-[10px] font-extrabold uppercase text-emerald-800">
+              {isAr ? 'تعديل هذه الوجبة المسجلة اليوم' : 'Modifier ce repas validé (recalcul stock FIFO)'}
+            </p>
+            <select
+              value={editDoneProductId}
+              onChange={e => {
+                const pid = e.target.value;
+                setEditDoneProductId(pid);
+                const pr = products.find(x => x.id === pid);
+                if (pr) setEditDoneUnit(pr.unite_base === 'botte' ? 'botte' : 'kg');
+              }}
+              className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+            >
+              {products.map(p => (
+                <option key={p.id} value={p.id}>
+                  {p.nom} ({getProductStockBalance(p.id, batches)} {p.unite_base})
+                </option>
+              ))}
+            </select>
+            <div className="grid grid-cols-3 gap-1.5">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500">Heure</label>
+                <input
+                  type="time"
+                  value={editDoneTime}
+                  onChange={e => setEditDoneTime(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500">Quantité</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  value={editDoneQty}
+                  onChange={e => setEditDoneQty(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500">Unité</label>
+                <select
+                  value={editDoneUnit}
+                  onChange={e => setEditDoneUnit(e.target.value as FeedUnit)}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                >
+                  {products.find(p => p.id === editDoneProductId)?.unite_base === 'botte' ? (
+                    <option value="botte">Botte</option>
+                  ) : (
+                    <>
+                      <option value="kg">kg</option>
+                      <option value="quintal">quintal</option>
+                    </>
+                  )}
+                </select>
+              </div>
+            </div>
+            <input
+              type="text"
+              value={editDoneNote}
+              onChange={e => setEditDoneNote(e.target.value)}
+              placeholder="Remarque"
+              className="w-full border border-gray-300 rounded-lg p-1.5 text-xs"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void saveDoneMovementEditor(doneMov, slot)}
+                className="flex-1 bg-[#2C5E43] text-white font-bold py-1.5 rounded-lg text-xs"
+              >
+                Enregistrer les modifications
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingDoneMovId(null)}
+                className="px-3 bg-slate-200 text-slate-700 font-bold py-1.5 rounded-lg text-xs"
+              >
+                Annuler
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const morningSlots = slots.filter(s => s.periode === 'matin');
+  const eveningSlots = slots.filter(s => s.periode === 'soir');
+
+  return (
+    <div className="bg-white border border-emerald-200 rounded-2xl shadow-sm overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded(v => !v)}
+        className="w-full bg-[#2C5E43] text-white px-4 py-3 flex items-center justify-between gap-2 text-left"
+      >
+        <div>
+          <p className="text-sm font-black">
+            {isAr
+              ? `🌾 برنامج الوجبات اليومية التلقائي (${doneCount}/${activeSlots.length})`
+              : `🌾 Programme automatique des 8 repas (${doneCount}/${activeSlots.length} faits)`}
+          </p>
+          <p className="text-[11px] text-green-100 mt-0.5">
+            {isAr
+              ? `المرضعات: ${groups.lactatingEwes.length} · الباقي: ${groups.nonLactatingFlock.length}${groups.youngLambsUnder30.length > 0 ? ` · رضاعة فقط (<30 ي): ${groups.youngLambsUnder30.length}` : ''}`
+              : `Allaitantes : ${groups.lactatingEwes.length} · Autres : ${groups.nonLactatingFlock.length}${groups.youngLambsUnder30.length > 0 ? ` · Allaitement <30j : ${groups.youngLambsUnder30.length}` : ''}`}
+          </p>
+        </div>
+        {expanded ? <ChevronUp className="w-5 h-5 flex-shrink-0" /> : <ChevronDown className="w-5 h-5 flex-shrink-0" />}
+      </button>
+
+      {expanded && (
+        <div className="p-3 space-y-3">
+          {banner && (
+            <div
+              className={`p-2.5 rounded-xl text-xs font-bold border ${
+                banner.type === 'ok'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  : 'bg-rose-50 border-rose-300 text-rose-800'
+              }`}
+            >
+              {banner.text}
+            </div>
+          )}
+
+          {/* MATIN */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-black text-amber-800 uppercase">
+              <Sun className="w-4 h-4 text-amber-500" />
+              <span>{isAr ? 'وجبات الصباح (4 وجبات)' : 'Matin (4 repas)'}</span>
+            </div>
+            <div className="space-y-2">{morningSlots.map(renderSlotCard)}</div>
+          </div>
+
+          {/* APRÈS-MIDI / SOIR */}
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center gap-1.5 text-xs font-black text-indigo-800 uppercase">
+              <Sunset className="w-4 h-4 text-indigo-500" />
+              <span>{isAr ? 'وجبات المساء (4 وجبات)' : 'Après-midi / Soir (4 repas)'}</span>
+            </div>
+            <div className="space-y-2">{eveningSlots.map(renderSlotCard)}</div>
+          </div>
+
+          {onOpenManualDistribution && (
+            <button
+              type="button"
+              onClick={onOpenManualDistribution}
+              className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+            >
+              {isAr
+                ? 'توزيع حر أو تعديل سجل الوجبات السابقة ←'
+                : 'Distribution libre / Historique et modification des repas →'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

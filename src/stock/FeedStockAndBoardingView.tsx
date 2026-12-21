@@ -28,8 +28,10 @@ import {
   reverseFeedOutflowAtomic,
   saveFeedProductAtomic,
   suggestArabicFeedName,
-  updateFeedBatchAtomic
+  updateFeedBatchAtomic,
+  updateFeedOutflowAtomic
 } from './feedStockEngine';
+import { computeDailyMealGroups } from './dailyMealProgram';
 import {
   computeOwnerAccountStatement,
   recordOwnerSettlementAtomic,
@@ -37,7 +39,7 @@ import {
   restituteAnimalStayAtomic,
   type OwnerAccountStatement
 } from './boardingEngine';
-import { diffDaysYmd, getTodayLocalYmd } from '../utils/gestation';
+import { getTodayLocalYmd } from '../utils/gestation';
 import { getAnimalDisplayTag } from '../utils/earTag';
 import { AnimalEditModal } from '../components/AnimalEditModal';
 
@@ -120,20 +122,26 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [editBatchError, setEditBatchError] = useState<string | null>(null);
 
   // Formulaire sortie stock / Distribution du jour
-  const getCurrentLocalHm = () => {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  };
   const [outProductId, setOutProductId] = useState('');
   const [outMealSlot, setOutMealSlot] = useState<'matin' | 'soir'>(() => (new Date().getHours() < 13 ? 'matin' : 'soir'));
   const [outDate, setOutDate] = useState(getTodayLocalYmd());
-  const [outTime, setOutTime] = useState(getCurrentLocalHm);
+  const [outTime, setOutTime] = useState(() => (new Date().getHours() < 13 ? '07:30' : '16:30'));
   const [outQty, setOutQty] = useState('');
   const [outQtyUnit, setOutQtyUnit] = useState<FeedUnit>('kg');
   const [outLotId, setOutLotId] = useState('');
   const [outAnimalIds, setOutAnimalIds] = useState<string[]>([]);
   const [outNotes, setOutNotes] = useState('');
   const [outSubmitKey, setOutSubmitKey] = useState(() => `out-${Date.now().toString(36)}`);
+
+  // Modification d'une sortie / repas déjà enregistré
+  const [editingOutId, setEditingOutId] = useState<string | null>(null);
+  const [editOutProductId, setEditOutProductId] = useState('');
+  const [editOutMealSlot, setEditOutMealSlot] = useState<'matin' | 'soir'>('matin');
+  const [editOutDate, setEditOutDate] = useState('');
+  const [editOutTime, setEditOutTime] = useState('07:30');
+  const [editOutQty, setEditOutQty] = useState('');
+  const [editOutUnit, setEditOutUnit] = useState<FeedUnit>('kg');
+  const [editOutNotes, setEditOutNotes] = useState('');
 
   // Formulaire pension / prêt (caché derrière le bouton +)
   const [showStayForm, setShowStayForm] = useState(false);
@@ -405,6 +413,46 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
       await loadAll();
     } catch (err: any) {
       setBanner({ type: 'err', text: err?.message || 'Erreur lors de la sortie de stock.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveEditedOutflow = async (e: React.FormEvent, orig: FeedStockMovementRecord) => {
+    e.preventDefault();
+    if (!editOutProductId || !editOutQty || busy) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      const rawQty = Number(editOutQty.replace(',', '.'));
+      const prod = products.find(p => p.id === editOutProductId);
+      const baseUnit = prod?.unite_base || orig.unite;
+      let qty = rawQty;
+      if (baseUnit === 'quintal' && editOutUnit === 'kg') {
+        qty = Math.round((rawQty / 100) * 10000) / 10000;
+      } else if (baseUnit === 'kg' && editOutUnit === 'quintal') {
+        qty = Math.round(rawQty * 100 * 1000) / 1000;
+      }
+      const mealLabel = editOutMealSlot === 'matin' ? 'Matin' : 'Après-midi / Soir';
+      const timeLabel = editOutTime.trim() ? `à ${editOutTime.trim()}` : '';
+      const nTetes = orig.beneficiaire_animal_ids?.length || 0;
+      const combinedMotif = [mealLabel, timeLabel, editOutNotes.trim()].filter(Boolean).join(' · ');
+      await updateFeedOutflowAtomic({
+        movementId: orig.id,
+        productId: editOutProductId,
+        dateMouvement: editOutDate || orig.date_mouvement,
+        quantite: qty,
+        groupeLabel:
+          nTetes > 0
+            ? `${mealLabel}${timeLabel ? ` ${timeLabel}` : ''} (${nTetes} têtes)`
+            : `${mealLabel}${timeLabel ? ` ${timeLabel}` : ''}`,
+        motif: combinedMotif
+      });
+      setEditingOutId(null);
+      setBanner({ type: 'ok', text: 'Repas modifié et stock FIFO recalculé.' });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la modification du repas.' });
     } finally {
       setBusy(false);
     }
@@ -1608,48 +1656,17 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
             }))
             .filter(item => item.solde > 0);
           const selectedOutProd = products.find(p => p.id === outProductId);
-          const isUnder30Days = (a: Animal): boolean => {
-            const birthRef = a.date_naissance || (a.origine === 'naissance' ? a.date_arrivee : undefined);
-            if (!birthRef) return false;
-            const age = diffDaysYmd(birthRef.slice(0, 10), outDate);
-            return Number.isFinite(age) && age < 30;
-          };
+          const mealGroups = computeDailyMealGroups(animals, stays, outDate);
+          const {
+            allAdultOrOlder: allNonQuarantineOlder,
+            youngLambsUnder30,
+            lactatingEwes: lactatingEwesList,
+            nonLactatingFlock: nonLactatingList,
+            isLactatingEwe,
+            isUnder30DaysLamb: isUnder30Days
+          } = mealGroups;
           const baseSelectable = eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine');
           const selectableAdultsAndOlder = baseSelectable.filter(a => !isUnder30Days(a));
-          const youngLambsUnder30 = baseSelectable.filter(a => isUnder30Days(a));
-
-          // Détection automatique des brebis allaitantes : au moins un agneau VIVANT, non sevré (<= 120 j)
-          const lactatingMotherKeys = new Set<string>();
-          for (const lamb of animals) {
-            if (
-              lamb.statut === 'decede' ||
-              lamb.est_mort_ne ||
-              lamb.statut === 'vendu' ||
-              lamb.statut === 'restitue'
-            ) {
-              continue;
-            }
-            if (lamb.date_sevrage && lamb.date_sevrage.slice(0, 10) <= outDate) continue;
-            const bRef = lamb.date_naissance || (lamb.origine === 'naissance' ? lamb.date_arrivee : undefined);
-            if (!bRef) continue;
-            const ageDays = diffDaysYmd(bRef.slice(0, 10), outDate);
-            if (!Number.isFinite(ageDays) || ageDays < 0 || ageDays > 120) continue;
-            if (lamb.mode_allaitement === 'artificiel') continue;
-            if (lamb.mode_allaitement === 'naturel_adoptive') {
-              if (lamb.id_mere_adoptive) lactatingMotherKeys.add(lamb.id_mere_adoptive);
-            } else if (lamb.id_mere) {
-              lactatingMotherKeys.add(lamb.id_mere);
-            }
-          }
-          const isLactatingEwe = (a: Animal): boolean =>
-            a.sexe === 'femelle' &&
-            (lactatingMotherKeys.has(a.id) || lactatingMotherKeys.has(getAnimalDisplayTag(a)));
-
-          const allNonQuarantineOlder = eligible.filter(
-            a => a.etat_sante !== 'quarantaine' && !isUnder30Days(a)
-          );
-          const lactatingEwesList = allNonQuarantineOlder.filter(isLactatingEwe);
-          const nonLactatingList = allNonQuarantineOlder.filter(a => !isLactatingEwe(a));
           const nSelected = outAnimalIds.length;
           return (
           <div className="space-y-4">
@@ -1661,7 +1678,10 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 <div className="flex gap-1 bg-slate-100 p-0.5 rounded-lg">
                   <button
                     type="button"
-                    onClick={() => setOutMealSlot('matin')}
+                    onClick={() => {
+                      setOutMealSlot('matin');
+                      setOutTime('07:30');
+                    }}
                     className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold ${
                       outMealSlot === 'matin' ? 'bg-[#2C5E43] text-white' : 'text-slate-600'
                     }`}
@@ -1670,7 +1690,10 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   </button>
                   <button
                     type="button"
-                    onClick={() => setOutMealSlot('soir')}
+                    onClick={() => {
+                      setOutMealSlot('soir');
+                      setOutTime('16:30');
+                    }}
                     className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold ${
                       outMealSlot === 'soir' ? 'bg-[#2C5E43] text-white' : 'text-slate-600'
                     }`}
@@ -1821,11 +1844,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   <div className="pt-1.5 mt-1 border-t border-gray-200 text-[10px] text-amber-800 bg-amber-50/70 rounded-lg px-2 py-1">
                     <span className="font-extrabold">
                       {isAr
-                        ? `حملان أقل من 30 يوماً (غير مشمولة في العلف — رضاعة فقط : ${youngLambsUnder30.length})`
-                        : `Agneaux < 30 jours (exclus du calcul — allaitement uniquement : ${youngLambsUnder30.length})`}
-                    </span>
-                    <span className="ml-1 text-amber-700">
-                      ({youngLambsUnder30.map(a => getAnimalDisplayTag(a)).join(', ')})
+                        ? `حملان أقل من 30 يوماً (رضاعة فقط) : ${youngLambsUnder30.length}`
+                        : `Agneaux < 30 jours (allaitement uniquement) : ${youngLambsUnder30.length}`}
                     </span>
                   </div>
                 )}
@@ -1889,6 +1909,13 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 <div className="flex flex-wrap gap-1.5">
                   {selectedOutProd.unite_base === 'botte' ? (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => { setOutQtyUnit('botte'); setOutQty('0.167'); }}
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900"
+                      >
+                        1/6 botte (0,17)
+                      </button>
                       <button
                         type="button"
                         onClick={() => { setOutQtyUnit('botte'); setOutQty('0.333'); }}
@@ -1958,29 +1985,200 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
 
             <div className="space-y-2">
               <h3 className="text-xs font-extrabold text-gray-700 uppercase">{uiText("Historique des mouvements (")}{movements.length})</h3>
-              {movements.slice(0, 20).map(m => {
+              {movements.slice(0, 30).map(m => {
                 const prod = products.find(p => p.id === m.product_id);
+                const isEditingThis = editingOutId === m.id;
                 return (
-                  <div key={m.id} className="bg-white rounded-xl p-3 border border-gray-200 text-xs flex justify-between items-start gap-2">
-                    <div>
-                      <p className="font-extrabold text-gray-800">
-                        {m.type_mouvement.toUpperCase()} · {prod?.nom || m.product_id} — {m.quantite} {m.unite}
-                      </p>
-                      <p className="text-gray-500">
-                        {m.date_mouvement}
-                        {m.cout_total_dzd !== undefined ? ` · ${m.cout_total_dzd.toFixed(2)} DA` : ''}
-                        {m.groupe_label ? ` · ${m.groupe_label}` : ''}
-                      </p>
-                      {m.est_annule && <span className="text-rose-700 font-bold">{uiText("Annulé par mouvement inverse")}</span>}
+                  <div key={m.id} className="bg-white rounded-xl p-3 border border-gray-200 text-xs space-y-2">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <p className="font-extrabold text-gray-800">
+                          {m.type_mouvement.toUpperCase()} · {prod?.nom || m.product_id} —{' '}
+                          {m.unite === 'quintal'
+                            ? `${Math.round(m.quantite * 100 * 100) / 100} kg (${m.quantite} q)`
+                            : `${m.quantite} ${m.unite}`}
+                        </p>
+                        <p className="text-gray-500">
+                          {m.date_mouvement}
+                          {m.cout_total_dzd !== undefined ? ` · ${m.cout_total_dzd.toFixed(2)} DA` : ''}
+                          {m.groupe_label ? ` · ${m.groupe_label}` : ''}
+                        </p>
+                        {m.motif && <p className="text-[11px] text-gray-400">{m.motif}</p>}
+                        {m.est_annule && <span className="text-rose-700 font-bold">{uiText("Annulé par mouvement inverse")}</span>}
+                      </div>
+                      {m.type_mouvement === 'sortie' && !m.est_annule && (
+                        <div className="flex gap-1 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isEditingThis) {
+                                setEditingOutId(null);
+                                return;
+                              }
+                              setEditingOutId(m.id);
+                              setEditOutProductId(m.product_id);
+                              const txt = `${m.motif || ''} ${m.groupe_label || ''}`;
+                              const isSoir = /apr[eè]s-midi|soir/i.test(txt);
+                              setEditOutMealSlot(isSoir ? 'soir' : 'matin');
+                              setEditOutDate(m.date_mouvement);
+                              const timeMatch = txt.match(/\b(\d{2}:\d{2})\b/);
+                              setEditOutTime(timeMatch ? timeMatch[1] : isSoir ? '16:30' : '07:30');
+                              if (prod?.unite_base === 'quintal') {
+                                setEditOutUnit('kg');
+                                setEditOutQty(String(Math.round(m.quantite * 100 * 1000) / 1000));
+                              } else {
+                                setEditOutUnit(m.unite);
+                                setEditOutQty(String(m.quantite));
+                              }
+                              const cleanedNote = (m.motif || '')
+                                .replace(/^(Matin|Après-midi \/ Soir)\s*·?\s*/i, '')
+                                .replace(/à\s*\d{2}:\d{2}\s*·?\s*/i, '')
+                                .trim();
+                              setEditOutNotes(cleanedNote);
+                            }}
+                            className="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-2 py-1 rounded-lg"
+                          >
+                            {isEditingThis ? (isAr ? 'إغلاق' : 'Fermer') : (isAr ? 'تعديل' : 'Modifier')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleReverseOutflow(m.id)}
+                            className="text-[11px] bg-rose-100 text-rose-700 font-bold px-2 py-1 rounded-lg"
+                          >
+                            {uiText("Annuler")}
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    {m.type_mouvement === 'sortie' && !m.est_annule && (
-                      <button
-                        type="button"
-                        onClick={() => void handleReverseOutflow(m.id)}
-                        className="text-[11px] bg-rose-100 text-rose-700 font-bold px-2 py-1 rounded-lg flex-shrink-0"
+
+                    {isEditingThis && (
+                      <form
+                        onSubmit={e => void handleSaveEditedOutflow(e, m)}
+                        className="pt-2 border-t border-gray-200 space-y-2 bg-slate-50 rounded-lg p-2.5"
                       >
-                        {uiText("Annuler")}
-                      </button>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-extrabold text-slate-600 uppercase">
+                            {isAr ? 'تعديل الوجبة' : 'Modifier ce repas'}
+                          </span>
+                          <div className="flex gap-1 bg-white p-0.5 rounded-lg border border-gray-200">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditOutMealSlot('matin');
+                                setEditOutTime('07:30');
+                              }}
+                              className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                                editOutMealSlot === 'matin' ? 'bg-[#2C5E43] text-white' : 'text-slate-600'
+                              }`}
+                            >
+                              Matin
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditOutMealSlot('soir');
+                                setEditOutTime('16:30');
+                              }}
+                              className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                                editOutMealSlot === 'soir' ? 'bg-[#2C5E43] text-white' : 'text-slate-600'
+                              }`}
+                            >
+                              Après-midi
+                            </button>
+                          </div>
+                        </div>
+
+                        <select
+                          value={editOutProductId}
+                          onChange={e => {
+                            const id = e.target.value;
+                            setEditOutProductId(id);
+                            const pr = products.find(x => x.id === id);
+                            if (pr) setEditOutUnit(pr.unite_base === 'botte' ? 'botte' : 'kg');
+                          }}
+                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs font-semibold bg-white"
+                        >
+                          {products.map(p => (
+                            <option key={p.id} value={p.id}>
+                              {formatProductTitle(p)} ({p.unite_base})
+                            </option>
+                          ))}
+                        </select>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500">Date</label>
+                            <input
+                              type="date"
+                              required
+                              value={editOutDate}
+                              onChange={e => setEditOutDate(e.target.value)}
+                              className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500">Heure</label>
+                            <input
+                              type="time"
+                              required
+                              value={editOutTime}
+                              onChange={e => setEditOutTime(e.target.value)}
+                              className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="number"
+                            step="0.001"
+                            min="0.001"
+                            required
+                            value={editOutQty}
+                            onChange={e => setEditOutQty(e.target.value)}
+                            className="border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                          />
+                          <select
+                            value={editOutUnit}
+                            onChange={e => setEditOutUnit(e.target.value as FeedUnit)}
+                            className="border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                          >
+                            {products.find(p => p.id === editOutProductId)?.unite_base === 'botte' ? (
+                              <option value="botte">Botte</option>
+                            ) : (
+                              <>
+                                <option value="kg">kg</option>
+                                <option value="quintal">quintal</option>
+                              </>
+                            )}
+                          </select>
+                        </div>
+
+                        <input
+                          type="text"
+                          value={editOutNotes}
+                          onChange={e => setEditOutNotes(e.target.value)}
+                          placeholder="Remarque (optionnel)"
+                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
+                        />
+
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            disabled={busy}
+                            className="flex-1 bg-[#2C5E43] text-white font-bold py-1.5 rounded-lg text-xs"
+                          >
+                            Enregistrer les modifications
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingOutId(null)}
+                            className="px-3 bg-gray-200 text-gray-700 font-bold py-1.5 rounded-lg text-xs"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      </form>
                     )}
                   </div>
                 );

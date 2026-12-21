@@ -823,6 +823,210 @@ export const reverseFeedOutflowAtomic = async (
   );
 };
 
+export interface UpdateFeedOutflowInput {
+  movementId: string;
+  productId?: string;
+  dateMouvement?: string;
+  quantite?: number;
+  groupeLabel?: string;
+  motif?: string;
+  beneficiaireAnimalIds?: string[];
+}
+
+/**
+ * Modifie une sortie / repas déjà enregistré dans UNE SEULE transaction atomique :
+ * - Restitue d'abord les anciennes tranches FIFO aux lots d'origine
+ * - Supprime les anciennes imputations pension liées
+ * - Re-débite en FIFO le produit et la quantité corrigés
+ * - Met à jour la fiche du mouvement (heure, date, quantité, produit, remarque) sans doublon.
+ */
+export const updateFeedOutflowAtomic = async (
+  input: UpdateFeedOutflowInput
+): Promise<FeedStockMovementRecord> => {
+  const nowIso = new Date().toISOString();
+
+  return db.transaction(
+    'rw',
+    [
+      db.feed_products,
+      db.feed_stock_batches,
+      db.feed_stock_movements,
+      db.animal_stays,
+      db.boarding_allocations
+    ],
+    async () => {
+      const orig = await db.feed_stock_movements.get(input.movementId);
+      if (!orig) throw new Error('Repas / sortie introuvable.');
+      if (orig.type_mouvement !== 'sortie') {
+        throw new Error('Seule une sortie (repas) peut être modifiée ici.');
+      }
+      if (orig.est_annule) {
+        throw new Error('Impossible de modifier une sortie déjà annulée.');
+      }
+
+      const nextProductId = input.productId || orig.product_id;
+      const nextDate = input.dateMouvement?.trim() || orig.date_mouvement;
+      const nextQty = input.quantite !== undefined ? round3(input.quantite) : orig.quantite;
+      if (!Number.isFinite(nextQty) || nextQty <= 0) {
+        throw new Error('La quantité distribuée doit être strictement positive.');
+      }
+      const nextBeneficiaries = Array.from(
+        new Set((input.beneficiaireAnimalIds ?? orig.beneficiaire_animal_ids ?? []).filter(Boolean))
+      );
+
+      // 1. Restituer les anciennes tranches FIFO
+      for (const slice of orig.batch_slices || []) {
+        const batch = await db.feed_stock_batches.get(slice.batch_id);
+        if (batch) {
+          await db.feed_stock_batches.update(batch.id, {
+            quantite_restante: round3(batch.quantite_restante + slice.quantite),
+            statut: 'actif'
+          });
+        }
+      }
+
+      // 2. Supprimer les anciennes imputations pension de ce mouvement
+      const oldAllocs = await db.boarding_allocations
+        .where('movement_id')
+        .equals(orig.id)
+        .toArray();
+      if (oldAllocs.length > 0) {
+        await db.boarding_allocations.bulkDelete(oldAllocs.map(a => a.id));
+      }
+
+      // 3. Re-débiter en FIFO sur le produit cible
+      const product = await db.feed_products.get(nextProductId);
+      if (!product) throw new Error('Produit alimentaire introuvable.');
+
+      const activeBatches = (
+        await db.feed_stock_batches
+          .where('product_id')
+          .equals(product.id)
+          .filter(b => b.statut === 'actif' && b.quantite_restante > 0)
+          .toArray()
+      ).sort((a, b) => {
+        const d = a.date_entree.localeCompare(b.date_entree);
+        return d !== 0 ? d : a.date_creation.localeCompare(b.date_creation);
+      });
+
+      const available = round3(activeBatches.reduce((s, b) => s + b.quantite_restante, 0));
+      if (available + 1e-6 < nextQty) {
+        throw new Error(
+          `Stock insuffisant pour « ${product.nom} » : disponible ${available} ${product.unite_base}, demandé ${nextQty} ${product.unite_base}.`
+        );
+      }
+
+      let toDebit = nextQty;
+      const slices: FeedBatchConsumptionSlice[] = [];
+      let totalCost = 0;
+      let costUnknown = false;
+      let totalKgEquiv = 0;
+      let hasKgEquiv = product.unite_base === 'kg' || product.unite_base === 'quintal';
+
+      for (const batch of activeBatches) {
+        if (toDebit <= 0) break;
+        const take = round3(Math.min(batch.quantite_restante, toDebit));
+        const nextRemaining = round3(batch.quantite_restante - take);
+        toDebit = round3(toDebit - take);
+
+        let sliceCost: number | undefined;
+        if (batch.prix_unitaire_dzd !== undefined) {
+          sliceCost = round2(take * batch.prix_unitaire_dzd);
+          totalCost = round2(totalCost + sliceCost);
+        } else {
+          costUnknown = true;
+        }
+
+        if (product.unite_base === 'kg') {
+          totalKgEquiv = round3(totalKgEquiv + take);
+        } else if (product.unite_base === 'quintal') {
+          totalKgEquiv = round3(totalKgEquiv + take * 100);
+        } else if (batch.poids_par_botte_kg) {
+          hasKgEquiv = true;
+          totalKgEquiv = round3(totalKgEquiv + take * batch.poids_par_botte_kg);
+        }
+
+        slices.push({
+          batch_id: batch.id,
+          quantite: take,
+          prix_unitaire_dzd: batch.prix_unitaire_dzd,
+          cout_dzd: sliceCost
+        });
+
+        await db.feed_stock_batches.update(batch.id, {
+          quantite_restante: nextRemaining,
+          statut: nextRemaining <= 0 ? 'epuise' : 'actif'
+        });
+      }
+
+      const updated: FeedStockMovementRecord = {
+        ...orig,
+        product_id: product.id,
+        date_mouvement: nextDate,
+        quantite: nextQty,
+        quantite_kg_equiv: hasKgEquiv ? totalKgEquiv : undefined,
+        unite: product.unite_base,
+        groupe_label:
+          input.groupeLabel !== undefined ? input.groupeLabel.trim() || undefined : orig.groupe_label,
+        motif: input.motif !== undefined ? input.motif.trim() || undefined : orig.motif,
+        beneficiaire_animal_ids: nextBeneficiaries,
+        batch_slices: slices,
+        cout_total_dzd: costUnknown ? undefined : round2(totalCost),
+        cout_inconnu: costUnknown
+      };
+
+      await db.feed_stock_movements.put(updated);
+
+      // 4. Recréer les imputations pension facturables si applicable
+      if (nextBeneficiaries.length > 0) {
+        const allStays = await db.animal_stays.toArray();
+        const present = allStays.filter(
+          s =>
+            s.date_entree <= nextDate &&
+            (!s.date_restitution || nextDate < s.date_restitution)
+        );
+        const activeStayByAnimal = new Map(present.map(s => [s.animal_id, s]));
+        const effectiveUnitPrice =
+          !costUnknown && nextQty > 0 ? round2(totalCost / nextQty) : undefined;
+        const equalShare = round3(nextQty / nextBeneficiaries.length);
+
+        for (const aid of nextBeneficiaries) {
+          const stay = activeStayByAnimal.get(aid);
+          if (!stay || stay.accord_facturation !== 'facturable_pension') continue;
+          if (equalShare <= 0) continue;
+
+          const alloc: BoardingAllocationRecord = {
+            id: `alloc-${orig.id}-${aid}`,
+            movement_id: orig.id,
+            product_id: product.id,
+            product_nom: product.nom,
+            date_imputation: nextDate,
+            proprietaire_nom: stay.proprietaire_nom,
+            animal_id: aid,
+            quantite: equalShare,
+            unite: product.unite_base,
+            quantite_kg_equiv:
+              product.unite_base === 'kg'
+                ? equalShare
+                : product.unite_base === 'quintal'
+                ? round3(equalShare * 100)
+                : undefined,
+            mode_mesure: 'estimee',
+            prix_unitaire_fige_dzd: effectiveUnitPrice,
+            cout_fige_dzd:
+              effectiveUnitPrice !== undefined ? round2(equalShare * effectiveUnitPrice) : undefined,
+            est_annulee: false,
+            date_creation: nowIso
+          };
+          await db.boarding_allocations.add(alloc);
+        }
+      }
+
+      return updated;
+    }
+  );
+};
+
 export interface FeedAutonomyEstimate {
   productId: string;
   productName: string;
