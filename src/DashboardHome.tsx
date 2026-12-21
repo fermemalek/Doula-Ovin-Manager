@@ -42,6 +42,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
     tetesDansLots: 0
   });
   const [alertCount, setAlertCount] = useState<number>(0);
+  const [livingLambsCount, setLivingLambsCount] = useState<number>(0);
   const [formulaCount, setFormulaCount] = useState<number>(5);
   const [feedingPlanCount, setFeedingPlanCount] = useState<number>(0);
   const [vetAlertCount, setVetAlertCount] = useState<number>(0);
@@ -128,6 +129,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
 
         setReminderCount(activeReminders);
         setAlertCount(activeAlerts);
+        setLivingLambsCount(allAnimals.length);
 
         // 3. Charger le nombre de formules nutritionnelles
         const allFormulas = await db.formulas.toArray();
@@ -256,7 +258,27 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
               onClick={() => onOpenForm('stock')}
             />
             
-            <ActionCard icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg>} label={t('card_alerts')} count={alertCount > 0 ? `${alertCount} ${t('active')}` : `0 ${t('active')}`} countColor={alertCount > 0 ? 'bg-red-100 text-red-700 font-extrabold animate-pulse' : 'bg-slate-100 text-slate-500'} onClick={() => onOpenForm('growth')} />
+            <ActionCard
+              icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941" /></svg>}
+              label={language === 'ar' ? 'متابعة النمو' : 'Suivi Croissance'}
+              count={
+                alertCount > 0
+                  ? language === 'ar'
+                    ? `${alertCount} للوزن`
+                    : `${alertCount} à peser`
+                  : language === 'ar'
+                  ? `${livingLambsCount} متابعة`
+                  : `${livingLambsCount} suivi${livingLambsCount > 1 ? 's' : ''}`
+              }
+              countColor={
+                alertCount > 0
+                  ? 'bg-red-100 text-red-700 font-extrabold animate-pulse'
+                  : livingLambsCount > 0
+                  ? 'bg-emerald-100 text-emerald-700 font-extrabold'
+                  : 'bg-slate-100 text-slate-500'
+              }
+              onClick={() => onOpenForm('growth')}
+            />
             
             <ActionCard
               icon={<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" /></svg>}

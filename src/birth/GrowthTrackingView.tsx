@@ -22,6 +22,167 @@ interface GrowthTrackingViewProps {
   onConsumeInitialTarget?: () => void;
 }
 
+const LambWeightChart = ({
+  animal,
+  isAr
+}: {
+  animal: Animal & { pesees: Pesee[] };
+  isAr: boolean;
+}) => {
+  const birthMs = new Date(animal.date_naissance || animal.date_arrivee).getTime();
+  const points = animal.pesees
+    .filter(p => Number.isFinite(p.poids) && p.poids > 0)
+    .map(p => {
+      const pMs = new Date(p.date_pesee).getTime();
+      const rawDay = Number.isFinite(pMs) && Number.isFinite(birthMs)
+        ? Math.max(0, Math.round((pMs - birthMs) / MS_PER_DAY))
+        : p.type_pesee === 'P0'
+        ? 0
+        : p.type_pesee === 'P30'
+        ? 30
+        : p.type_pesee === 'P90'
+        ? 90
+        : 0;
+      const day = p.type_pesee === 'P0' ? 0 : rawDay;
+      return { day, weight: p.poids, label: p.type_pesee };
+    })
+    .sort((a, b) => a.day - b.day);
+
+  const maxDay = Math.max(90, ...points.map(p => p.day));
+  const maxWeight = Math.max(30, ...points.map(p => p.weight + 4));
+
+  const W = 320;
+  const H = 150;
+  const padL = 32;
+  const padR = 16;
+  const padT = 16;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const toX = (day: number) => padL + (day / maxDay) * plotW;
+  const toY = (kg: number) => padT + plotH - (kg / maxWeight) * plotH;
+
+  // Courbe de repère indicatif (~245 g/j : 4 kg à J0 -> 11.5 kg à J30 -> 26 kg à J90)
+  const refPath = [
+    [0, 4],
+    [30, 11.5],
+    [90, 26]
+  ]
+    .map(([d, w], i) => `${i === 0 ? 'M' : 'L'} ${toX(d).toFixed(1)} ${toY(w).toFixed(1)}`)
+    .join(' ');
+
+  const realPath = points
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${toX(pt.day).toFixed(1)} ${toY(pt.weight).toFixed(1)}`)
+    .join(' ');
+
+  const yTicks = [0, 10, 20, Math.round(maxWeight)];
+  const xTicks = [0, 30, 60, 90];
+
+  return (
+    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-4">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <p className="text-xs font-extrabold text-slate-700">
+          {isAr ? '📈 منحنى وزن الحمل (كغ)' : '📈 Courbe de croissance (kg)'}
+        </p>
+        <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500">
+          <span className="flex items-center gap-1">
+            <span className="w-2.5 h-0.5 bg-[#2C5E43] inline-block" />
+            {isAr ? 'الوزن الفعلي' : 'Réel'}
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2.5 h-0.5 border-t border-dashed border-slate-400 inline-block" />
+            {isAr ? 'مرجع (250غ/ي)' : 'Repère'}
+          </span>
+        </div>
+      </div>
+
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto overflow-visible">
+        {/* Grille horizontale */}
+        {yTicks.map(yVal => (
+          <g key={yVal}>
+            <line
+              x1={padL}
+              y1={toY(yVal)}
+              x2={W - padR}
+              y2={toY(yVal)}
+              stroke="#e2e8f0"
+              strokeWidth="1"
+            />
+            <text
+              x={padL - 5}
+              y={toY(yVal) + 3}
+              textAnchor="end"
+              fontSize="9"
+              fill="#64748b"
+              fontWeight="600"
+            >
+              {yVal}
+            </text>
+          </g>
+        ))}
+
+        {/* Axe X (J0, J30, J60, J90) */}
+        {xTicks.map(d => (
+          <g key={d}>
+            <line
+              x1={toX(d)}
+              y1={padT}
+              x2={toX(d)}
+              y2={H - padB}
+              stroke="#f1f5f9"
+              strokeWidth="1"
+            />
+            <text
+              x={toX(d)}
+              y={H - 8}
+              textAnchor="middle"
+              fontSize="9"
+              fill="#64748b"
+              fontWeight="700"
+            >
+              J{d}
+            </text>
+          </g>
+        ))}
+
+        {/* Courbe repère */}
+        <path d={refPath} fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 3" />
+
+        {/* Courbe réelle */}
+        {points.length > 1 && (
+          <path d={realPath} fill="none" stroke="#2C5E43" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+
+        {/* Points mesurés */}
+        {points.map((pt, idx) => (
+          <g key={`${pt.label}-${idx}`}>
+            <circle cx={toX(pt.day)} cy={toY(pt.weight)} r="4" fill="#2C5E43" stroke="#ffffff" strokeWidth="1.5" />
+            <text
+              x={toX(pt.day)}
+              y={Math.max(12, toY(pt.weight) - 7)}
+              textAnchor={pt.day === 0 ? 'start' : 'middle'}
+              fontSize="9.5"
+              fill="#1e293b"
+              fontWeight="800"
+            >
+              {pt.weight} kg
+            </text>
+          </g>
+        ))}
+      </svg>
+
+      {points.length <= 1 && (
+        <p className="text-[10px] text-slate-500 text-center mt-1">
+          {isAr
+            ? 'سيظهر المنحنى الكامل تلقائياً بمجرد تسجيل وزن P30 ثم P90.'
+            : 'La courbe complète se tracera automatiquement dès la saisie de P30 puis P90.'}
+        </p>
+      )}
+    </div>
+  );
+};
+
 export const GrowthTrackingView = ({
   initialAnimalId,
   initialFocusPesee,
@@ -457,6 +618,8 @@ export const GrowthTrackingView = ({
                   {selectedAgneau.cause_deces ? ` (Cause : ${selectedAgneau.cause_deces})` : ''}
                 </div>
 
+                <LambWeightChart animal={selectedAgneau} isAr={isAr} />
+
                 <div className="bg-gray-50 p-4 rounded-xl mb-5 space-y-2 text-sm">
                   {selectedAgneau.pesees.length === 0 ? (
                     <p className="text-center text-xs text-gray-400">{uiText("Aucune pesée enregistrée.")}</p>
@@ -489,6 +652,8 @@ export const GrowthTrackingView = ({
                 <p className="text-center text-sm text-gray-500 mb-4">
                   {getAnimalDisplayTag(selectedAgneau)} • {isAr ? 'العمر بالأيام' : 'Âge : J+'} {selectedAgeDays}
                 </p>
+
+                <LambWeightChart animal={selectedAgneau} isAr={isAr} />
 
                 {errorMsg && (
                   <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold p-3 rounded-xl mb-4">
