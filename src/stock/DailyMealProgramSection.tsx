@@ -63,6 +63,8 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
   const [stays, setStays] = useState<AnimalStayRecord[]>([]);
   const [lots, setLots] = useState<Lot[]>([]);
   const [expanded, setExpanded] = useState(true);
+  const [showDoneMorning, setShowDoneMorning] = useState(false);
+  const [showDoneEvening, setShowDoneEvening] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -1111,7 +1113,10 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                 <button
                   type="button"
                   disabled={busyId !== null}
-                  onClick={() => void handleValidateBatch(morningSlots, 'Matin')}
+                  onClick={() => {
+                    setShowDoneMorning(false);
+                    void handleValidateBatch(morningSlots, 'Matin');
+                  }}
                   className="bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap"
                 >
                   {busyId === 'batch-Matin'
@@ -1121,12 +1126,19 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                     : `Valider les ${morningPendingCount} repas`}
                 </button>
               ) : (
-                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  ✓ {isAr ? 'تم الصباح' : '4/4 faits'}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowDoneMorning(v => !v)}
+                  className="text-[10px] font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-full flex items-center gap-1"
+                >
+                  <span>✓ {isAr ? 'تم الصباح' : `${morningSlots.length}/${morningSlots.length} faits`}</span>
+                  <span className="underline">{showDoneMorning ? (isAr ? 'إخفاء' : 'Masquer') : (isAr ? 'عرض' : 'Voir')}</span>
+                </button>
               )}
             </div>
-            <div className="space-y-2">{morningSlots.map(renderSlotCard)}</div>
+            {(morningPendingCount > 0 || showDoneMorning) && (
+              <div className="space-y-2">{morningSlots.map(renderSlotCard)}</div>
+            )}
           </div>
 
           {/* APRÈS-MIDI / SOIR */}
@@ -1140,7 +1152,10 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                 <button
                   type="button"
                   disabled={busyId !== null}
-                  onClick={() => void handleValidateBatch(eveningSlots, 'Après-midi')}
+                  onClick={() => {
+                    setShowDoneEvening(false);
+                    void handleValidateBatch(eveningSlots, 'Après-midi');
+                  }}
                   className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap"
                 >
                   {busyId === 'batch-Après-midi'
@@ -1150,12 +1165,19 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                     : `Valider les ${eveningPendingCount} repas`}
                 </button>
               ) : (
-                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  ✓ {isAr ? 'تم المساء' : '4/4 faits'}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowDoneEvening(v => !v)}
+                  className="text-[10px] font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-full flex items-center gap-1"
+                >
+                  <span>✓ {isAr ? 'تم المساء' : `${eveningSlots.length}/${eveningSlots.length} faits`}</span>
+                  <span className="underline">{showDoneEvening ? (isAr ? 'إخفاء' : 'Masquer') : (isAr ? 'عرض' : 'Voir')}</span>
+                </button>
               )}
             </div>
-            <div className="space-y-2">{eveningSlots.map(renderSlotCard)}</div>
+            {(eveningPendingCount > 0 || showDoneEvening) && (
+              <div className="space-y-2">{eveningSlots.map(renderSlotCard)}</div>
+            )}
           </div>
 
           {hiddenLactatingCount > 0 && (
