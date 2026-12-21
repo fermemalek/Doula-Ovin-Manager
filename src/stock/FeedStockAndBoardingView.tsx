@@ -57,6 +57,9 @@ const CATEGORY_LABELS: Record<FeedProductCategory, string> = {
 
 const FORM_CATEGORIES: FeedProductCategory[] = ['fourrage', 'concentre', 'melange_pret', 'autre'];
 
+const formatProductTitle = (p: Pick<FeedProductRecord, 'nom' | 'nom_ar'>): string =>
+  p.nom_ar && !p.nom.includes(p.nom_ar) ? `${p.nom} (${p.nom_ar})` : p.nom;
+
 export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> = ({ onBack }) => {
   const isAr = useLanguage().language === 'ar';
   const [tab, setTab] = useState<'stocks' | 'sorties' | 'pensions'>('stocks');
@@ -71,8 +74,10 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Formulaire nouveau produit
+  // Formulaire nouveau / modifier produit
   const [showProductForm, setShowProductForm] = useState(false);
+  const [showProductManager, setShowProductManager] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [prodNom, setProdNom] = useState('');
   const [prodNomAr, setProdNomAr] = useState('');
   const [prodCat, setProdCat] = useState<FeedProductCategory>('fourrage');
@@ -197,11 +202,13 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
     setBusy(true);
     setBanner(null);
     try {
-      const id = `FEED-${prodNom
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9]+/g, '-')
-        .slice(0, 18)}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
+      const id =
+        editingProductId ||
+        `FEED-${prodNom
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, '-')
+          .slice(0, 18)}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
       await saveFeedProductAtomic({
         id,
         nom: prodNom.trim(),
@@ -210,18 +217,54 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         unite_base: prodUnite,
         composition_connue: prodCompoStatut,
         composition_notes: prodCompoTexte.trim() || undefined,
-        conso_reference_manuelle_kg_jour: prodConsoRef ? Number(prodConsoRef) : undefined,
+        conso_reference_manuelle_kg_jour: prodConsoRef.trim() ? Number(prodConsoRef.replace(',', '.')) : undefined,
         seuil_alerte_jours: prodSeuilJours ? Math.max(1, Number(prodSeuilJours)) : 7
       });
+      const wasEdit = Boolean(editingProductId);
+      setEditingProductId(null);
       setProdNom('');
       setProdNomAr('');
       setProdCompoTexte('');
       setProdConsoRef('');
       setShowProductForm(false);
-      setBanner({ type: 'ok', text: 'Produit alimentaire enregistré.' });
+      setBanner({ type: 'ok', text: wasEdit ? 'Produit alimentaire modifié.' : 'Produit alimentaire enregistré.' });
       await loadAll();
     } catch (err: any) {
-      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la création du produit.' });
+      setBanner({ type: 'err', text: err?.message || "Erreur lors de l'enregistrement du produit." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleArchiveOrDeleteProduct = async (p: FeedProductRecord) => {
+    const hasHistory =
+      batches.some(b => b.product_id === p.id) || movements.some(m => m.product_id === p.id);
+    const msg = hasHistory
+      ? `Archiver « ${formatProductTitle(p)} » ? (L'historique des achats/sorties sera conservé, mais le produit n'apparaîtra plus dans les listes.)`
+      : `Supprimer définitivement le produit « ${formatProductTitle(p)} » ?`;
+    if (!window.confirm(msg)) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      if (hasHistory) {
+        await db.feed_products.update(p.id, {
+          archive: true,
+          date_modification: new Date().toISOString()
+        });
+      } else {
+        await db.feed_products.delete(p.id);
+      }
+      if (editingProductId === p.id) {
+        setEditingProductId(null);
+        setShowProductForm(false);
+      }
+      setBanner({
+        type: 'ok',
+        text: hasHistory ? `Produit « ${p.nom} » archivé.` : `Produit « ${p.nom} » supprimé.`
+      });
+      await loadAll();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Erreur lors de la suppression.' });
     } finally {
       setBusy(false);
     }
@@ -476,22 +519,108 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
 
         {tab === 'stocks' && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-2">
               <h2 className="text-sm font-extrabold text-gray-800">
                 {isAr ? "تسجيل شراء أو مخزون" : "Achats & Entrées de stock"}
               </h2>
-              <button
-                type="button"
-                onClick={() => setShowProductForm(v => !v)}
-                className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg"
-              >
-                {showProductForm ? uiText('Fermer') : isAr ? '+ منتج جديد' : '+ Nouveau produit'}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowProductManager(v => !v)}
+                  className="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-2.5 py-1.5 rounded-lg"
+                >
+                  {showProductManager
+                    ? uiText('Fermer')
+                    : isAr
+                    ? `إدارة المنتجات (${products.length})`
+                    : `Gérer les produits (${products.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showProductForm) {
+                      setShowProductForm(false);
+                      setEditingProductId(null);
+                    } else {
+                      setEditingProductId(null);
+                      setProdNom('');
+                      setProdNomAr('');
+                      setProdCat('fourrage');
+                      setProdUnite('kg');
+                      setProdCompoStatut('inconnue');
+                      setProdCompoTexte('');
+                      setProdConsoRef('');
+                      setProdSeuilJours('7');
+                      setShowProductForm(true);
+                    }
+                  }}
+                  className="bg-[#2C5E43] text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+                >
+                  {showProductForm ? uiText('Fermer') : isAr ? '+ منتج جديد' : '+ Nouveau produit'}
+                </button>
+              </div>
             </div>
+
+            {showProductManager && (
+              <div className="bg-white rounded-2xl p-3 border border-slate-200 space-y-2 shadow-sm">
+                <h3 className="text-xs font-extrabold text-slate-700 uppercase">
+                  {isAr ? `قائمة المنتجات الغذائية (${products.length})` : `Catalogue des produits (${products.length})`}
+                </h3>
+                <div className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+                  {products.map(p => (
+                    <div key={p.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-gray-800 truncate">{formatProductTitle(p)}</p>
+                        <p className="text-[11px] text-gray-500">
+                          {uiText(CATEGORY_LABELS[p.categorie])} · {p.unite_base}
+                          {p.conso_reference_manuelle_kg_jour ? ` · Conso réf : ${p.conso_reference_manuelle_kg_jour}/${p.unite_base}/j` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProductId(p.id);
+                            setProdNom(p.nom);
+                            setProdNomAr(p.nom_ar || '');
+                            setProdCat(FORM_CATEGORIES.includes(p.categorie) ? p.categorie : 'fourrage');
+                            setProdUnite(p.unite_base);
+                            setProdCompoStatut(p.composition_connue || 'inconnue');
+                            setProdCompoTexte(p.composition_notes || '');
+                            setProdConsoRef(
+                              p.conso_reference_manuelle_kg_jour !== undefined
+                                ? String(p.conso_reference_manuelle_kg_jour)
+                                : ''
+                            );
+                            setProdSeuilJours(String(p.seuil_alerte_jours ?? 7));
+                            setShowProductForm(true);
+                          }}
+                          className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-2 py-1 rounded-lg"
+                        >
+                          {isAr ? 'تعديل' : 'Modifier'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleArchiveOrDeleteProduct(p)}
+                          className="bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold px-2 py-1 rounded-lg"
+                        >
+                          {isAr ? 'حذف' : 'Supprimer'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {showProductForm && (
               <form onSubmit={handleCreateProduct} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-                <h3 className="text-xs font-extrabold text-gray-800 uppercase">{uiText("Nouveau produit alimentaire")}</h3>
+                <h3 className="text-xs font-extrabold text-gray-800 uppercase">
+                  {editingProductId
+                    ? isAr ? 'تعديل منتج غذائي' : 'Modifier le produit alimentaire'
+                    : uiText("Nouveau produit alimentaire")}
+                </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -671,9 +800,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               >
                 <option value="">{uiText("-- Choisir un produit --")}</option>
                 {products.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.nom}{p.nom_ar ? ` (${p.nom_ar})` : ''} — {p.unite_base}
-                  </option>
+                    <option key={p.id} value={p.id}>
+                      {formatProductTitle(p)} — {p.unite_base}
+                    </option>
                 ))}
               </select>
               <div className="grid grid-cols-2 gap-2">
@@ -862,7 +991,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       <div className="flex justify-between items-start gap-2">
                         <div>
                           <p className="font-extrabold text-sm text-gray-800">
-                            {p.nom} {p.nom_ar ? `(${p.nom_ar})` : ''}
+                            {formatProductTitle(p)}
                           </p>
                           <p className="text-[11px] text-gray-500">
                             {uiText(CATEGORY_LABELS[p.categorie])}
@@ -1390,9 +1519,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               >
                 <option value="">{uiText("-- Choisir un produit --")}</option>
                 {products.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.nom}{p.nom_ar ? ` (${p.nom_ar})` : ''} — {p.unite_base}
-                  </option>
+                    <option key={p.id} value={p.id}>
+                      {formatProductTitle(p)} — {p.unite_base}
+                    </option>
                 ))}
               </select>
               <div className="grid grid-cols-2 gap-2">
