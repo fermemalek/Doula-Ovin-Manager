@@ -1027,11 +1027,60 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                 priced.reduce((s, b) => s + b.quantite_restante * (b.prix_unitaire_dzd ?? 0), 0) * 100
                               ) / 100;
                             return (
-                              <span className="text-[11px] font-extrabold text-slate-700">
+                              <span className="text-[11px] font-extrabold text-slate-700 block">
                                 {isAr ? 'المجموع' : 'Total'} : {totalVal.toLocaleString('fr-FR')} DA
                               </span>
                             );
                           })()}
+                          {auto.soldeActuel > 0 && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={async () => {
+                                const raw = window.prompt(
+                                  `Stock réel restant aujourd'hui pour « ${formatProductTitle(p)} » (en ${p.unite_base}) ?\nActuellement affiché : ${auto.soldeActuel} ${p.unite_base}\n(Tapez 0 si tout est consommé)`,
+                                  String(auto.soldeActuel)
+                                );
+                                if (raw === null) return;
+                                const target = Number(raw.replace(',', '.'));
+                                if (!Number.isFinite(target) || target < 0) {
+                                  setBanner({ type: 'err', text: 'Quantité restante invalide.' });
+                                  return;
+                                }
+                                if (target >= auto.soldeActuel - 1e-6) {
+                                  setBanner({
+                                    type: 'err',
+                                    text: `Le stock restant (${target}) doit être inférieur au stock actuel (${auto.soldeActuel} ${p.unite_base}).`
+                                  });
+                                  return;
+                                }
+                                const diff = Math.round((auto.soldeActuel - target) * 1000) / 1000;
+                                setBusy(true);
+                                setBanner(null);
+                                try {
+                                  await recordFeedOutflowAtomic({
+                                    productId: p.id,
+                                    dateMouvement: getTodayLocalYmd(),
+                                    quantite: diff,
+                                    beneficiaireAnimalIds: [],
+                                    motif: `Régularisation stock réel avant démarrage (${auto.soldeActuel} → ${target} ${p.unite_base})`
+                                  });
+                                  setBanner({
+                                    type: 'ok',
+                                    text: `Stock « ${p.nom} » ajusté à ${target} ${p.unite_base} (−${diff} ${p.unite_base} sortis en FIFO).`
+                                  });
+                                  await loadAll();
+                                } catch (err: any) {
+                                  setBanner({ type: 'err', text: err?.message || "Erreur lors de l'ajustement." });
+                                } finally {
+                                  setBusy(false);
+                                }
+                              }}
+                              className="mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900"
+                            >
+                              {isAr ? 'ضبط المخزون الحقيقي' : 'Ajuster stock réel'}
+                            </button>
+                          )}
                         </div>
                       </div>
                       <p className={`text-xs mt-1.5 font-semibold ${auto.alerteRupture ? 'text-rose-700' : 'text-gray-600'}`}>
