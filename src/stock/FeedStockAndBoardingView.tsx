@@ -1603,6 +1603,39 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
           const baseSelectable = eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine');
           const selectableAdultsAndOlder = baseSelectable.filter(a => !isUnder30Days(a));
           const youngLambsUnder30 = baseSelectable.filter(a => isUnder30Days(a));
+
+          // Détection automatique des brebis allaitantes : au moins un agneau VIVANT, non sevré (<= 120 j)
+          const lactatingMotherKeys = new Set<string>();
+          for (const lamb of animals) {
+            if (
+              lamb.statut === 'decede' ||
+              lamb.est_mort_ne ||
+              lamb.statut === 'vendu' ||
+              lamb.statut === 'restitue'
+            ) {
+              continue;
+            }
+            if (lamb.date_sevrage && lamb.date_sevrage.slice(0, 10) <= outDate) continue;
+            const bRef = lamb.date_naissance || (lamb.origine === 'naissance' ? lamb.date_arrivee : undefined);
+            if (!bRef) continue;
+            const ageDays = diffDaysYmd(bRef.slice(0, 10), outDate);
+            if (!Number.isFinite(ageDays) || ageDays < 0 || ageDays > 120) continue;
+            if (lamb.mode_allaitement === 'artificiel') continue;
+            if (lamb.mode_allaitement === 'naturel_adoptive') {
+              if (lamb.id_mere_adoptive) lactatingMotherKeys.add(lamb.id_mere_adoptive);
+            } else if (lamb.id_mere) {
+              lactatingMotherKeys.add(lamb.id_mere);
+            }
+          }
+          const isLactatingEwe = (a: Animal): boolean =>
+            a.sexe === 'femelle' &&
+            (lactatingMotherKeys.has(a.id) || lactatingMotherKeys.has(getAnimalDisplayTag(a)));
+
+          const allNonQuarantineOlder = eligible.filter(
+            a => a.etat_sante !== 'quarantaine' && !isUnder30Days(a)
+          );
+          const lactatingEwesList = allNonQuarantineOlder.filter(isLactatingEwe);
+          const nonLactatingList = allNonQuarantineOlder.filter(a => !isLactatingEwe(a));
           const nSelected = outAnimalIds.length;
           return (
           <div className="space-y-4">
@@ -1670,15 +1703,35 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       type="button"
                       onClick={() => {
                         setOutLotId('');
-                        setOutAnimalIds(
-                          eligible
-                            .filter(a => a.etat_sante !== 'quarantaine' && !isUnder30Days(a))
-                            .map(a => a.id)
-                        );
+                        setOutAnimalIds(allNonQuarantineOlder.map(a => a.id));
                       }}
                       className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2C5E43] text-white"
                     >
-                      {isAr ? 'كل القطيع (≥ 30 يوم)' : 'Tout le troupeau (≥ 30 j)'}
+                      {isAr ? `كل القطيع (${allNonQuarantineOlder.length})` : `Tout le troupeau (${allNonQuarantineOlder.length})`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOutLotId('');
+                        setOutAnimalIds(lactatingEwesList.map(a => a.id));
+                      }}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300"
+                    >
+                      {isAr
+                        ? `النعاج المرضعات (${lactatingEwesList.length})`
+                        : `Brebis allaitantes (${lactatingEwesList.length})`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOutLotId('');
+                        setOutAnimalIds(nonLactatingList.map(a => a.id));
+                      }}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300"
+                    >
+                      {isAr
+                        ? `بدون رضاعة (${nonLactatingList.length})`
+                        : `Autres sans allaitement (${nonLactatingList.length})`}
                     </button>
                     <button
                       type="button"
@@ -1720,6 +1773,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       const badge =
                         a.etat_sante === 'quarantaine'
                           ? isAr ? ' · الحجر الصحي' : ' · Quarantaine'
+                          : isLactatingEwe(a)
+                          ? isAr ? ' · مرضعة' : ' · Allaitante'
                           : a.origine === 'pret'
                           ? ' · Prêt'
                           : a.origine === 'pension'
