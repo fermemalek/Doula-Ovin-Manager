@@ -97,12 +97,18 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
 
   // Modification d'un achat / emprunt existant
   const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [editBatchProductId, setEditBatchProductId] = useState('');
   const [editBatchType, setEditBatchType] = useState<'achat' | 'emprunt'>('achat');
   const [editBatchDate, setEditBatchDate] = useState('');
   const [editBatchQty, setEditBatchQty] = useState('');
+  const [editBatchUnit, setEditBatchUnit] = useState<FeedUnit>('kg');
   const [editBatchSupplier, setEditBatchSupplier] = useState('');
+  const [editBatchPriceMode, setEditBatchPriceMode] = useState<'unit' | 'total' | 'inconnu'>('unit');
   const [editBatchPrice, setEditBatchPrice] = useState('');
   const [editBatchBaleKg, setEditBatchBaleKg] = useState('');
+  const [editBatchBaleEst, setEditBatchBaleEst] = useState(true);
+  const [editBatchNotes, setEditBatchNotes] = useState('');
+  const [editBatchError, setEditBatchError] = useState<string | null>(null);
 
   // Formulaire sortie stock
   const [outProductId, setOutProductId] = useState('');
@@ -930,14 +936,21 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                       onClick={() => {
                                         if (editingBatchId === b.id) {
                                           setEditingBatchId(null);
+                                          setEditBatchError(null);
                                         } else {
                                           setEditingBatchId(b.id);
+                                          setEditBatchError(null);
+                                          setEditBatchProductId(b.product_id);
                                           setEditBatchType(b.type_entree === 'emprunt' ? 'emprunt' : 'achat');
                                           setEditBatchDate(b.date_entree);
                                           setEditBatchQty(String(b.quantite_initiale));
+                                          setEditBatchUnit(b.unite);
                                           setEditBatchSupplier(b.fournisseur || '');
+                                          setEditBatchPriceMode(b.prix_unitaire_dzd !== undefined ? 'unit' : 'inconnu');
                                           setEditBatchPrice(b.prix_unitaire_dzd !== undefined ? String(b.prix_unitaire_dzd) : '');
                                           setEditBatchBaleKg(b.poids_par_botte_kg !== undefined ? String(b.poids_par_botte_kg) : '');
+                                          setEditBatchBaleEst(b.poids_botte_estime !== false);
+                                          setEditBatchNotes(b.justificatif || '');
                                         }
                                       }}
                                       className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
@@ -946,8 +959,38 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                     </button>
                                   </div>
                                 </div>
-                                {editingBatchId === b.id && (
+                                {editingBatchId === b.id && (() => {
+                                  const editProd = products.find(pr => pr.id === editBatchProductId) || p;
+                                  const isUntouched = Math.abs(b.quantite_initiale - b.quantite_restante) < 1e-6;
+                                  return (
                                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2 text-xs">
+                                    {editBatchError && (
+                                      <div className="bg-rose-50 border border-rose-300 text-rose-800 rounded-lg p-2 text-[11px] font-bold">
+                                        {editBatchError}
+                                      </div>
+                                    )}
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                        {isAr ? 'المنتج' : 'Produit acheté'}
+                                      </label>
+                                      <select
+                                        disabled={!isUntouched}
+                                        value={editBatchProductId}
+                                        onChange={e => {
+                                          const nextId = e.target.value;
+                                          setEditBatchProductId(nextId);
+                                          const np = products.find(pr => pr.id === nextId);
+                                          if (np) setEditBatchUnit(np.unite_base);
+                                        }}
+                                        className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold disabled:bg-gray-100"
+                                      >
+                                        {products.map(pr => (
+                                          <option key={pr.id} value={pr.id}>
+                                            {pr.nom}{pr.nom_ar ? ` (${pr.nom_ar})` : ''} — {pr.unite_base}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
                                     <div className="grid grid-cols-2 gap-2">
                                       <div>
                                         <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
@@ -977,7 +1020,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                     <div className="grid grid-cols-2 gap-2">
                                       <div>
                                         <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
-                                          {isAr ? `الكمية (${b.unite})` : `Quantité (${b.unite})`}
+                                          {isAr ? `الكمية (${editBatchUnit})` : `Quantité (${editBatchUnit})`}
                                         </label>
                                         <input
                                           type="number"
@@ -990,35 +1033,73 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                       </div>
                                       <div>
                                         <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
-                                          {editBatchType === 'emprunt'
-                                            ? isAr ? 'اسم الجار *' : 'Voisin *'
-                                            : isAr ? 'المورد' : 'Fournisseur'}
+                                          {isAr ? 'الوحدة' : 'Unité'}
                                         </label>
-                                        <input
-                                          type="text"
-                                          value={editBatchSupplier}
-                                          onChange={e => setEditBatchSupplier(e.target.value)}
-                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
-                                        />
+                                        <select
+                                          value={editBatchUnit}
+                                          onChange={e => setEditBatchUnit(e.target.value as FeedUnit)}
+                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                                        >
+                                          {editProd.unite_base === 'botte' ? (
+                                            <option value="botte">{isAr ? 'بالة (botte)' : 'Botte'}</option>
+                                          ) : (
+                                            <>
+                                              <option value="kg">{isAr ? 'كيلوغرام (kg)' : 'Kilo (kg)'}</option>
+                                              <option value="quintal">{isAr ? 'قنطار (100 كغ)' : 'Quintal (100 kg)'}</option>
+                                            </>
+                                          )}
+                                        </select>
                                       </div>
+                                    </div>
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                        {editBatchType === 'emprunt'
+                                          ? isAr ? 'اسم الجار *' : 'Emprunté chez qui ? (voisin) *'
+                                          : isAr ? 'المورد (اختياري)' : 'Fournisseur (optionnel)'}
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={editBatchSupplier}
+                                        onChange={e => setEditBatchSupplier(e.target.value)}
+                                        className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                                      />
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
                                       <div>
                                         <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
-                                          {isAr ? 'سعر الوحدة (دج)' : `Prix unitaire (DA/${b.unite})`}
+                                          {isAr ? 'طريقة التسعير' : 'Mode de prix'}
                                         </label>
-                                        <input
-                                          type="number"
-                                          step="0.01"
-                                          min="0"
-                                          placeholder={isAr ? 'اختياري' : 'Optionnel'}
-                                          value={editBatchPrice}
-                                          onChange={e => setEditBatchPrice(e.target.value)}
-                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
-                                        />
+                                        <select
+                                          value={editBatchPriceMode}
+                                          onChange={e => setEditBatchPriceMode(e.target.value as 'unit' | 'total' | 'inconnu')}
+                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                                        >
+                                          <option value="unit">{uiText('Prix unitaire (DA)')}</option>
+                                          <option value="total">{uiText('Prix total (DA)')}</option>
+                                          <option value="inconnu">{uiText('Prix à renseigner')}</option>
+                                        </select>
                                       </div>
-                                      {b.unite === 'botte' && (
+                                      {editBatchPriceMode !== 'inconnu' && (
                                         <div>
+                                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                            {editBatchPriceMode === 'unit'
+                                              ? isAr ? `السعر (دج/${editBatchUnit})` : `Prix (DA/${editBatchUnit})`
+                                              : isAr ? 'المبلغ الإجمالي (دج)' : 'Prix total (DA)'}
+                                          </label>
+                                          <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={editBatchPrice}
+                                            onChange={e => setEditBatchPrice(e.target.value)}
+                                            className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                                    {editProd.unite_base === 'botte' && (
+                                      <div className="flex items-center gap-2">
+                                        <div className="flex-1">
                                           <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
                                             {isAr ? 'وزن البالة (كغ)' : 'Poids / botte (kg)'}
                                           </label>
@@ -1031,13 +1112,32 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                             className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
                                           />
                                         </div>
-                                      )}
+                                        <label className="flex items-center gap-1 text-[11px] font-semibold text-gray-700 pt-4">
+                                          <input
+                                            type="checkbox"
+                                            checked={editBatchBaleEst}
+                                            onChange={e => setEditBatchBaleEst(e.target.checked)}
+                                          />
+                                          {uiText('Estimé')}
+                                        </label>
+                                      </div>
+                                    )}
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                        {isAr ? 'ملاحظة (اختياري)' : 'Remarque (optionnel)'}
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={editBatchNotes}
+                                        onChange={e => setEditBatchNotes(e.target.value)}
+                                        className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
+                                      />
                                     </div>
                                     {(() => {
                                       const eq = Number(editBatchQty.replace(',', '.'));
                                       const ep = Number(editBatchPrice.replace(',', '.'));
-                                      if (!Number.isFinite(eq) || eq <= 0 || !Number.isFinite(ep) || ep <= 0) return null;
-                                      const eTot = Math.round(eq * ep * 100) / 100;
+                                      if (!Number.isFinite(eq) || eq <= 0 || !Number.isFinite(ep) || ep <= 0 || editBatchPriceMode === 'inconnu') return null;
+                                      const eTot = editBatchPriceMode === 'unit' ? Math.round(eq * ep * 100) / 100 : Math.round(ep * 100) / 100;
                                       return (
                                         <p className="text-[11px] font-extrabold text-[#2C5E43]">
                                           {isAr ? 'المجموع' : 'Total'} : {eTot.toLocaleString('fr-FR')} DA
@@ -1052,26 +1152,41 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                           onClick={async () => {
                                             setBusy(true);
                                             setBanner(null);
+                                            setEditBatchError(null);
                                             try {
+                                              const rawQ = Number(editBatchQty.replace(',', '.'));
+                                              const rawP = editBatchPrice.trim() !== '' ? Number(editBatchPrice.replace(',', '.')) : undefined;
+                                              let finalQty = rawQ;
+                                              let finalUnitP = editBatchPriceMode === 'unit' ? rawP : undefined;
+                                              const finalTotalP = editBatchPriceMode === 'total' ? rawP : undefined;
+                                              if (editProd.unite_base === 'kg' && editBatchUnit === 'quintal') {
+                                                finalQty = Math.round(rawQ * 100 * 1000) / 1000;
+                                                if (finalUnitP !== undefined) finalUnitP = Math.round((finalUnitP / 100) * 10000) / 10000;
+                                              } else if (editProd.unite_base === 'quintal' && editBatchUnit === 'kg') {
+                                                finalQty = Math.round((rawQ / 100) * 1000) / 1000;
+                                                if (finalUnitP !== undefined) finalUnitP = Math.round(finalUnitP * 100 * 100) / 100;
+                                              }
                                               await updateFeedBatchAtomic(b.id, {
+                                                productId: editBatchProductId,
                                                 typeEntree: editBatchType,
                                                 dateEntree: editBatchDate,
-                                                quantiteInitiale: Number(editBatchQty.replace(',', '.')),
+                                                quantiteInitiale: finalQty,
                                                 fournisseur: editBatchSupplier,
-                                                prixUnitaireDzd:
-                                                  editBatchPrice.trim() !== ''
-                                                    ? Number(editBatchPrice.replace(',', '.'))
-                                                    : undefined,
+                                                prixUnitaireDzd: finalUnitP,
+                                                prixTotalDzd: finalTotalP,
+                                                clearPrice: editBatchPriceMode === 'inconnu',
                                                 poidsParBotteKg:
                                                   editBatchBaleKg.trim() !== ''
                                                     ? Number(editBatchBaleKg.replace(',', '.'))
-                                                    : undefined
+                                                    : undefined,
+                                                poidsBotteEstime: editBatchBaleEst,
+                                                justificatif: editBatchNotes
                                               });
                                               setEditingBatchId(null);
-                                              setBanner({ type: 'ok', text: 'Achat / lot modifié avec succès.' });
+                                              setBanner({ type: 'ok', text: 'Achat / emprunt modifié avec succès.' });
                                               await loadAll();
                                             } catch (err: any) {
-                                              setBanner({ type: 'err', text: err?.message || 'Erreur lors de la modification.' });
+                                              setEditBatchError(err?.message || 'Erreur lors de la modification.');
                                             } finally {
                                               setBusy(false);
                                             }
@@ -1082,13 +1197,13 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                         </button>
                                         <button
                                           type="button"
-                                          onClick={() => setEditingBatchId(null)}
+                                          onClick={() => { setEditingBatchId(null); setEditBatchError(null); }}
                                           className="bg-gray-200 text-gray-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg"
                                         >
                                           {isAr ? 'إلغاء' : 'Annuler'}
                                         </button>
                                       </div>
-                                      {Math.abs(b.quantite_initiale - b.quantite_restante) < 1e-6 && (
+                                      {isUntouched && (
                                         <button
                                           type="button"
                                           disabled={busy}
@@ -1102,7 +1217,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                               setBanner({ type: 'ok', text: 'Achat supprimé du stock.' });
                                               await loadAll();
                                             } catch (err: any) {
-                                              setBanner({ type: 'err', text: err?.message || 'Erreur lors de la suppression.' });
+                                              setEditBatchError(err?.message || 'Erreur lors de la suppression.');
                                             } finally {
                                               setBusy(false);
                                             }
@@ -1114,7 +1229,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                       )}
                                     </div>
                                   </div>
-                                )}
+                                  );
+                                })()}
                               </div>
                             ))}
                           </div>

@@ -325,21 +325,40 @@ export const recordFeedEntryAtomic = async (
 export const updateFeedBatchAtomic = async (
   batchId: string,
   patch: {
+    productId?: string;
     typeEntree?: 'achat' | 'emprunt';
     dateEntree?: string;
     quantiteInitiale?: number;
     fournisseur?: string;
     poidsParBotteKg?: number;
+    poidsBotteEstime?: boolean;
     prixUnitaireDzd?: number;
     prixTotalDzd?: number;
+    clearPrice?: boolean;
+    justificatif?: string;
   }
 ): Promise<FeedStockBatchRecord> => {
   return db.transaction(
     'rw',
-    [db.feed_stock_batches, db.feed_stock_movements],
+    [db.feed_products, db.feed_stock_batches, db.feed_stock_movements],
     async () => {
       const existing = await db.feed_stock_batches.get(batchId);
       if (!existing) throw new Error('Achat / lot introuvable.');
+
+      const consumed = round3(Math.max(0, existing.quantite_initiale - existing.quantite_restante));
+      let nextProductId = existing.product_id;
+      let nextUnite = existing.unite;
+      if (patch.productId && patch.productId !== existing.product_id) {
+        if (consumed > 1e-6) {
+          throw new Error(
+            'Impossible de changer le produit : une partie de ce lot a déjà été consommée.'
+          );
+        }
+        const nextProd = await db.feed_products.get(patch.productId);
+        if (!nextProd) throw new Error('Nouveau produit alimentaire introuvable.');
+        nextProductId = nextProd.id;
+        nextUnite = nextProd.unite_base;
+      }
 
       const nextType = patch.typeEntree ?? existing.type_entree;
       const nextDate = patch.dateEntree?.trim() || existing.date_entree;
@@ -349,7 +368,6 @@ export const updateFeedBatchAtomic = async (
         throw new Error('Indiquez le nom du voisin pour un emprunt.');
       }
 
-      const consumed = round3(Math.max(0, existing.quantite_initiale - existing.quantite_restante));
       const nextInit =
         patch.quantiteInitiale !== undefined ? round3(patch.quantiteInitiale) : existing.quantite_initiale;
       if (!Number.isFinite(nextInit) || nextInit <= 0) {
@@ -357,40 +375,65 @@ export const updateFeedBatchAtomic = async (
       }
       if (nextInit + 1e-6 < consumed) {
         throw new Error(
-          `Impossible de descendre sous ${consumed} ${existing.unite} (quantité déjà sortie de ce lot).`
+          `Impossible de descendre sous ${consumed} ${nextUnite} (quantité déjà sortie de ce lot).`
         );
       }
       const nextRemaining = round3(Math.max(0, nextInit - consumed));
 
-      let nextUnitPrice =
-        patch.prixUnitaireDzd !== undefined
-          ? patch.prixUnitaireDzd
-          : existing.prix_unitaire_dzd;
-      let nextTotalPrice =
-        patch.prixTotalDzd !== undefined
-          ? patch.prixTotalDzd
-          : undefined;
-      if (patch.prixUnitaireDzd !== undefined && patch.prixTotalDzd === undefined) {
-        nextTotalPrice = round2(patch.prixUnitaireDzd * nextInit);
-      } else if (patch.prixTotalDzd !== undefined && patch.prixUnitaireDzd === undefined) {
-        nextUnitPrice = round2(patch.prixTotalDzd / nextInit);
-      } else if (nextUnitPrice !== undefined) {
-        nextTotalPrice = round2(nextUnitPrice * nextInit);
+      let nextUnitPrice: number | undefined;
+      let nextTotalPrice: number | undefined;
+      if (patch.clearPrice) {
+        nextUnitPrice = undefined;
+        nextTotalPrice = undefined;
+      } else {
+        nextUnitPrice =
+          patch.prixUnitaireDzd !== undefined
+            ? patch.prixUnitaireDzd
+            : existing.prix_unitaire_dzd;
+        nextTotalPrice =
+          patch.prixTotalDzd !== undefined
+            ? patch.prixTotalDzd
+            : undefined;
+        if (patch.prixUnitaireDzd !== undefined && patch.prixTotalDzd === undefined) {
+          nextTotalPrice = round2(patch.prixUnitaireDzd * nextInit);
+        } else if (patch.prixTotalDzd !== undefined && patch.prixUnitaireDzd === undefined) {
+          nextUnitPrice = round2(patch.prixTotalDzd / nextInit);
+        } else if (nextUnitPrice !== undefined) {
+          nextTotalPrice = round2(nextUnitPrice * nextInit);
+        }
       }
 
       const nextBaleKg =
-        patch.poidsParBotteKg !== undefined ? patch.poidsParBotteKg : existing.poids_par_botte_kg;
+        nextUnite !== 'botte'
+          ? undefined
+          : patch.poidsParBotteKg !== undefined
+          ? patch.poidsParBotteKg
+          : existing.poids_par_botte_kg;
+      const nextBaleEst =
+        nextUnite !== 'botte'
+          ? undefined
+          : patch.poidsBotteEstime !== undefined
+          ? patch.poidsBotteEstime
+          : existing.poids_botte_estime;
+      const nextJustif =
+        patch.justificatif !== undefined
+          ? patch.justificatif.trim() || undefined
+          : existing.justificatif;
 
       const updated: FeedStockBatchRecord = {
         ...existing,
+        product_id: nextProductId,
+        unite: nextUnite,
         type_entree: nextType,
         date_entree: nextDate,
         fournisseur: nextSupplier,
         quantite_initiale: nextInit,
         quantite_restante: nextRemaining,
         poids_par_botte_kg: nextBaleKg,
+        poids_botte_estime: nextBaleEst,
         prix_unitaire_dzd: nextUnitPrice,
         prix_total_dzd: nextTotalPrice,
+        justificatif: nextJustif,
         emprunt_rendu: nextType === 'emprunt' ? Boolean(existing.emprunt_rendu) : undefined,
         statut: nextRemaining <= 0 ? 'epuise' : 'actif'
       };
@@ -400,18 +443,21 @@ export const updateFeedBatchAtomic = async (
       const linkedMov = await db.feed_stock_movements.get(`mov-in-${batchId}`);
       if (linkedMov) {
         await db.feed_stock_movements.update(linkedMov.id, {
+          product_id: nextProductId,
+          unite: nextUnite,
           date_mouvement: nextDate,
           quantite: nextInit,
           quantite_kg_equiv:
-            existing.unite === 'kg'
+            nextUnite === 'kg'
               ? nextInit
-              : existing.unite === 'quintal'
+              : nextUnite === 'quintal'
               ? round3(nextInit * 100)
               : nextBaleKg
               ? round3(nextInit * nextBaleKg)
               : undefined,
           cout_total_dzd: nextTotalPrice,
-          cout_inconnu: nextTotalPrice === undefined
+          cout_inconnu: nextTotalPrice === undefined,
+          motif: nextJustif || nextSupplier || undefined
         });
       }
 
