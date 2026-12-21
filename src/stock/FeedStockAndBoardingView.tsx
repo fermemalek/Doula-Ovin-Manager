@@ -236,8 +236,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         quantite: qty,
         poidsParBotteKg: entryBaleKg ? Number(entryBaleKg.replace(',', '.')) : undefined,
         poidsBotteEstime: entryBaleKg ? entryBaleEst : undefined,
-        prixUnitaireDzd: entryType === 'emprunt' ? undefined : entryPriceMode === 'unit' ? priceNum : undefined,
-        prixTotalDzd: entryType === 'emprunt' ? undefined : entryPriceMode === 'total' ? priceNum : undefined,
+        prixUnitaireDzd: entryPriceMode === 'unit' ? priceNum : undefined,
+        prixTotalDzd: entryPriceMode === 'total' ? priceNum : undefined,
         justificatif: entryMotif.trim() || undefined
       });
       setEntryQty('');
@@ -728,7 +728,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   </div>
                 </div>
               )}
-              {entryType === 'achat' && (
+              <div className="space-y-1.5">
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={entryPriceMode}
@@ -751,7 +751,23 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     />
                   )}
                 </div>
-              )}
+                {(() => {
+                  const q = Number(entryQty.replace(',', '.'));
+                  const p = Number(entryPriceVal.replace(',', '.'));
+                  if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(p) || p <= 0 || entryPriceMode === 'inconnu') {
+                    return null;
+                  }
+                  const computedTotal = entryPriceMode === 'unit' ? Math.round(q * p * 100) / 100 : Math.round(p * 100) / 100;
+                  const computedUnit = entryPriceMode === 'total' ? Math.round((p / q) * 100) / 100 : Math.round(p * 100) / 100;
+                  return (
+                    <p className="text-[11px] font-extrabold text-[#2C5E43] px-1">
+                      {isAr
+                        ? `المجموع : ${computedTotal.toLocaleString('fr-FR')} دج (${computedUnit.toLocaleString('fr-FR')} دج/وحدة)`
+                        : `Total : ${computedTotal.toLocaleString('fr-FR')} DA (${computedUnit.toLocaleString('fr-FR')} DA / ${selectedEntryProduct?.unite_base || 'unité'})`}
+                    </p>
+                  );
+                })()}
+              </div>
               <input
                 type="text"
                 placeholder={isAr ? 'ملاحظة (اختياري)' : 'Remarque (optionnel)'}
@@ -800,9 +816,27 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                             {uiText(CATEGORY_LABELS[p.categorie])}
                           </p>
                         </div>
-                        <span className="text-sm font-black text-[#2C5E43]">
-                          {auto.soldeActuel} {p.unite_base}
-                        </span>
+                        <div className="text-right">
+                          <span className="text-sm font-black text-[#2C5E43] block">
+                            {auto.soldeActuel} {p.unite_base}
+                          </span>
+                          {(() => {
+                            const activeForProd = batches.filter(
+                              b => b.product_id === p.id && b.statut === 'actif' && b.quantite_restante > 0
+                            );
+                            const priced = activeForProd.filter(b => b.prix_unitaire_dzd !== undefined);
+                            if (priced.length === 0) return null;
+                            const totalVal =
+                              Math.round(
+                                priced.reduce((s, b) => s + b.quantite_restante * (b.prix_unitaire_dzd ?? 0), 0) * 100
+                              ) / 100;
+                            return (
+                              <span className="text-[11px] font-extrabold text-slate-700">
+                                {isAr ? 'المجموع' : 'Total'} : {totalVal.toLocaleString('fr-FR')} DA
+                              </span>
+                            );
+                          })()}
+                        </div>
                       </div>
                       <p className={`text-xs mt-1.5 font-semibold ${auto.alerteRupture ? 'text-rose-700' : 'text-gray-600'}`}>
                         {auto.message}
@@ -837,9 +871,13 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                     {b.fournisseur ? ` (${b.fournisseur})` : ''}
                                   </span>
                                   <div className="flex items-center gap-2">
-                                    <span className="font-bold text-gray-800">
+                                    <span className="font-bold text-gray-800 text-right">
                                       {b.quantite_restante} {b.unite}
-                                      {b.prix_unitaire_dzd !== undefined ? ` · ${b.prix_unitaire_dzd} DA` : ''}
+                                      {b.prix_unitaire_dzd !== undefined
+                                        ? ` · ${b.prix_unitaire_dzd.toLocaleString('fr-FR')} DA · Total : ${(
+                                            Math.round(b.quantite_restante * b.prix_unitaire_dzd * 100) / 100
+                                          ).toLocaleString('fr-FR')} DA`
+                                        : ''}
                                     </span>
                                     <button
                                       type="button"
@@ -919,21 +957,20 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                       </div>
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
-                                      {editBatchType === 'achat' && (
-                                        <div>
-                                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
-                                            {isAr ? 'سعر الوحدة (دج)' : `Prix unitaire (DA/${b.unite})`}
-                                          </label>
-                                          <input
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            value={editBatchPrice}
-                                            onChange={e => setEditBatchPrice(e.target.value)}
-                                            className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
-                                          />
-                                        </div>
-                                      )}
+                                      <div>
+                                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                          {isAr ? 'سعر الوحدة (دج)' : `Prix unitaire (DA/${b.unite})`}
+                                        </label>
+                                        <input
+                                          type="number"
+                                          step="0.01"
+                                          min="0"
+                                          placeholder={isAr ? 'اختياري' : 'Optionnel'}
+                                          value={editBatchPrice}
+                                          onChange={e => setEditBatchPrice(e.target.value)}
+                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
+                                        />
+                                      </div>
                                       {b.unite === 'botte' && (
                                         <div>
                                           <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
@@ -950,6 +987,17 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                         </div>
                                       )}
                                     </div>
+                                    {(() => {
+                                      const eq = Number(editBatchQty.replace(',', '.'));
+                                      const ep = Number(editBatchPrice.replace(',', '.'));
+                                      if (!Number.isFinite(eq) || eq <= 0 || !Number.isFinite(ep) || ep <= 0) return null;
+                                      const eTot = Math.round(eq * ep * 100) / 100;
+                                      return (
+                                        <p className="text-[11px] font-extrabold text-[#2C5E43]">
+                                          {isAr ? 'المجموع' : 'Total'} : {eTot.toLocaleString('fr-FR')} DA
+                                        </p>
+                                      );
+                                    })()}
                                     <div className="flex items-center justify-between gap-2 pt-1">
                                       <div className="flex gap-1.5">
                                         <button
@@ -965,7 +1013,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                                                 quantiteInitiale: Number(editBatchQty.replace(',', '.')),
                                                 fournisseur: editBatchSupplier,
                                                 prixUnitaireDzd:
-                                                  editBatchType === 'achat' && editBatchPrice.trim() !== ''
+                                                  editBatchPrice.trim() !== ''
                                                     ? Number(editBatchPrice.replace(',', '.'))
                                                     : undefined,
                                                 poidsParBotteKg:
@@ -1058,7 +1106,13 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                               {prod ? `${prod.nom}${prod.nom_ar ? ` (${prod.nom_ar})` : ''}` : b.product_id}
                             </p>
                             <p className="text-[11px] text-sky-800 font-bold">
-                              {isAr ? 'الكمية الواجب إرجاعها' : 'À rendre'} : {b.quantite_initiale} {b.unite} ·{' '}
+                              {isAr ? 'الكمية الواجب إرجاعها' : 'À rendre'} : {b.quantite_initiale} {b.unite}
+                              {b.prix_unitaire_dzd !== undefined
+                                ? ` · Équiv. ${(
+                                    Math.round(b.quantite_initiale * b.prix_unitaire_dzd * 100) / 100
+                                  ).toLocaleString('fr-FR')} DA`
+                                : ''}
+                              {' · '}
                               <span className="text-gray-500 font-normal">{b.date_entree}</span>
                             </p>
                           </div>

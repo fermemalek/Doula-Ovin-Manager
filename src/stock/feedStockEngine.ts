@@ -363,25 +363,19 @@ export const updateFeedBatchAtomic = async (
       const nextRemaining = round3(Math.max(0, nextInit - consumed));
 
       let nextUnitPrice =
-        nextType === 'emprunt'
-          ? undefined
-          : patch.prixUnitaireDzd !== undefined
+        patch.prixUnitaireDzd !== undefined
           ? patch.prixUnitaireDzd
           : existing.prix_unitaire_dzd;
       let nextTotalPrice =
-        nextType === 'emprunt'
-          ? undefined
-          : patch.prixTotalDzd !== undefined
+        patch.prixTotalDzd !== undefined
           ? patch.prixTotalDzd
           : undefined;
-      if (nextType !== 'emprunt') {
-        if (patch.prixUnitaireDzd !== undefined && patch.prixTotalDzd === undefined) {
-          nextTotalPrice = round2(patch.prixUnitaireDzd * nextInit);
-        } else if (patch.prixTotalDzd !== undefined && patch.prixUnitaireDzd === undefined) {
-          nextUnitPrice = round2(patch.prixTotalDzd / nextInit);
-        } else if (nextUnitPrice !== undefined) {
-          nextTotalPrice = round2(nextUnitPrice * nextInit);
-        }
+      if (patch.prixUnitaireDzd !== undefined && patch.prixTotalDzd === undefined) {
+        nextTotalPrice = round2(patch.prixUnitaireDzd * nextInit);
+      } else if (patch.prixTotalDzd !== undefined && patch.prixUnitaireDzd === undefined) {
+        nextUnitPrice = round2(patch.prixTotalDzd / nextInit);
+      } else if (nextUnitPrice !== undefined) {
+        nextTotalPrice = round2(nextUnitPrice * nextInit);
       }
 
       const nextBaleKg =
