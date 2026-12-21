@@ -49,6 +49,7 @@ export const DailyTasksView = ({ onOpenDailyDistribution }: { onOpenDailyDistrib
   const [taskModalInitial, setTaskModalInitial] = useState<Partial<FarmTask> | null | undefined>(
     undefined
   );
+  const [addAutoMenuTrigger, setAddAutoMenuTrigger] = useState(0);
   const [postponeTarget, setPostponeTarget] = useState<UnifiedTodayItem | null>(null);
   const [postponeCustomDate, setPostponeCustomDate] = useState('');
   const [problemTarget, setProblemTarget] = useState<UnifiedTodayItem | null>(null);
@@ -343,14 +344,27 @@ export const DailyTasksView = ({ onOpenDailyDistribution }: { onOpenDailyDistrib
               {isAr ? "التغذية والأعمال الدورية والمتابعة الميدانية" : "Alimentation, travaux périodiques & suivi terrain"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setTaskModalInitial({})}
-            className="bg-white text-[#2C5E43] font-extrabold text-xs px-3 py-2 rounded-xl shadow-sm active:scale-95 transition-transform flex items-center gap-1"
-          >
-            <Plus className="w-4 h-4" />
-            {isAr ? "مهمة" : "Tâche"}
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('today');
+                setAddAutoMenuTrigger(n => n + 1);
+              }}
+              className="bg-amber-300 hover:bg-amber-200 text-slate-900 font-extrabold text-xs px-2.5 py-2 rounded-xl shadow-sm active:scale-95 transition-transform flex items-center gap-1 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              {isAr ? "وجبة تلقائية" : "Menu auto"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTaskModalInitial({})}
+              className="bg-white text-[#2C5E43] font-extrabold text-xs px-2.5 py-2 rounded-xl shadow-sm active:scale-95 transition-transform flex items-center gap-1 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              {isAr ? "مهمة" : "Tâche"}
+            </button>
+          </div>
         </div>
 
         {/* Onglets */}
@@ -410,7 +424,10 @@ export const DailyTasksView = ({ onOpenDailyDistribution }: { onOpenDailyDistrib
           <p className="text-center text-sm text-slate-400 py-16">{isAr ? "جارٍ التحميل…" : "Chargement..."}</p>
         ) : activeTab === 'today' ? (
           <>
-            <DailyMealProgramSection onOpenManualDistribution={onOpenDailyDistribution} />
+            <DailyMealProgramSection
+              onOpenManualDistribution={onOpenDailyDistribution}
+              openAddTrigger={addAutoMenuTrigger}
+            />
             {overdueCount > 0 && (
               <div className="bg-red-50 border border-red-200 text-red-800 rounded-2xl p-3.5 text-xs font-bold flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />

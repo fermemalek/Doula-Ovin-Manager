@@ -11,7 +11,7 @@ import { getAnimalDisplayTag } from '../utils/earTag';
 
 export type DailyMealPeriod = 'matin' | 'soir';
 export type DailyMealFeedKind = 'fourrage' | 'concentre';
-export type DailyMealGroupKind = 'sans_allaitement' | 'allaitantes';
+export type DailyMealGroupKind = 'sans_allaitement' | 'allaitantes' | 'tout_troupeau' | 'lot';
 export type DailyMealQtyMode = 'fixe' | 'g_par_tete';
 
 export interface DailyMealSlotConfig {
@@ -19,6 +19,9 @@ export interface DailyMealSlotConfig {
   periode: DailyMealPeriod;
   feedKind: DailyMealFeedKind;
   groupKind: DailyMealGroupKind;
+  lotId?: number;
+  titre?: string;
+  isCustom?: boolean;
   heure: string; // HH:MM
   productHint: 'paille' | 'luzerne' | 'concentre';
   productId?: string; // Choix explicite de l'utilisateur
@@ -140,15 +143,24 @@ export const loadDailyMealProgram = (): DailyMealSlotConfig[] => {
       return DEFAULT_DAILY_MEAL_SLOTS.map(s => ({ ...s }));
     }
     const byId = new Map<string, DailyMealSlotConfig>();
+    const customSlots: DailyMealSlotConfig[] = [];
+    const defaultIds = new Set(DEFAULT_DAILY_MEAL_SLOTS.map(d => d.id));
     for (const item of parsed) {
       if (item && typeof item.id === 'string') {
-        byId.set(item.id, item as DailyMealSlotConfig);
+        if (defaultIds.has(item.id)) {
+          byId.set(item.id, item as DailyMealSlotConfig);
+        } else {
+          customSlots.push({ ...(item as DailyMealSlotConfig), isCustom: true });
+        }
       }
     }
-    return DEFAULT_DAILY_MEAL_SLOTS.map(def => ({
-      ...def,
-      ...(byId.get(def.id) || {})
-    }));
+    return [
+      ...DEFAULT_DAILY_MEAL_SLOTS.map(def => ({
+        ...def,
+        ...(byId.get(def.id) || {})
+      })),
+      ...customSlots
+    ];
   } catch {
     return DEFAULT_DAILY_MEAL_SLOTS.map(s => ({ ...s }));
   }

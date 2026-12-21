@@ -1,6 +1,6 @@
 // src/stock/DailyMealProgramSection.tsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { CheckCircle2, Edit3, RotateCcw, Sun, Sunset, ChevronDown, ChevronUp } from 'lucide-react';
+import { CheckCircle2, Edit3, RotateCcw, Sun, Sunset, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import {
   db,
   type Animal,
@@ -8,8 +8,10 @@ import {
   type FeedProductRecord,
   type FeedStockBatchRecord,
   type FeedStockMovementRecord,
-  type FeedUnit
+  type FeedUnit,
+  type Lot
 } from '../db';
+import { groupLots } from '../quarantine';
 import { useLanguage } from '../context/LanguageContext';
 import { getTodayLocalYmd } from '../utils/gestation';
 import {
@@ -26,12 +28,16 @@ import {
   loadDailyMealProgram,
   resolveProductForMealSlot,
   saveDailyMealProgram,
+  type DailyMealFeedKind,
+  type DailyMealGroupKind,
+  type DailyMealPeriod,
   type DailyMealQtyMode,
   type DailyMealSlotConfig
 } from './dailyMealProgram';
 
 interface DailyMealProgramSectionProps {
   onOpenManualDistribution?: () => void;
+  openAddTrigger?: number;
 }
 
 const extractTimeFromText = (text?: string): string => {
@@ -41,7 +47,8 @@ const extractTimeFromText = (text?: string): string => {
 };
 
 export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = ({
-  onOpenManualDistribution
+  onOpenManualDistribution,
+  openAddTrigger = 0
 }) => {
   const { language } = useLanguage();
   const isAr = language === 'ar';
@@ -53,9 +60,23 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
   const [todayMovements, setTodayMovements] = useState<FeedStockMovementRecord[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [stays, setStays] = useState<AnimalStayRecord[]>([]);
+  const [lots, setLots] = useState<Lot[]>([]);
   const [expanded, setExpanded] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Formulaire d'ajout d'un nouveau menu automatique
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newPeriode, setNewPeriode] = useState<DailyMealPeriod>('matin');
+  const [newFeedKind, setNewFeedKind] = useState<DailyMealFeedKind>('fourrage');
+  const [newGroupKind, setNewGroupKind] = useState<DailyMealGroupKind>('sans_allaitement');
+  const [newLotId, setNewLotId] = useState('');
+  const [newProductId, setNewProductId] = useState('');
+  const [newHeure, setNewHeure] = useState('07:30');
+  const [newQtyMode, setNewQtyMode] = useState<DailyMealQtyMode>('fixe');
+  const [newQtyVal, setNewQtyVal] = useState('0.333');
+  const [newQtyUnit, setNewQtyUnit] = useState<FeedUnit>('botte');
+  const [newTitre, setNewTitre] = useState('');
 
   // Édition de la règle d'un créneau du programme
   const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
@@ -76,7 +97,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
   const loadData = useCallback(async () => {
     await ensureDefaultAndIngredientFeedProducts();
-    const [p, b, m, a, s] = await Promise.all([
+    const [p, b, m, a, s, l] = await Promise.all([
       db.feed_products.toArray(),
       db.feed_stock_batches.toArray(),
       db.feed_stock_movements
@@ -84,21 +105,111 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
         .equals(todayYmd)
         .toArray(),
       db.animals.toArray(),
-      db.animal_stays.toArray()
+      db.animal_stays.toArray(),
+      groupLots()
     ]);
     setProducts(p.filter(x => !x.archive));
     setBatches(b);
     setTodayMovements(m.filter(x => x.type_mouvement === 'sortie' && !x.est_annule));
     setAnimals(a);
     setStays(s);
+    setLots(l);
   }, [todayYmd]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (openAddTrigger > 0) {
+      setExpanded(true);
+      setShowAddForm(true);
+    }
+  }, [openAddTrigger]);
+
   const groups = computeDailyMealGroups(animals, stays, todayYmd);
   const movById = new Map(todayMovements.map(m => [m.id, m]));
+
+  const resolveTargetAnimals = (slot: DailyMealSlotConfig): Animal[] => {
+    if (slot.groupKind === 'allaitantes') return groups.lactatingEwes;
+    if (slot.groupKind === 'tout_troupeau') return groups.allAdultOrOlder;
+    if (slot.groupKind === 'lot' && slot.lotId !== undefined) {
+      const lot = lots.find(l => l.id === slot.lotId);
+      if (!lot) return [];
+      const set = new Set(lot.animal_ids);
+      return groups.allAdultOrOlder.filter(a => set.has(a.id));
+    }
+    return groups.nonLactatingFlock;
+  };
+
+  const resolveGroupLabel = (slot: DailyMealSlotConfig, count: number): string => {
+    if (slot.titre?.trim()) return `${slot.titre.trim()} (${count} tête${count > 1 ? 's' : ''})`;
+    if (slot.groupKind === 'allaitantes') {
+      return isAr
+        ? `النعاج المرضعات (${count})`
+        : `Brebis allaitantes (${count} tête${count > 1 ? 's' : ''})`;
+    }
+    if (slot.groupKind === 'tout_troupeau') {
+      return isAr
+        ? `كل القطيع (${count})`
+        : `Tout le troupeau (${count} tête${count > 1 ? 's' : ''})`;
+    }
+    if (slot.groupKind === 'lot' && slot.lotId !== undefined) {
+      const lot = lots.find(l => l.id === slot.lotId);
+      return `${lot?.nom || 'Lot'} (${count} tête${count > 1 ? 's' : ''})`;
+    }
+    return isAr
+      ? `باقي القطيع بدون رضاعة (${count})`
+      : `Troupeau sans allaitement (${count} tête${count > 1 ? 's' : ''})`;
+  };
+
+  const handleAddCustomSlot = (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = Number(newQtyVal.replace(',', '.'));
+    if (!Number.isFinite(val) || val <= 0) {
+      setBanner({ type: 'err', text: 'Indiquez une quantité valide (> 0).' });
+      return;
+    }
+    if (newGroupKind === 'lot' && !newLotId) {
+      setBanner({ type: 'err', text: 'Sélectionnez un lot.' });
+      return;
+    }
+    const created: DailyMealSlotConfig = {
+      id: `custom-${Date.now().toString(36)}`,
+      periode: newPeriode,
+      feedKind: newFeedKind,
+      groupKind: newGroupKind,
+      lotId: newGroupKind === 'lot' ? Number(newLotId) : undefined,
+      titre: newTitre.trim() || undefined,
+      isCustom: true,
+      heure: newHeure || (newPeriode === 'matin' ? '07:30' : '16:30'),
+      productHint:
+        newFeedKind === 'concentre'
+          ? 'concentre'
+          : newGroupKind === 'allaitantes'
+          ? 'luzerne'
+          : 'paille',
+      productId: newProductId || undefined,
+      qtyMode: newQtyMode,
+      qtyValue: val,
+      qtyUnit: newQtyMode === 'g_par_tete' ? 'kg' : newQtyUnit,
+      actif: true
+    };
+    const next = [...slots, created];
+    setSlots(next);
+    saveDailyMealProgram(next);
+    setShowAddForm(false);
+    setNewTitre('');
+    setBanner({ type: 'ok', text: 'Nouveau menu automatique ajouté au programme quotidien.' });
+  };
+
+  const handleDeleteCustomSlot = (slotId: string) => {
+    if (!window.confirm('Supprimer ce menu automatique du programme ?')) return;
+    const next = slots.filter(s => s.id !== slotId);
+    setSlots(next);
+    saveDailyMealProgram(next);
+    setBanner({ type: 'ok', text: 'Menu automatique supprimé.' });
+  };
 
   const activeSlots = slots.filter(s => s.actif);
   const doneCount = activeSlots.filter(s => movById.has(getMealMovementIdForDate(todayYmd, s.id))).length;
@@ -108,8 +219,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
     .filter(item => item.solde > 0);
 
   const handleValidateSlot = async (slot: DailyMealSlotConfig) => {
-    const targetAnimals =
-      slot.groupKind === 'allaitantes' ? groups.lactatingEwes : groups.nonLactatingFlock;
+    const targetAnimals = resolveTargetAnimals(slot);
     if (targetAnimals.length === 0) {
       setBanner({
         type: 'err',
@@ -144,10 +254,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
     setBanner(null);
     try {
       const periodLabel = slot.periode === 'matin' ? 'Matin' : 'Après-midi / Soir';
-      const groupLabel =
-        slot.groupKind === 'allaitantes'
-          ? `Brebis allaitantes (${targetAnimals.length} têtes)`
-          : `Troupeau sans allaitement (${targetAnimals.length} têtes)`;
+      const groupLabel = resolveGroupLabel(slot, targetAnimals.length);
       const feedLabel = slot.feedKind === 'fourrage' ? 'Fourrage' : 'Concentré';
       const movementId = getMealMovementIdForDate(todayYmd, slot.id);
 
@@ -190,12 +297,9 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
     try {
       for (const slot of pending) {
-        const targetAnimals =
-          slot.groupKind === 'allaitantes' ? groups.lactatingEwes : groups.nonLactatingFlock;
+        const targetAnimals = resolveTargetAnimals(slot);
         if (targetAnimals.length === 0) {
-          errors.push(
-            `${slot.groupKind === 'allaitantes' ? 'Allaitantes' : 'Autres'} (${slot.feedKind}) : 0 animal`
-          );
+          errors.push(`${resolveGroupLabel(slot, 0)} : 0 animal`);
           continue;
         }
         const prod = resolveProductForMealSlot(slot, products, batches);
@@ -212,10 +316,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
         try {
           const periodLabel = slot.periode === 'matin' ? 'Matin' : 'Après-midi / Soir';
-          const groupLabel =
-            slot.groupKind === 'allaitantes'
-              ? `Brebis allaitantes (${targetAnimals.length} têtes)`
-              : `Troupeau sans allaitement (${targetAnimals.length} têtes)`;
+          const groupLabel = resolveGroupLabel(slot, targetAnimals.length);
           const feedLabel = slot.feedKind === 'fourrage' ? 'Fourrage' : 'Concentré';
           const movementId = getMealMovementIdForDate(todayYmd, slot.id);
 
@@ -369,8 +470,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
   };
 
   const renderSlotCard = (slot: DailyMealSlotConfig) => {
-    const targetAnimals =
-      slot.groupKind === 'allaitantes' ? groups.lactatingEwes : groups.nonLactatingFlock;
+    const targetAnimals = resolveTargetAnimals(slot);
     const prod = resolveProductForMealSlot(slot, products, batches);
     const solde = prod ? getProductStockBalance(prod.id, batches) : 0;
     const { displayText } = computeSlotPlannedQuantity(slot, targetAnimals.length, prod);
@@ -384,14 +484,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
       ? extractTimeFromText(doneMov.motif) || extractTimeFromText(doneMov.groupe_label) || slot.heure
       : slot.heure;
 
-    const groupTitle =
-      slot.groupKind === 'allaitantes'
-        ? isAr
-          ? `النعاج المرضعات (${targetAnimals.length})`
-          : `Brebis allaitantes (${targetAnimals.length} tête${targetAnimals.length > 1 ? 's' : ''})`
-        : isAr
-        ? `باقي القطيع بدون رضاعة (${targetAnimals.length})`
-        : `Troupeau sans allaitement (${targetAnimals.length} tête${targetAnimals.length > 1 ? 's' : ''})`;
+    const groupTitle = resolveGroupLabel(slot, targetAnimals.length);
 
     return (
       <div
@@ -489,14 +582,27 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => (isEditingRule ? setEditingSlotId(null) : openSlotEditor(slot))}
-                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1"
-                >
-                  <Edit3 className="w-3 h-3" /> {isAr ? 'تعديل' : 'Modifier'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => (isEditingRule ? setEditingSlotId(null) : openSlotEditor(slot))}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1"
+                  >
+                    <Edit3 className="w-3 h-3" /> {isAr ? 'تعديل' : 'Modifier'}
+                  </button>
+                  {slot.isCustom && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDeleteCustomSlot(slot.id)}
+                      className="bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold px-1.5 py-1 rounded-lg"
+                      title="Supprimer ce menu automatique"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -737,7 +843,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
           <p className="text-sm font-black leading-tight">
             {isAr
               ? `🌾 برنامج الوجبات اليومية (${doneCount}/${activeSlots.length})`
-              : `🌾 Programme automatique des 8 repas (${doneCount}/${activeSlots.length})`}
+              : `🌾 Programme automatique (${doneCount}/${activeSlots.length} repas)`}
           </p>
           <p className="text-[11px] text-green-100 mt-0.5">
             {isAr
@@ -792,12 +898,199 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
             </div>
           )}
 
+          {showAddForm && (
+            <form
+              onSubmit={handleAddCustomSlot}
+              className="bg-amber-50/70 border border-amber-300 rounded-xl p-3 space-y-2.5 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-amber-900 uppercase">
+                  {isAr ? '+ إضافة وجبة تلقائية جديدة' : '+ Nouveau menu automatique'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(false)}
+                  className="text-[11px] font-bold text-slate-600 px-2 py-0.5 rounded bg-white border border-slate-200"
+                >
+                  {isAr ? 'إغلاق' : 'Fermer'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Période</label>
+                  <select
+                    value={newPeriode}
+                    onChange={e => {
+                      const p = e.target.value as DailyMealPeriod;
+                      setNewPeriode(p);
+                      setNewHeure(p === 'matin' ? '07:30' : '16:30');
+                    }}
+                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                  >
+                    <option value="matin">Matin</option>
+                    <option value="soir">Après-midi / Soir</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Heure</label>
+                  <input
+                    type="time"
+                    required
+                    value={newHeure}
+                    onChange={e => setNewHeure(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Type d’aliment</label>
+                  <select
+                    value={newFeedKind}
+                    onChange={e => {
+                      const fk = e.target.value as DailyMealFeedKind;
+                      setNewFeedKind(fk);
+                      if (fk === 'concentre') {
+                        setNewQtyMode('g_par_tete');
+                        setNewQtyVal('400');
+                        setNewQtyUnit('kg');
+                      } else {
+                        setNewQtyMode('fixe');
+                        setNewQtyVal('0.333');
+                        setNewQtyUnit('botte');
+                      }
+                    }}
+                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                  >
+                    <option value="fourrage">1. Fourrage</option>
+                    <option value="concentre">2. Concentré</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Groupe servi</label>
+                  <select
+                    value={newGroupKind}
+                    onChange={e => setNewGroupKind(e.target.value as DailyMealGroupKind)}
+                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                  >
+                    <option value="sans_allaitement">Troupeau sans allaitement ({groups.nonLactatingFlock.length})</option>
+                    <option value="allaitantes">Brebis allaitantes ({groups.lactatingEwes.length})</option>
+                    <option value="tout_troupeau">Tout le troupeau ≥ 30j ({groups.allAdultOrOlder.length})</option>
+                    <option value="lot">Un lot précis…</option>
+                  </select>
+                </div>
+              </div>
+
+              {newGroupKind === 'lot' && (
+                <select
+                  required
+                  value={newLotId}
+                  onChange={e => setNewLotId(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                >
+                  <option value="">-- Choisir un lot --</option>
+                  {lots.map(l => (
+                    <option key={l.id} value={l.id}>
+                      {l.nom} ({l.animal_ids.length} têtes)
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Produit en stock</label>
+                <select
+                  value={newProductId}
+                  onChange={e => {
+                    const pid = e.target.value;
+                    setNewProductId(pid);
+                    const pr = products.find(x => x.id === pid);
+                    if (pr && newQtyMode === 'fixe') {
+                      setNewQtyUnit(pr.unite_base === 'botte' ? 'botte' : 'kg');
+                    }
+                  }}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                >
+                  <option value="">-- Automatique selon le type --</option>
+                  {(stockedProducts.length > 0 ? stockedProducts : products.map(p => ({ p, solde: 0 }))).map(
+                    ({ p, solde }) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nom} ({solde} {p.unite_base})
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Mode</label>
+                  <select
+                    value={newQtyMode}
+                    onChange={e => setNewQtyMode(e.target.value as DailyMealQtyMode)}
+                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                  >
+                    <option value="fixe">Fixe</option>
+                    <option value="g_par_tete">g / tête</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Quantité</label>
+                  <input
+                    type="number"
+                    step="0.001"
+                    min="0.001"
+                    required
+                    value={newQtyVal}
+                    onChange={e => setNewQtyVal(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Unité</label>
+                  {newQtyMode === 'g_par_tete' ? (
+                    <div className="p-1.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg text-center">
+                      g/tête
+                    </div>
+                  ) : (
+                    <select
+                      value={newQtyUnit}
+                      onChange={e => setNewQtyUnit(e.target.value as FeedUnit)}
+                      className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                    >
+                      <option value="botte">Botte</option>
+                      <option value="kg">kg</option>
+                      <option value="quintal">quintal</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={newTitre}
+                onChange={e => setNewTitre(e.target.value)}
+                placeholder="Nom personnalisé du groupe (optionnel)"
+                className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
+              />
+
+              <button
+                type="submit"
+                className="w-full bg-[#2C5E43] text-white font-extrabold py-2 rounded-lg text-xs"
+              >
+                Ajouter au programme quotidien
+              </button>
+            </form>
+          )}
+
           {/* MATIN */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-black text-amber-800 uppercase">
                 <Sun className="w-4 h-4 text-amber-500" />
-                <span>{isAr ? 'وجبات الصباح (4 وجبات)' : 'Matin (4 repas)'}</span>
+                <span>{isAr ? `وجبات الصباح (${morningSlots.length})` : `Matin (${morningSlots.length} repas)`}</span>
               </div>
               {morningPendingCount > 0 ? (
                 <button
@@ -826,7 +1119,7 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-black text-indigo-800 uppercase">
                 <Sunset className="w-4 h-4 text-indigo-500" />
-                <span>{isAr ? 'وجبات المساء (4 وجبات)' : 'Après-midi / Soir (4 repas)'}</span>
+                <span>{isAr ? `وجبات المساء (${eveningSlots.length})` : `Après-midi / Soir (${eveningSlots.length} repas)`}</span>
               </div>
               {eveningPendingCount > 0 ? (
                 <button
