@@ -37,8 +37,8 @@ import {
 } from './dailyMealProgram';
 
 interface DailyMealProgramSectionProps {
-  onOpenManualDistribution?: () => void;
   openAddTrigger?: number;
+  resetTrigger?: number;
 }
 
 const extractTimeFromText = (text?: string): string => {
@@ -48,8 +48,8 @@ const extractTimeFromText = (text?: string): string => {
 };
 
 export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = ({
-  onOpenManualDistribution,
-  openAddTrigger = 0
+  openAddTrigger = 0,
+  resetTrigger = 0
 }) => {
   const { language } = useLanguage();
   const isAr = language === 'ar';
@@ -128,6 +128,18 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
       setShowAddForm(true);
     }
   }, [openAddTrigger]);
+
+  useEffect(() => {
+    if (resetTrigger > 0) {
+      setExpanded(true);
+      if (window.confirm('Réinitialiser le programme avec le modèle par défaut (8 repas : Paille / Luzerne / Concentré) ?')) {
+        const defaults = resetDailyMealProgram();
+        setSlots(defaults);
+        setEditingSlotId(null);
+        setBanner({ type: 'ok', text: 'Programme réinitialisé (modèle 8 repas).' });
+      }
+    }
+  }, [resetTrigger]);
 
   const groups = computeDailyMealGroups(animals, stays, todayYmd);
   const movById = new Map(todayMovements.map(m => [m.id, m]));
@@ -219,14 +231,6 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
     saveDailyMealProgram(next);
     setEditingSlotId(null);
     setBanner({ type: 'ok', text: 'Menu supprimé du programme.' });
-  };
-
-  const handleReloadDefaultTemplate = () => {
-    if (!window.confirm('Recharger le modèle par défaut (8 repas : Paille / Luzerne / Concentré) ?')) return;
-    const defaults = resetDailyMealProgram();
-    setSlots(defaults);
-    setEditingSlotId(null);
-    setBanner({ type: 'ok', text: 'Modèle 8 repas rechargé.' });
   };
 
   // Masque automatiquement les menus "Brebis allaitantes" quand il n'y a aucune brebis allaitante active aujourd'hui
@@ -852,9 +856,6 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
   const morningSlots = visibleSlots.filter(s => s.periode === 'matin');
   const eveningSlots = visibleSlots.filter(s => s.periode === 'soir');
-  const allPendingCount = activeSlots.filter(
-    s => !movById.has(getMealMovementIdForDate(todayYmd, s.id))
-  ).length;
   const morningPendingCount = morningSlots.filter(
     s => s.actif && !movById.has(getMealMovementIdForDate(todayYmd, s.id))
   ).length;
@@ -864,12 +865,12 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
 
   return (
     <div className="bg-white border border-emerald-200 rounded-2xl shadow-sm overflow-hidden">
-      <div className="w-full bg-[#2C5E43] text-white px-4 py-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setExpanded(v => !v)}
-          className="flex-1 text-left min-w-0"
-        >
+      <button
+        type="button"
+        onClick={() => setExpanded(v => !v)}
+        className="w-full bg-[#2C5E43] text-white px-4 py-3 flex items-center justify-between gap-2 text-left"
+      >
+        <div className="min-w-0">
           <p className="text-sm font-black leading-tight">
             {isAr
               ? `🌾 برنامج الوجبات اليومية (${doneCount}/${activeSlots.length})`
@@ -880,39 +881,16 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
               ? `المرضعات: ${groups.lactatingEwes.length} · الباقي: ${groups.nonLactatingFlock.length}${groups.youngLambsUnder30.length > 0 ? ` · رضاعة فقط (<30 ي): ${groups.youngLambsUnder30.length}` : ''}`
               : `Allaitantes : ${groups.lactatingEwes.length} · Autres : ${groups.nonLactatingFlock.length}${groups.youngLambsUnder30.length > 0 ? ` · Allaitement <30j : ${groups.youngLambsUnder30.length}` : ''}`}
           </p>
-        </button>
+        </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          {allPendingCount > 0 ? (
-            <button
-              type="button"
-              disabled={busyId !== null}
-              onClick={e => {
-                e.stopPropagation();
-                void handleValidateBatch(activeSlots, 'Journée complète');
-              }}
-              className="bg-white text-[#2C5E43] hover:bg-green-50 disabled:opacity-50 text-[11px] font-black px-2.5 py-1.5 rounded-lg shadow-sm whitespace-nowrap"
-            >
-              {busyId === 'batch-Journée complète'
-                ? '...'
-                : isAr
-                ? `تأكيد الكل (${allPendingCount})`
-                : `Valider les ${allPendingCount} repas`}
-            </button>
-          ) : (
+          {activeSlots.length > 0 && doneCount === activeSlots.length && (
             <span className="bg-emerald-500/30 border border-emerald-300/40 text-white text-[10px] font-black px-2 py-1 rounded-lg whitespace-nowrap">
-              ✓ {isAr ? 'الكل تمّ' : '8/8 faits'}
+              ✓ {isAr ? 'الكل تمّ' : `${doneCount}/${activeSlots.length} faits`}
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => setExpanded(v => !v)}
-            className="p-1 rounded-lg hover:bg-white/10"
-            aria-label={expanded ? 'Réduire' : 'Déplier'}
-          >
-            {expanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-          </button>
+          {expanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
         </div>
-      </div>
+      </button>
 
       {expanded && (
         <div className="p-3 space-y-3">
@@ -1187,27 +1165,6 @@ export const DailyMealProgramSection: React.FC<DailyMealProgramSectionProps> = (
                 : `${hiddenLactatingCount} menu(s) « Brebis allaitantes » masqué(s) automatiquement (0 allaitante active aujourd’hui).`}
             </p>
           )}
-
-          <div className="flex flex-wrap gap-2">
-            {onOpenManualDistribution && (
-              <button
-                type="button"
-                onClick={onOpenManualDistribution}
-                className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
-              >
-                {isAr
-                  ? 'توزيع حر أو تعديل السجل ←'
-                  : 'Distribution libre / Historique →'}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleReloadDefaultTemplate}
-              className="py-2 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold transition-colors"
-            >
-              {isAr ? 'استعادة نموذج 8 وجبات' : 'Modèle 8 repas'}
-            </button>
-          </div>
         </div>
       )}
     </div>

@@ -50,6 +50,7 @@ export const DailyTasksView = ({ onOpenDailyDistribution }: { onOpenDailyDistrib
     undefined
   );
   const [addAutoMenuTrigger, setAddAutoMenuTrigger] = useState(0);
+  const [resetAutoMenuTrigger, setResetAutoMenuTrigger] = useState(0);
   const [postponeTarget, setPostponeTarget] = useState<UnifiedTodayItem | null>(null);
   const [postponeCustomDate, setPostponeCustomDate] = useState('');
   const [problemTarget, setProblemTarget] = useState<UnifiedTodayItem | null>(null);
@@ -337,34 +338,51 @@ export const DailyTasksView = ({ onOpenDailyDistribution }: { onOpenDailyDistrib
   return (
     <div className="bg-gray-50 min-h-screen pb-24">
       <header className="bg-[#2C5E43] text-white p-4 pl-14 sticky top-0 z-20 shadow-md">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-lg font-extrabold">{t('tasks_view_title')}</h1>
-            <p className="text-xs text-green-100">
-              {isAr ? "التغذية والأعمال الدورية والمتابعة الميدانية" : "Alimentation, travaux périodiques & suivi terrain"}
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('today');
-                setAddAutoMenuTrigger(n => n + 1);
-              }}
-              className="bg-amber-300 hover:bg-amber-200 text-slate-900 font-extrabold text-xs px-2.5 py-2 rounded-xl shadow-sm active:scale-95 transition-transform flex items-center gap-1 whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              {isAr ? "وجبة تلقائية" : "Menu auto"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTaskModalInitial({})}
-              className="bg-white text-[#2C5E43] font-extrabold text-xs px-2.5 py-2 rounded-xl shadow-sm active:scale-95 transition-transform flex items-center gap-1 whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              {isAr ? "مهمة" : "Tâche"}
-            </button>
-          </div>
+        <div>
+          <h1 className="text-lg font-extrabold">{t('tasks_view_title')}</h1>
+          <p className="text-xs text-green-100">
+            {isAr ? "التغذية والأعمال الدورية والمتابعة الميدانية" : "Alimentation, travaux périodiques & suivi terrain"}
+          </p>
+        </div>
+
+        {/* Barre des 4 actions rapides */}
+        <div className="grid grid-cols-4 gap-1.5 mt-3">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('today');
+              setResetAutoMenuTrigger(n => n + 1);
+            }}
+            className="bg-white/15 hover:bg-white/25 text-white font-bold text-[11px] py-2 px-1.5 rounded-xl active:scale-95 transition-all text-center truncate"
+          >
+            {isAr ? "إعادة ضبط" : "Réinitialiser"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenDailyDistribution?.()}
+            className="bg-white/15 hover:bg-white/25 text-white font-bold text-[11px] py-2 px-1.5 rounded-xl active:scale-95 transition-all text-center truncate"
+          >
+            {isAr ? "وجبة يدوية" : "Menu manuel"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('today');
+              setAddAutoMenuTrigger(n => n + 1);
+            }}
+            className="bg-amber-300 hover:bg-amber-200 text-slate-900 font-extrabold text-[11px] py-2 px-1.5 rounded-xl shadow-sm active:scale-95 transition-all flex items-center justify-center gap-0.5 truncate"
+          >
+            <Plus className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{isAr ? "تلقائي" : "Menu auto"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTaskModalInitial({})}
+            className="bg-white text-[#2C5E43] font-extrabold text-[11px] py-2 px-1.5 rounded-xl shadow-sm active:scale-95 transition-all flex items-center justify-center gap-0.5 truncate"
+          >
+            <Plus className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{isAr ? "مهمة" : "Tâche"}</span>
+          </button>
         </div>
 
         {/* Onglets */}
@@ -425,8 +443,8 @@ export const DailyTasksView = ({ onOpenDailyDistribution }: { onOpenDailyDistrib
         ) : activeTab === 'today' ? (
           <>
             <DailyMealProgramSection
-              onOpenManualDistribution={onOpenDailyDistribution}
               openAddTrigger={addAutoMenuTrigger}
+              resetTrigger={resetAutoMenuTrigger}
             />
             {overdueCount > 0 && (
               <div className="bg-red-50 border border-red-200 text-red-800 rounded-2xl p-3.5 text-xs font-bold flex items-center gap-2">
