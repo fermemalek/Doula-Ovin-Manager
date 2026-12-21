@@ -9,6 +9,7 @@ import { getCloudSyncState, type CloudSyncSnapshot } from './cloud/cloudSync';
 import { CloudSyncModal } from './cloud/CloudSyncModal';
 import { computeHerdSummary, type HerdSummary } from './utils/herdCounts';
 import { formatHeadCount, formatLotCount } from './utils/pluralize';
+import { APP_VERSION } from './utils/appVersion';
 
 interface DashboardHomeProps {
   onOpenForm: (type: 'achat' | 'naissance' | 'stock' | 'lot' | 'lots' | 'growth' | 'reminders' | 'nutrition-lib' | 'formula-factory' | 'daily-tasks' | 'vet' | 'stats' | 'observations' | 'feed-stock') => void;
@@ -189,8 +190,13 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onOpenForm }) => {
       
       {/* Header Fixe */}
       <div className="bg-[#2C5E43] text-white p-4 pt-6 sticky top-0 z-20 shadow-md">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-lg font-extrabold tracking-wide">{t('app_title')}</h1>
+        <div className="flex justify-between items-center mb-4 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-lg font-extrabold tracking-wide truncate">{t('app_title')}</h1>
+            <span className="text-[11px] font-extrabold bg-white/20 text-green-50 px-2 py-0.5 rounded-full flex-shrink-0">
+              v{APP_VERSION}
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             {/* Bouton Synchronisation Cloud Téléphone <-> PC */}
             <button
