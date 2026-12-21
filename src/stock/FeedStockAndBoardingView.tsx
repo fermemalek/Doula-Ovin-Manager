@@ -37,7 +37,7 @@ import {
   restituteAnimalStayAtomic,
   type OwnerAccountStatement
 } from './boardingEngine';
-import { getTodayLocalYmd } from '../utils/gestation';
+import { diffDaysYmd, getTodayLocalYmd } from '../utils/gestation';
 import { getAnimalDisplayTag } from '../utils/earTag';
 import { AnimalEditModal } from '../components/AnimalEditModal';
 
@@ -1582,8 +1582,27 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         )}
 
         {tab === 'sorties' && (() => {
+          const stockedProductsForOut = products
+            .map(p => ({
+              p,
+              solde:
+                Math.round(
+                  batches
+                    .filter(b => b.product_id === p.id && b.statut === 'actif' && b.quantite_restante > 0)
+                    .reduce((s, b) => s + b.quantite_restante, 0) * 1000
+                ) / 1000
+            }))
+            .filter(item => item.solde > 0);
           const selectedOutProd = products.find(p => p.id === outProductId);
-          const selectableAnimals = eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine');
+          const isUnder30Days = (a: Animal): boolean => {
+            const birthRef = a.date_naissance || (a.origine === 'naissance' ? a.date_arrivee : undefined);
+            if (!birthRef) return false;
+            const age = diffDaysYmd(birthRef.slice(0, 10), outDate);
+            return Number.isFinite(age) && age < 30;
+          };
+          const baseSelectable = eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine');
+          const selectableAdultsAndOlder = baseSelectable.filter(a => !isUnder30Days(a));
+          const youngLambsUnder30 = baseSelectable.filter(a => isUnder30Days(a));
           const nSelected = outAnimalIds.length;
           return (
           <div className="space-y-4">
@@ -1627,10 +1646,14 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 }}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
               >
-                <option value="">{uiText("-- Choisir un produit --")}</option>
-                {products.map(p => (
+                <option value="">
+                  {stockedProductsForOut.length === 0
+                    ? isAr ? '-- لا يوجد منتج متوفر في المخزون --' : '-- Aucun produit en stock --'
+                    : uiText('-- Choisir un produit en stock --')}
+                </option>
+                {stockedProductsForOut.map(({ p, solde }) => (
                   <option key={p.id} value={p.id}>
-                    {formatProductTitle(p)} — {p.unite_base}
+                    {formatProductTitle(p)} — {solde} {p.unite_base}
                   </option>
                 ))}
               </select>
@@ -1639,19 +1662,23 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-[11px] font-extrabold text-gray-700">
                     {isAr
-                      ? `الحيوانات المستفيدة (${nSelected})`
-                      : `Animaux servis (${nSelected} sélectionné${nSelected > 1 ? 's' : ''})`}
+                      ? `الحيوانات المستفيدة (${nSelected}) — أكبر من 30 يوماً`
+                      : `Animaux servis (${nSelected} sélectionné${nSelected > 1 ? 's' : ''}) · ≥ 30 jours`}
                   </span>
                   <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
                       onClick={() => {
                         setOutLotId('');
-                        setOutAnimalIds(eligible.filter(a => a.etat_sante !== 'quarantaine').map(a => a.id));
+                        setOutAnimalIds(
+                          eligible
+                            .filter(a => a.etat_sante !== 'quarantaine' && !isUnder30Days(a))
+                            .map(a => a.id)
+                        );
                       }}
                       className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2C5E43] text-white"
                     >
-                      {isAr ? 'كل القطيع' : 'Tout le troupeau'}
+                      {isAr ? 'كل القطيع (≥ 30 يوم)' : 'Tout le troupeau (≥ 30 j)'}
                     </button>
                     <button
                       type="button"
@@ -1672,7 +1699,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     const lot = lots.find(l => String(l.id) === e.target.value);
                     setOutAnimalIds(
                       lot
-                        ? lot.animal_ids.filter(id => eligible.some(a => a.id === id && a.etat_sante !== 'quarantaine'))
+                        ? lot.animal_ids.filter(id =>
+                            eligible.some(a => a.id === id && a.etat_sante !== 'quarantaine' && !isUnder30Days(a))
+                          )
                         : []
                     );
                   }}
@@ -1683,9 +1712,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                     <option key={l.id} value={l.id}>{l.nom} ({l.animal_ids.length} {isAr ? "رأس" : "têtes"})</option>
                   ))}
                 </select>
-                {selectableAnimals.length > 0 && (
+                {selectableAdultsAndOlder.length > 0 && (
                   <div className="max-h-32 overflow-y-auto flex flex-wrap gap-1.5 pt-1">
-                    {selectableAnimals.map(a => {
+                    {selectableAdultsAndOlder.map(a => {
                       const checked = outAnimalIds.includes(a.id);
                       const tag = getAnimalDisplayTag(a);
                       const badge =
@@ -1717,6 +1746,18 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                         </button>
                       );
                     })}
+                  </div>
+                )}
+                {youngLambsUnder30.length > 0 && (
+                  <div className="pt-1.5 mt-1 border-t border-gray-200 text-[10px] text-amber-800 bg-amber-50/70 rounded-lg px-2 py-1">
+                    <span className="font-extrabold">
+                      {isAr
+                        ? `حملان أقل من 30 يوماً (غير مشمولة في العلف — رضاعة فقط : ${youngLambsUnder30.length})`
+                        : `Agneaux < 30 jours (exclus du calcul — allaitement uniquement : ${youngLambsUnder30.length})`}
+                    </span>
+                    <span className="ml-1 text-amber-700">
+                      ({youngLambsUnder30.map(a => getAnimalDisplayTag(a)).join(', ')})
+                    </span>
                   </div>
                 )}
               </div>

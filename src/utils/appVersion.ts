@@ -1,3 +1,3 @@
 // src/utils/appVersion.ts
-export const APP_VERSION = '1.36';
-export const ANDROID_VERSION_CODE = 37;
+export const APP_VERSION = '1.37';
+export const ANDROID_VERSION_CODE = 38;
