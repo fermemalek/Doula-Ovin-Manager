@@ -584,9 +584,9 @@ export interface FeedProductRecord {
 export interface FeedStockBatchRecord {
   id: string;
   product_id: string;
-  type_entree: 'achat' | 'inventaire_initial' | 'correction';
+  type_entree: 'achat' | 'emprunt' | 'inventaire_initial' | 'correction';
   date_entree: string; // YYYY-MM-DD
-  fournisseur?: string;
+  fournisseur?: string; // Fournisseur ou voisin prêteur (si emprunt)
   quantite_initiale: number; // En unité du produit (fractions de botte acceptées)
   quantite_restante: number;
   unite: FeedUnit;
@@ -597,6 +597,8 @@ export interface FeedStockBatchRecord {
   justificatif?: string;
   inclus_dans_inventaire_id?: string; // Évite de cumuler un solde physique et des achats déjà inclus
   motif_correction?: string;
+  emprunt_rendu?: boolean; // Suivi des emprunts chez un voisin (à rendre vs rendu)
+  date_remboursement_emprunt?: string; // YYYY-MM-DD
   statut: 'actif' | 'epuise' | 'inclus_inventaire';
   date_creation: string;
 }

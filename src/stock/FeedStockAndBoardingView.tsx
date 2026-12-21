@@ -21,6 +21,7 @@ import {
 import {
   computeFeedAutonomy,
   ensureDefaultAndIngredientFeedProducts,
+  markFeedLoanReturnedAtomic,
   reactivateReplacedBatchAtomic,
   recordFeedEntryAtomic,
   recordFeedOutflowAtomic,
@@ -79,9 +80,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [prodConsoRef, setProdConsoRef] = useState('');
   const [prodSeuilJours, setProdSeuilJours] = useState('7');
 
-  // Formulaire entrée stock (achat / inventaire / correction)
+  // Formulaire entrée stock (achat / emprunt voisin)
   const [entryProductId, setEntryProductId] = useState('');
-  const [entryType, setEntryType] = useState<'achat' | 'inventaire_initial' | 'correction'>('achat');
+  const [entryType, setEntryType] = useState<'achat' | 'emprunt'>('achat');
   const [entryDate, setEntryDate] = useState(getTodayLocalYmd());
   const [entrySupplier, setEntrySupplier] = useState('');
   const [entryQty, setEntryQty] = useState('');
@@ -224,15 +225,20 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
         quantite: qty,
         poidsParBotteKg: entryBaleKg ? Number(entryBaleKg.replace(',', '.')) : undefined,
         poidsBotteEstime: entryBaleKg ? entryBaleEst : undefined,
-        prixUnitaireDzd: entryPriceMode === 'unit' ? priceNum : undefined,
-        prixTotalDzd: entryPriceMode === 'total' ? priceNum : undefined,
-        motifCorrection: entryType === 'correction' ? entryMotif.trim() : undefined,
-        justificatif: entryType !== 'correction' ? entryMotif.trim() || undefined : undefined
+        prixUnitaireDzd: entryType === 'emprunt' ? undefined : entryPriceMode === 'unit' ? priceNum : undefined,
+        prixTotalDzd: entryType === 'emprunt' ? undefined : entryPriceMode === 'total' ? priceNum : undefined,
+        justificatif: entryMotif.trim() || undefined
       });
       setEntryQty('');
       setEntryPriceVal('');
       setEntryMotif('');
-      setBanner({ type: 'ok', text: 'Entrée de stock enregistrée avec succès.' });
+      setBanner({
+        type: 'ok',
+        text:
+          entryType === 'emprunt'
+            ? 'Emprunt enregistré et ajouté au stock (suivi dans « Emprunts à rendre »).'
+            : 'Achat enregistré et ajouté au stock.'
+      });
       await loadAll();
     } catch (err: any) {
       setBanner({ type: 'err', text: err?.message || "Erreur lors de l'entrée de stock." });
@@ -596,7 +602,9 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
             )}
 
             <form onSubmit={handleRecordEntry} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل شراء أو مخزون أولي أو تصحيح" : "Enregistrer un achat / inventaire initial / correction"}</h3>
+              <h3 className="text-xs font-extrabold text-gray-700 uppercase">
+                {isAr ? "تسجيل شراء أو قرض (سلف من جار)" : "Enregistrer un achat ou un emprunt"}
+              </h3>
               <select
                 required
                 value={entryProductId}
@@ -627,12 +635,11 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={entryType}
-                  onChange={e => setEntryType(e.target.value as 'achat' | 'inventaire_initial' | 'correction')}
+                  onChange={e => setEntryType(e.target.value as 'achat' | 'emprunt')}
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 >
-                  <option value="achat">{isAr ? "شراء (يُضاف إلى المخزون)" : "Achat (s'ajoute au stock)"}</option>
-                  <option value="inventaire_initial">{isAr ? "جرد أولي (يعوّض المخزون السابق)" : "Inventaire initial (remplace l'ancien stock)"}</option>
-                  <option value="correction">{uiText("Correction motivée")}</option>
+                  <option value="achat">{isAr ? "شراء" : "Achat"}</option>
+                  <option value="emprunt">{isAr ? "قرض / سلف من جار" : "Emprunt (chez un voisin)"}</option>
                 </select>
                 <input
                   type="date"
@@ -642,13 +649,6 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 />
               </div>
-              {entryType === 'inventaire_initial' && (
-                <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-2.5 text-[11px] font-semibold">
-                  {isAr
-                    ? "⚠️ الجرد الأولي يعوّض كل الإدخالات السابقة لهذا التاريخ. لتسجيل عدة مشتريات قديمة وجمعها (مثلاً 102 + 90)، اختر « شراء » مع تاريخ كل شراء."
-                    : "⚠️ L'inventaire initial remplace les entrées précédentes à cette date ou avant. Pour enregistrer et cumuler plusieurs anciens achats (ex. 102 + 90), choisissez « Achat » avec la date de chaque achat."}
-                </div>
-              )}
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
@@ -662,10 +662,17 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 />
                 <input
                   type="text"
-                  placeholder={uiText("Fournisseur (optionnel)")}
+                  required={entryType === 'emprunt'}
+                  placeholder={
+                    entryType === 'emprunt'
+                      ? isAr
+                        ? 'عند من؟ (اسم الجار) *'
+                        : 'Emprunté chez qui ? (voisin) *'
+                      : uiText('Fournisseur (optionnel)')
+                  }
                   value={entrySupplier}
                   onChange={e => setEntrySupplier(e.target.value)}
-                  className="border border-gray-300 rounded-lg p-2 text-xs"
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
                 />
               </div>
               {selectedEntryProduct?.unite_base === 'botte' && (
@@ -710,32 +717,33 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                   </div>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={entryPriceMode}
-                  onChange={e => setEntryPriceMode(e.target.value as 'unit' | 'total' | 'inconnu')}
-                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                >
-                  <option value="unit">{uiText("Prix unitaire (DA)")}</option>
-                  <option value="total">{uiText("Prix total (DA)")}</option>
-                  <option value="inconnu">{uiText("Prix à renseigner")}</option>
-                </select>
-                {entryPriceMode !== 'inconnu' && (
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder={entryPriceMode === 'unit' ? 'DA / unité' : 'Total DA'}
-                    value={entryPriceVal}
-                    onChange={e => setEntryPriceVal(e.target.value)}
+              {entryType === 'achat' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={entryPriceMode}
+                    onChange={e => setEntryPriceMode(e.target.value as 'unit' | 'total' | 'inconnu')}
                     className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                  />
-                )}
-              </div>
+                  >
+                    <option value="unit">{uiText("Prix unitaire (DA)")}</option>
+                    <option value="total">{uiText("Prix total (DA)")}</option>
+                    <option value="inconnu">{uiText("Prix à renseigner")}</option>
+                  </select>
+                  {entryPriceMode !== 'inconnu' && (
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder={entryPriceMode === 'unit' ? 'DA / unité' : 'Total DA'}
+                      value={entryPriceVal}
+                      onChange={e => setEntryPriceVal(e.target.value)}
+                      className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                  )}
+                </div>
+              )}
               <input
                 type="text"
-                required={entryType === 'correction'}
-                placeholder={entryType === 'correction' ? 'Motif obligatoire de la correction' : 'Justificatif / remarque (optionnel)'}
+                placeholder={isAr ? 'ملاحظة (اختياري)' : 'Remarque (optionnel)'}
                 value={entryMotif}
                 onChange={e => setEntryMotif(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
@@ -798,7 +806,22 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                             {prodBatches.map(b => (
                               <div key={b.id} className="flex justify-between text-[11px] text-gray-600">
                                 <span>
-                                  {b.date_entree} · {b.type_entree === 'achat' ? (isAr ? 'شراء' : 'Achat') : b.type_entree === 'inventaire_initial' ? (isAr ? 'جرد' : 'Inventaire') : (isAr ? 'تصحيح' : 'Correction')}
+                                  {b.date_entree} ·{' '}
+                                  {b.type_entree === 'emprunt'
+                                    ? isAr
+                                      ? 'قرض'
+                                      : 'Emprunt'
+                                    : b.type_entree === 'achat'
+                                    ? isAr
+                                      ? 'شراء'
+                                      : 'Achat'
+                                    : b.type_entree === 'inventaire_initial'
+                                    ? isAr
+                                      ? 'جرد'
+                                      : 'Inventaire'
+                                    : isAr
+                                    ? 'تصحيح'
+                                    : 'Correction'}
                                   {b.fournisseur ? ` (${b.fournisseur})` : ''}
                                 </span>
                                 <span className="font-bold text-gray-800">
@@ -812,6 +835,67 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                       })()}
                     </div>
                   ))}
+                </div>
+              );
+            })()}
+
+            {(() => {
+              const openLoans = batches
+                .filter(b => b.type_entree === 'emprunt' && !b.emprunt_rendu)
+                .sort((a, b) => a.date_entree.localeCompare(b.date_entree));
+              if (openLoans.length === 0) return null;
+              return (
+                <div className="bg-sky-50 border border-sky-300 rounded-2xl p-3 space-y-2">
+                  <h3 className="text-xs font-extrabold text-sky-900 uppercase">
+                    {isAr
+                      ? `سلف / قروض أعلاف واجبة الإرجاع (${openLoans.length})`
+                      : `Emprunts à rendre aux voisins (${openLoans.length})`}
+                  </h3>
+                  <div className="space-y-1.5">
+                    {openLoans.map(b => {
+                      const prod = products.find(p => p.id === b.product_id);
+                      return (
+                        <div
+                          key={b.id}
+                          className="bg-white rounded-xl p-2.5 border border-sky-200 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-extrabold text-gray-800">
+                              {b.fournisseur || (isAr ? 'جار' : 'Voisin')} ·{' '}
+                              {prod ? `${prod.nom}${prod.nom_ar ? ` (${prod.nom_ar})` : ''}` : b.product_id}
+                            </p>
+                            <p className="text-[11px] text-sky-800 font-bold">
+                              {isAr ? 'الكمية الواجب إرجاعها' : 'À rendre'} : {b.quantite_initiale} {b.unite} ·{' '}
+                              <span className="text-gray-500 font-normal">{b.date_entree}</span>
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              setBanner(null);
+                              try {
+                                await markFeedLoanReturnedAtomic(b.id);
+                                setBanner({
+                                  type: 'ok',
+                                  text: `Emprunt auprès de ${b.fournisseur || 'voisin'} marqué comme rendu.`
+                                });
+                                await loadAll();
+                              } catch (err: any) {
+                                setBanner({ type: 'err', text: err?.message || 'Erreur.' });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                            className="bg-sky-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex-shrink-0"
+                          >
+                            {isAr ? "تم الإرجاع" : "Marquer rendu"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}

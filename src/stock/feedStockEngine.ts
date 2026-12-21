@@ -191,7 +191,7 @@ export const saveFeedProductAtomic = async (
 export interface RecordFeedEntryInput {
   batchId?: string;
   productId: string;
-  typeEntree: 'achat' | 'inventaire_initial' | 'correction';
+  typeEntree: 'achat' | 'emprunt' | 'inventaire_initial' | 'correction';
   dateEntree: string; // YYYY-MM-DD
   fournisseur?: string;
   quantite: number; // Fractions de botte acceptées (ex: 2.5)
@@ -218,6 +218,9 @@ export const recordFeedEntryAtomic = async (
   }
   if (input.typeEntree === 'correction' && !input.motifCorrection?.trim()) {
     throw new Error('Une correction de stock nécessite un motif obligatoire.');
+  }
+  if (input.typeEntree === 'emprunt' && !input.fournisseur?.trim()) {
+    throw new Error('Indiquez chez qui vous avez emprunté (nom du voisin / prêteur).');
   }
 
   const batchId =
@@ -274,6 +277,7 @@ export const recordFeedEntryAtomic = async (
         prix_total_dzd: totalPrice,
         justificatif: input.justificatif?.trim() || undefined,
         motif_correction: input.motifCorrection?.trim() || undefined,
+        emprunt_rendu: input.typeEntree === 'emprunt' ? false : undefined,
         statut: 'actif',
         date_creation: nowIso
       };
@@ -311,6 +315,28 @@ export const recordFeedEntryAtomic = async (
       return { batch, movement };
     }
   );
+};
+
+/**
+ * Marque un emprunt alimentaire chez un voisin comme rendu (sans effacer l'historique).
+ */
+export const markFeedLoanReturnedAtomic = async (
+  batchId: string,
+  dateRendu: string = getTodayLocalYmd()
+): Promise<FeedStockBatchRecord> => {
+  return db.transaction('rw', [db.feed_stock_batches], async () => {
+    const batch = await db.feed_stock_batches.get(batchId);
+    if (!batch) throw new Error('Emprunt introuvable.');
+    await db.feed_stock_batches.update(batchId, {
+      emprunt_rendu: true,
+      date_remboursement_emprunt: dateRendu
+    });
+    return {
+      ...batch,
+      emprunt_rendu: true,
+      date_remboursement_emprunt: dateRendu
+    };
+  });
 };
 
 /**
