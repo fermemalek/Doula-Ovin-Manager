@@ -318,6 +318,133 @@ export const recordFeedEntryAtomic = async (
 };
 
 /**
+ * Modifie un achat ou un emprunt existant de manière atomique et sécurisée :
+ * - Recalcule la quantité restante sans jamais passer sous la quantité déjà consommée.
+ * - Met à jour le mouvement d'entrée associé (`mov-in-${batchId}`).
+ */
+export const updateFeedBatchAtomic = async (
+  batchId: string,
+  patch: {
+    typeEntree?: 'achat' | 'emprunt';
+    dateEntree?: string;
+    quantiteInitiale?: number;
+    fournisseur?: string;
+    poidsParBotteKg?: number;
+    prixUnitaireDzd?: number;
+    prixTotalDzd?: number;
+  }
+): Promise<FeedStockBatchRecord> => {
+  return db.transaction(
+    'rw',
+    [db.feed_stock_batches, db.feed_stock_movements],
+    async () => {
+      const existing = await db.feed_stock_batches.get(batchId);
+      if (!existing) throw new Error('Achat / lot introuvable.');
+
+      const nextType = patch.typeEntree ?? existing.type_entree;
+      const nextDate = patch.dateEntree?.trim() || existing.date_entree;
+      const nextSupplier =
+        patch.fournisseur !== undefined ? patch.fournisseur.trim() || undefined : existing.fournisseur;
+      if (nextType === 'emprunt' && !nextSupplier) {
+        throw new Error('Indiquez le nom du voisin pour un emprunt.');
+      }
+
+      const consumed = round3(Math.max(0, existing.quantite_initiale - existing.quantite_restante));
+      const nextInit =
+        patch.quantiteInitiale !== undefined ? round3(patch.quantiteInitiale) : existing.quantite_initiale;
+      if (!Number.isFinite(nextInit) || nextInit <= 0) {
+        throw new Error('La quantité doit être strictement positive.');
+      }
+      if (nextInit + 1e-6 < consumed) {
+        throw new Error(
+          `Impossible de descendre sous ${consumed} ${existing.unite} (quantité déjà sortie de ce lot).`
+        );
+      }
+      const nextRemaining = round3(Math.max(0, nextInit - consumed));
+
+      let nextUnitPrice =
+        nextType === 'emprunt'
+          ? undefined
+          : patch.prixUnitaireDzd !== undefined
+          ? patch.prixUnitaireDzd
+          : existing.prix_unitaire_dzd;
+      let nextTotalPrice =
+        nextType === 'emprunt'
+          ? undefined
+          : patch.prixTotalDzd !== undefined
+          ? patch.prixTotalDzd
+          : undefined;
+      if (nextType !== 'emprunt') {
+        if (patch.prixUnitaireDzd !== undefined && patch.prixTotalDzd === undefined) {
+          nextTotalPrice = round2(patch.prixUnitaireDzd * nextInit);
+        } else if (patch.prixTotalDzd !== undefined && patch.prixUnitaireDzd === undefined) {
+          nextUnitPrice = round2(patch.prixTotalDzd / nextInit);
+        } else if (nextUnitPrice !== undefined) {
+          nextTotalPrice = round2(nextUnitPrice * nextInit);
+        }
+      }
+
+      const nextBaleKg =
+        patch.poidsParBotteKg !== undefined ? patch.poidsParBotteKg : existing.poids_par_botte_kg;
+
+      const updated: FeedStockBatchRecord = {
+        ...existing,
+        type_entree: nextType,
+        date_entree: nextDate,
+        fournisseur: nextSupplier,
+        quantite_initiale: nextInit,
+        quantite_restante: nextRemaining,
+        poids_par_botte_kg: nextBaleKg,
+        prix_unitaire_dzd: nextUnitPrice,
+        prix_total_dzd: nextTotalPrice,
+        emprunt_rendu: nextType === 'emprunt' ? Boolean(existing.emprunt_rendu) : undefined,
+        statut: nextRemaining <= 0 ? 'epuise' : 'actif'
+      };
+
+      await db.feed_stock_batches.put(updated);
+
+      const linkedMov = await db.feed_stock_movements.get(`mov-in-${batchId}`);
+      if (linkedMov) {
+        await db.feed_stock_movements.update(linkedMov.id, {
+          date_mouvement: nextDate,
+          quantite: nextInit,
+          quantite_kg_equiv:
+            existing.unite === 'kg'
+              ? nextInit
+              : existing.unite === 'quintal'
+              ? round3(nextInit * 100)
+              : nextBaleKg
+              ? round3(nextInit * nextBaleKg)
+              : undefined,
+          cout_total_dzd: nextTotalPrice,
+          cout_inconnu: nextTotalPrice === undefined
+        });
+      }
+
+      return updated;
+    }
+  );
+};
+
+/**
+ * Supprime un achat/lot uniquement s'il n'a pas encore été consommé par une sortie.
+ */
+export const deleteUnusedFeedBatchAtomic = async (batchId: string): Promise<void> => {
+  await db.transaction('rw', [db.feed_stock_batches, db.feed_stock_movements], async () => {
+    const existing = await db.feed_stock_batches.get(batchId);
+    if (!existing) throw new Error('Achat / lot introuvable.');
+    const consumed = round3(Math.max(0, existing.quantite_initiale - existing.quantite_restante));
+    if (consumed > 1e-6) {
+      throw new Error(
+        `Impossible de supprimer ce lot : ${consumed} ${existing.unite} ont déjà été consommés.`
+      );
+    }
+    await db.feed_stock_batches.delete(batchId);
+    await db.feed_stock_movements.delete(`mov-in-${batchId}`);
+  });
+};
+
+/**
  * Marque un emprunt alimentaire chez un voisin comme rendu (sans effacer l'historique).
  */
 export const markFeedLoanReturnedAtomic = async (

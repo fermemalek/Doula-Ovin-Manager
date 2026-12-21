@@ -20,6 +20,7 @@ import {
 } from '../db';
 import {
   computeFeedAutonomy,
+  deleteUnusedFeedBatchAtomic,
   ensureDefaultAndIngredientFeedProducts,
   markFeedLoanReturnedAtomic,
   reactivateReplacedBatchAtomic,
@@ -27,7 +28,8 @@ import {
   recordFeedOutflowAtomic,
   reverseFeedOutflowAtomic,
   saveFeedProductAtomic,
-  suggestArabicFeedName
+  suggestArabicFeedName,
+  updateFeedBatchAtomic
 } from './feedStockEngine';
 import {
   computeOwnerAccountStatement,
@@ -91,6 +93,15 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [entryPriceMode, setEntryPriceMode] = useState<'unit' | 'total' | 'inconnu'>('unit');
   const [entryPriceVal, setEntryPriceVal] = useState('');
   const [entryMotif, setEntryMotif] = useState('');
+
+  // Modification d'un achat / emprunt existant
+  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [editBatchType, setEditBatchType] = useState<'achat' | 'emprunt'>('achat');
+  const [editBatchDate, setEditBatchDate] = useState('');
+  const [editBatchQty, setEditBatchQty] = useState('');
+  const [editBatchSupplier, setEditBatchSupplier] = useState('');
+  const [editBatchPrice, setEditBatchPrice] = useState('');
+  const [editBatchBaleKg, setEditBatchBaleKg] = useState('');
 
   // Formulaire sortie stock
   const [outProductId, setOutProductId] = useState('');
@@ -804,30 +815,212 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                         return (
                           <div className="mt-2 pt-2 border-t border-gray-100 space-y-1">
                             {prodBatches.map(b => (
-                              <div key={b.id} className="flex justify-between text-[11px] text-gray-600">
-                                <span>
-                                  {b.date_entree} ·{' '}
-                                  {b.type_entree === 'emprunt'
-                                    ? isAr
-                                      ? 'قرض'
-                                      : 'Emprunt'
-                                    : b.type_entree === 'achat'
-                                    ? isAr
-                                      ? 'شراء'
-                                      : 'Achat'
-                                    : b.type_entree === 'inventaire_initial'
-                                    ? isAr
-                                      ? 'جرد'
-                                      : 'Inventaire'
-                                    : isAr
-                                    ? 'تصحيح'
-                                    : 'Correction'}
-                                  {b.fournisseur ? ` (${b.fournisseur})` : ''}
-                                </span>
-                                <span className="font-bold text-gray-800">
-                                  {b.quantite_restante} {b.unite}
-                                  {b.prix_unitaire_dzd !== undefined ? ` · ${b.prix_unitaire_dzd} DA` : ''}
-                                </span>
+                              <div key={b.id} className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-gray-600">
+                                  <span>
+                                    {b.date_entree} ·{' '}
+                                    {b.type_entree === 'emprunt'
+                                      ? isAr
+                                        ? 'قرض'
+                                        : 'Emprunt'
+                                      : b.type_entree === 'achat'
+                                      ? isAr
+                                        ? 'شراء'
+                                        : 'Achat'
+                                      : b.type_entree === 'inventaire_initial'
+                                      ? isAr
+                                        ? 'جرد'
+                                        : 'Inventaire'
+                                      : isAr
+                                      ? 'تصحيح'
+                                      : 'Correction'}
+                                    {b.fournisseur ? ` (${b.fournisseur})` : ''}
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-gray-800">
+                                      {b.quantite_restante} {b.unite}
+                                      {b.prix_unitaire_dzd !== undefined ? ` · ${b.prix_unitaire_dzd} DA` : ''}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (editingBatchId === b.id) {
+                                          setEditingBatchId(null);
+                                        } else {
+                                          setEditingBatchId(b.id);
+                                          setEditBatchType(b.type_entree === 'emprunt' ? 'emprunt' : 'achat');
+                                          setEditBatchDate(b.date_entree);
+                                          setEditBatchQty(String(b.quantite_initiale));
+                                          setEditBatchSupplier(b.fournisseur || '');
+                                          setEditBatchPrice(b.prix_unitaire_dzd !== undefined ? String(b.prix_unitaire_dzd) : '');
+                                          setEditBatchBaleKg(b.poids_par_botte_kg !== undefined ? String(b.poids_par_botte_kg) : '');
+                                        }
+                                      }}
+                                      className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
+                                    >
+                                      {editingBatchId === b.id ? (isAr ? 'إغلاق' : 'Fermer') : (isAr ? 'تعديل' : 'Modifier')}
+                                    </button>
+                                  </div>
+                                </div>
+                                {editingBatchId === b.id && (
+                                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2 text-xs">
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <div>
+                                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                          {isAr ? 'النوع' : 'Type'}
+                                        </label>
+                                        <select
+                                          value={editBatchType}
+                                          onChange={e => setEditBatchType(e.target.value as 'achat' | 'emprunt')}
+                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                                        >
+                                          <option value="achat">{isAr ? 'شراء' : 'Achat'}</option>
+                                          <option value="emprunt">{isAr ? 'قرض / سلف' : 'Emprunt (voisin)'}</option>
+                                        </select>
+                                      </div>
+                                      <div>
+                                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                          {isAr ? 'التاريخ' : 'Date'}
+                                        </label>
+                                        <input
+                                          type="date"
+                                          value={editBatchDate}
+                                          onChange={e => setEditBatchDate(e.target.value)}
+                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                                        />
+                                      </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <div>
+                                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                          {isAr ? `الكمية (${b.unite})` : `Quantité (${b.unite})`}
+                                        </label>
+                                        <input
+                                          type="number"
+                                          step="0.01"
+                                          min="0.01"
+                                          value={editBatchQty}
+                                          onChange={e => setEditBatchQty(e.target.value)}
+                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white font-semibold"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                          {editBatchType === 'emprunt'
+                                            ? isAr ? 'اسم الجار *' : 'Voisin *'
+                                            : isAr ? 'المورد' : 'Fournisseur'}
+                                        </label>
+                                        <input
+                                          type="text"
+                                          value={editBatchSupplier}
+                                          onChange={e => setEditBatchSupplier(e.target.value)}
+                                          className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
+                                        />
+                                      </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                      {editBatchType === 'achat' && (
+                                        <div>
+                                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                            {isAr ? 'سعر الوحدة (دج)' : `Prix unitaire (DA/${b.unite})`}
+                                          </label>
+                                          <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={editBatchPrice}
+                                            onChange={e => setEditBatchPrice(e.target.value)}
+                                            className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
+                                          />
+                                        </div>
+                                      )}
+                                      {b.unite === 'botte' && (
+                                        <div>
+                                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">
+                                            {isAr ? 'وزن البالة (كغ)' : 'Poids / botte (kg)'}
+                                          </label>
+                                          <input
+                                            type="number"
+                                            step="0.1"
+                                            min="0.1"
+                                            value={editBatchBaleKg}
+                                            onChange={e => setEditBatchBaleKg(e.target.value)}
+                                            className="w-full border border-gray-300 rounded-lg p-1.5 text-xs bg-white"
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 pt-1">
+                                      <div className="flex gap-1.5">
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={async () => {
+                                            setBusy(true);
+                                            setBanner(null);
+                                            try {
+                                              await updateFeedBatchAtomic(b.id, {
+                                                typeEntree: editBatchType,
+                                                dateEntree: editBatchDate,
+                                                quantiteInitiale: Number(editBatchQty.replace(',', '.')),
+                                                fournisseur: editBatchSupplier,
+                                                prixUnitaireDzd:
+                                                  editBatchType === 'achat' && editBatchPrice.trim() !== ''
+                                                    ? Number(editBatchPrice.replace(',', '.'))
+                                                    : undefined,
+                                                poidsParBotteKg:
+                                                  editBatchBaleKg.trim() !== ''
+                                                    ? Number(editBatchBaleKg.replace(',', '.'))
+                                                    : undefined
+                                              });
+                                              setEditingBatchId(null);
+                                              setBanner({ type: 'ok', text: 'Achat / lot modifié avec succès.' });
+                                              await loadAll();
+                                            } catch (err: any) {
+                                              setBanner({ type: 'err', text: err?.message || 'Erreur lors de la modification.' });
+                                            } finally {
+                                              setBusy(false);
+                                            }
+                                          }}
+                                          className="bg-[#2C5E43] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg"
+                                        >
+                                          {isAr ? 'حفظ' : 'Enregistrer'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingBatchId(null)}
+                                          className="bg-gray-200 text-gray-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg"
+                                        >
+                                          {isAr ? 'إلغاء' : 'Annuler'}
+                                        </button>
+                                      </div>
+                                      {Math.abs(b.quantite_initiale - b.quantite_restante) < 1e-6 && (
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={async () => {
+                                            if (!window.confirm('Supprimer cet achat erroné ?')) return;
+                                            setBusy(true);
+                                            setBanner(null);
+                                            try {
+                                              await deleteUnusedFeedBatchAtomic(b.id);
+                                              setEditingBatchId(null);
+                                              setBanner({ type: 'ok', text: 'Achat supprimé du stock.' });
+                                              await loadAll();
+                                            } catch (err: any) {
+                                              setBanner({ type: 'err', text: err?.message || 'Erreur lors de la suppression.' });
+                                            } finally {
+                                              setBusy(false);
+                                            }
+                                          }}
+                                          className="bg-rose-100 text-rose-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg"
+                                        >
+                                          {isAr ? 'حذف' : 'Supprimer'}
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             ))}
                           </div>
