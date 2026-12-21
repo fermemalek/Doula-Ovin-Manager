@@ -115,10 +115,12 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [editBatchNotes, setEditBatchNotes] = useState('');
   const [editBatchError, setEditBatchError] = useState<string | null>(null);
 
-  // Formulaire sortie stock
+  // Formulaire sortie stock / Distribution du jour
   const [outProductId, setOutProductId] = useState('');
+  const [outMealSlot, setOutMealSlot] = useState<'matin' | 'soir'>('matin');
   const [outDate, setOutDate] = useState(getTodayLocalYmd());
   const [outQty, setOutQty] = useState('');
+  const [outQtyUnit, setOutQtyUnit] = useState<FeedUnit>('kg');
   const [outLotId, setOutLotId] = useState('');
   const [outAnimalIds, setOutAnimalIds] = useState<string[]>([]);
   const [outNotes, setOutNotes] = useState('');
@@ -348,19 +350,29 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
     setBusy(true);
     setBanner(null);
     try {
-      const qty = Number(outQty.replace(',', '.'));
+      const rawOutQty = Number(outQty.replace(',', '.'));
+      const outProd = products.find(p => p.id === outProductId);
+      const baseOutUnit = outProd?.unite_base || 'kg';
+      let qty = rawOutQty;
+      if (baseOutUnit === 'quintal' && outQtyUnit === 'kg') {
+        qty = Math.round((rawOutQty / 100) * 10000) / 10000;
+      } else if (baseOutUnit === 'kg' && outQtyUnit === 'quintal') {
+        qty = Math.round(rawOutQty * 100 * 1000) / 1000;
+      }
       const selectedLot = lots.find(l => String(l.id) === outLotId);
       if (outLotId && (!selectedLot || !outAnimalIds.length)) throw new Error('Sélectionner les bénéficiaires du lot.');
       if (outAnimalIds.some(id => !eligible.some(a => a.id === id))) throw new Error('Vérifier la présence des animaux à la date du repas.');
+      const mealLabel = outMealSlot === 'matin' ? 'Matin' : 'Après-midi / Soir';
+      const combinedMotif = [mealLabel, outNotes.trim()].filter(Boolean).join(' · ');
       const res = await recordFeedOutflowAtomic({
         productId: outProductId,
         dateMouvement: outDate,
         quantite: qty,
         lotId: selectedLot?.id,
-        groupeLabel: selectedLot?.nom,
+        groupeLabel: selectedLot?.nom || (outAnimalIds.length > 0 ? `${mealLabel} (${outAnimalIds.length} têtes)` : mealLabel),
         beneficiaireAnimalIds: outAnimalIds,
         movementId: outSubmitKey,
-        motif: outNotes.trim() || undefined
+        motif: combinedMotif || undefined
       });
       setOutQty('');
       setOutNotes('');
@@ -751,19 +763,17 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">
                     {isAr
-                      ? `الاستهلاك اليومي المعتاد (${prodUnite}/يوم — اختياري)`
-                      : `Consommation habituelle par jour (${prodUnite}/jour — facultatif)`}
+                      ? `الاستهلاك اليومي المعتاد (${prodUnite === 'botte' ? 'بالة/يوم' : 'كغ/يوم'} — اختياري)`
+                      : `Consommation habituelle par jour (${prodUnite === 'botte' ? 'bottes/jour' : 'kg/jour'} — facultatif)`}
                   </label>
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.01"
                     min="0"
                     placeholder={
                       prodUnite === 'botte'
-                        ? 'Ex : 2 bottes/jour'
-                        : prodUnite === 'quintal'
-                        ? 'Ex : 0,2 quintal/jour'
-                        : 'Ex : 12,8 kg/jour'
+                        ? 'Ex : 0,67 botte/jour (2 portions)'
+                        : 'Ex : 12,4 kg/jour'
                     }
                     value={prodConsoRef}
                     onChange={e => setProdConsoRef(e.target.value)}
@@ -1571,64 +1581,123 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
           </div>
         )}
 
-        {tab === 'sorties' && (
+        {tab === 'sorties' && (() => {
+          const selectedOutProd = products.find(p => p.id === outProductId);
+          const selectableAnimals = eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine');
+          const nSelected = outAnimalIds.length;
+          return (
           <div className="space-y-4">
             <form onSubmit={handleRecordOutflow} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
-              <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل صرف أو توزيع العلف" : "Enregistrer une sortie / distribution"}</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-extrabold text-gray-800 uppercase">
+                  {isAr ? "توزيع العلف اليومي" : "Distribution du jour / Sortie stock"}
+                </h3>
+                <div className="flex gap-1 bg-slate-100 p-0.5 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setOutMealSlot('matin')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold ${
+                      outMealSlot === 'matin' ? 'bg-[#2C5E43] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    {isAr ? 'الصباح' : 'Matin'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOutMealSlot('soir')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold ${
+                      outMealSlot === 'soir' ? 'bg-[#2C5E43] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    {isAr ? 'المساء' : 'Après-midi / Soir'}
+                  </button>
+                </div>
+              </div>
+
               <select
                 required
                 value={outProductId}
-                onChange={e => setOutProductId(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                onChange={e => {
+                  const id = e.target.value;
+                  setOutProductId(id);
+                  const pr = products.find(x => x.id === id);
+                  if (pr) {
+                    setOutQtyUnit(pr.unite_base === 'botte' ? 'botte' : 'kg');
+                  }
+                }}
+                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
               >
                 <option value="">{uiText("-- Choisir un produit --")}</option>
                 {products.map(p => (
-                    <option key={p.id} value={p.id}>
-                      {formatProductTitle(p)} — {p.unite_base}
-                    </option>
+                  <option key={p.id} value={p.id}>
+                    {formatProductTitle(p)} — {p.unite_base}
+                  </option>
                 ))}
               </select>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="date"
-                  required
-                  value={outDate}
-                  onChange={e => { setOutDate(e.target.value); setOutLotId(''); setOutAnimalIds([]); }}
-                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  placeholder={isAr ? "الكمية (مثال 6.4 أو 2.5)" : "Quantité (ex: 6.4 ou 2.5)"}
-                  value={outQty}
-                  onChange={e => setOutQty(e.target.value)}
-                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-                />
-              </div>
-              <select
-                value={outLotId}
-                onChange={e => {
-                  setOutLotId(e.target.value);
-                  const lot = lots.find(l => String(l.id) === e.target.value);
-                  setOutAnimalIds(lot ? lot.animal_ids.filter(id => eligible.some(a => a.id === id)) : []);
-                }}
-                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-              >
-                <option value="">{isAr ? "المجموعة المستفيدة (اختياري)" : "Lot / groupe servi (optionnel)"}</option>
-                {lots.map(l => (
-                  <option key={l.id} value={l.id}>{l.nom} ({l.animal_ids.length} {isAr ? "رأس" : "têtes"})</option>
-                ))}
-              </select>
-              {animals.length > 0 && (
-                <div className="border border-gray-200 rounded-lg p-2 max-h-28 overflow-y-auto space-y-1">
-                  <p className="text-[11px] font-bold text-gray-500">
-                    {isAr ? 'عدد الحيوانات المختارة للتوزيع · ' + outAnimalIds.length : 'Animaux servis (' + outAnimalIds.length + ' sélectionné(s) — utile pour la pension) :'}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {eligible.filter(a => !outLotId || a.etat_sante !== 'quarantaine').map(a => {
+
+              <div className="space-y-1.5 border border-gray-200 rounded-xl p-2.5 bg-slate-50/60">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-extrabold text-gray-700">
+                    {isAr
+                      ? `الحيوانات المستفيدة (${nSelected})`
+                      : `Animaux servis (${nSelected} sélectionné${nSelected > 1 ? 's' : ''})`}
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOutLotId('');
+                        setOutAnimalIds(eligible.filter(a => a.etat_sante !== 'quarantaine').map(a => a.id));
+                      }}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2C5E43] text-white"
+                    >
+                      {isAr ? 'كل القطيع' : 'Tout le troupeau'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOutLotId('');
+                        setOutAnimalIds([]);
+                      }}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700"
+                    >
+                      {isAr ? 'إلغاء الكل' : 'Tout décocher'}
+                    </button>
+                  </div>
+                </div>
+                <select
+                  value={outLotId}
+                  onChange={e => {
+                    setOutLotId(e.target.value);
+                    const lot = lots.find(l => String(l.id) === e.target.value);
+                    setOutAnimalIds(
+                      lot
+                        ? lot.animal_ids.filter(id => eligible.some(a => a.id === id && a.etat_sante !== 'quarantaine'))
+                        : []
+                    );
+                  }}
+                  className="w-full border border-gray-300 rounded-lg p-1.5 text-xs font-semibold bg-white"
+                >
+                  <option value="">{isAr ? "أو اختر مجموعة (اختياري)" : "Ou sélectionner par lot (optionnel)"}</option>
+                  {lots.map(l => (
+                    <option key={l.id} value={l.id}>{l.nom} ({l.animal_ids.length} {isAr ? "رأس" : "têtes"})</option>
+                  ))}
+                </select>
+                {selectableAnimals.length > 0 && (
+                  <div className="max-h-32 overflow-y-auto flex flex-wrap gap-1.5 pt-1">
+                    {selectableAnimals.map(a => {
                       const checked = outAnimalIds.includes(a.id);
+                      const tag = getAnimalDisplayTag(a);
+                      const badge =
+                        a.etat_sante === 'quarantaine'
+                          ? isAr ? ' · الحجر الصحي' : ' · Quarantaine'
+                          : a.origine === 'pret'
+                          ? ' · Prêt'
+                          : a.origine === 'pension'
+                          ? ' · Pension'
+                          : a.est_gestante
+                          ? ' · Gest.'
+                          : '';
                       return (
                         <button
                           key={a.id}
@@ -1641,19 +1710,109 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                           className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
                             checked
                               ? 'bg-[#2C5E43] text-white border-[#2C5E43]'
-                              : 'bg-gray-50 text-gray-700 border-gray-300'
+                              : 'bg-white text-gray-700 border-gray-300'
                           }`}
                         >
-                          {getAnimalDisplayTag(a)}{a.etat_sante === 'quarantaine' && (isAr ? ' · الحجر الصحي' : ' · Quarantaine')}
+                          {tag}{badge}
                         </button>
                       );
                     })}
                   </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  required
+                  value={outDate}
+                  onChange={e => { setOutDate(e.target.value); setOutLotId(''); setOutAnimalIds([]); }}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  required
+                  placeholder={`Qté (${outQtyUnit})`}
+                  value={outQty}
+                  onChange={e => setOutQty(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                />
+                <select
+                  value={outQtyUnit}
+                  onChange={e => setOutQtyUnit(e.target.value as FeedUnit)}
+                  className="border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
+                >
+                  {selectedOutProd?.unite_base === 'botte' ? (
+                    <option value="botte">Botte</option>
+                  ) : (
+                    <>
+                      <option value="kg">kg</option>
+                      <option value="quintal">quintal</option>
+                    </>
+                  )}
+                </select>
+              </div>
+
+              {selectedOutProd && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedOutProd.unite_base === 'botte' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => { setOutQtyUnit('botte'); setOutQty('0.333'); }}
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900"
+                      >
+                        1/3 botte (0,33)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setOutQtyUnit('botte'); setOutQty('0.5'); }}
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900"
+                      >
+                        1/2 botte (0,5)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setOutQtyUnit('botte'); setOutQty('1'); }}
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900"
+                      >
+                        1 botte
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={nSelected === 0}
+                        onClick={() => {
+                          setOutQtyUnit('kg');
+                          setOutQty(String(Math.round(nSelected * 0.4 * 1000) / 1000));
+                        }}
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-900 disabled:opacity-40"
+                      >
+                        400 g × {nSelected} tête{nSelected > 1 ? 's' : ''} ({Math.round(nSelected * 0.4 * 100) / 100} kg)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={nSelected === 0}
+                        onClick={() => {
+                          setOutQtyUnit('kg');
+                          setOutQty(String(Math.round(nSelected * 0.8 * 1000) / 1000));
+                        }}
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-900 disabled:opacity-40"
+                      >
+                        800 g × {nSelected} tête{nSelected > 1 ? 's' : ''} ({Math.round(nSelected * 0.8 * 100) / 100} kg)
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
+
               <input
                 type="text"
-                placeholder={uiText("Notes (optionnel)")}
+                placeholder={isAr ? "ملاحظات (مثال: نعاج مرضعات، تغذية مسائية...)" : "Remarque (ex : brebis allaitantes, ration soir...)"}
                 value={outNotes}
                 onChange={e => setOutNotes(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs"
@@ -1663,7 +1822,7 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 disabled={busy}
                 className="w-full bg-[#2C5E43] text-white font-bold py-2.5 rounded-xl text-xs"
               >
-                {isAr ? "تأكيد صرف العلف من المخزون" : "Confirmer la sortie (FIFO atomique)"}
+                {isAr ? "تأكيد التوزيع (خصم من المخزون)" : "Valider cette distribution (débit FIFO)"}
               </button>
             </form>
 
@@ -1698,7 +1857,8 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               })}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {tab === 'pensions' && (
           <div className="space-y-4">

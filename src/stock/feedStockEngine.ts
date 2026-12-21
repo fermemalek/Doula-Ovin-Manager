@@ -890,7 +890,11 @@ export const computeFeedAutonomy = (params: {
     product.conso_reference_manuelle_kg_jour !== undefined &&
     product.conso_reference_manuelle_kg_jour > 0
   ) {
-    consoJour = round3(product.conso_reference_manuelle_kg_jour);
+    // Pour un produit suivi en quintaux, la consommation de référence est saisie en kg/jour -> conversion / 100
+    consoJour =
+      product.unite_base === 'quintal'
+        ? Math.round((product.conso_reference_manuelle_kg_jour / 100) * 10000) / 10000
+        : round3(product.conso_reference_manuelle_kg_jour);
     sourceConso = 'reference_manuelle';
     periodeLabel = 'Consommation manuelle de référence';
   }
