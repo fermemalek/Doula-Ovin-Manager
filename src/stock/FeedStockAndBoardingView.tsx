@@ -35,6 +35,7 @@ import {
   computeOwnerAccountStatement,
   recordOwnerSettlementAtomic,
   registerAnimalStayAtomic,
+  registerNewHostedAnimalAndStayAtomic,
   restituteAnimalStayAtomic,
   type OwnerAccountStatement
 } from './boardingEngine';
@@ -125,7 +126,12 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
   const [outSubmitKey, setOutSubmitKey] = useState(() => `out-${Date.now().toString(36)}`);
 
   // Formulaire pension / prêt
+  const [stayMode, setStayMode] = useState<'new' | 'existing'>('new');
   const [stayAnimalId, setStayAnimalId] = useState('');
+  const [stayNewTag, setStayNewTag] = useState('');
+  const [stayNewSexe, setStayNewSexe] = useState<'femelle' | 'male'>('femelle');
+  const [stayNewPoids, setStayNewPoids] = useState('');
+  const [stayNewRace, setStayNewRace] = useState('Ouled Djellal');
   const [stayType, setStayType] = useState<OwnershipType>('heberge_pension');
   const [stayOwner, setStayOwner] = useState('');
   const [stayStartDate, setStayStartDate] = useState(getTodayLocalYmd());
@@ -397,22 +403,49 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
 
   const handleRegisterStay = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!stayAnimalId || !stayOwner.trim()) return;
+    if (!stayOwner.trim()) return;
+    if (stayMode === 'existing' && !stayAnimalId) return;
     setBusy(true);
     setBanner(null);
     try {
-      await registerAnimalStayAtomic({
-        animalId: stayAnimalId,
-        typePropriete: stayType,
-        motifSejour: stayType === 'pret_reproduction' ? 'pret_saillie' : stayType === 'heberge_pension' ? 'pension' : 'propriete_ferme',
-        proprietaireNom: stayOwner.trim(),
-        dateEntree: stayStartDate,
-        accordFacturation: stayBilling,
-        notes: stayNotes.trim() || undefined
-      });
-      setStayAnimalId('');
-      setStayNotes('');
-      setBanner({ type: 'ok', text: 'Séjour / hébergement enregistré.' });
+      if (stayMode === 'new') {
+        const hostedType: 'heberge_pension' | 'pret_reproduction' =
+          stayType === 'pret_reproduction' ? 'pret_reproduction' : 'heberge_pension';
+        await registerNewHostedAnimalAndStayAtomic({
+          numeroBoucle: stayNewTag.trim() || undefined,
+          sexe: stayNewSexe,
+          race: stayNewRace.trim() || undefined,
+          poidsKg: stayNewPoids.trim() ? Number(stayNewPoids.replace(',', '.')) : undefined,
+          proprietaireNom: stayOwner.trim(),
+          typePropriete: hostedType,
+          accordFacturation: stayBilling,
+          dateEntree: stayStartDate,
+          notes: stayNotes.trim() || undefined
+        });
+        setStayNewTag('');
+        setStayNewPoids('');
+        setStayNotes('');
+        setBanner({
+          type: 'ok',
+          text:
+            hostedType === 'pret_reproduction'
+              ? 'Animal en prêt enregistré directement (hors achats, gratuit par défaut).'
+              : 'Animal en pension enregistré directement (hors achats).'
+        });
+      } else {
+        await registerAnimalStayAtomic({
+          animalId: stayAnimalId,
+          typePropriete: stayType,
+          motifSejour: stayType === 'pret_reproduction' ? 'pret_saillie' : stayType === 'heberge_pension' ? 'pension' : 'propriete_ferme',
+          proprietaireNom: stayOwner.trim(),
+          dateEntree: stayStartDate,
+          accordFacturation: stayBilling,
+          notes: stayNotes.trim() || undefined
+        });
+        setStayAnimalId('');
+        setStayNotes('');
+        setBanner({ type: 'ok', text: 'Séjour / hébergement enregistré.' });
+      }
       await loadAll();
     } catch (err: any) {
       setBanner({ type: 'err', text: err?.message || 'Erreur lors de l’enregistrement du séjour.' });
@@ -1640,19 +1673,79 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
           <div className="space-y-4">
             <form onSubmit={handleRegisterStay} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3 shadow-sm">
               <h3 className="text-xs font-extrabold text-gray-700 uppercase">{isAr ? "تسجيل حيوان مستضاف أو مستعار" : "Enregistrer un animal hébergé (pension / prêt)"}</h3>
-              <select
-                required
-                value={stayAnimalId}
-                onChange={e => setStayAnimalId(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
-              >
-                <option value="">{uiText("-- Choisir un animal --")}</option>
-                {animals.map(a => (
-                  <option key={a.id} value={a.id}>
-                    {getAnimalDisplayTag(a)} ({a.sexe === 'male' ? uiText('Mâle') : uiText('Femelle')})
-                  </option>
-                ))}
-              </select>
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setStayMode('new')}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold transition-colors ${
+                    stayMode === 'new' ? 'bg-[#2C5E43] text-white shadow-sm' : 'text-slate-700'
+                  }`}
+                >
+                  {isAr ? '+ حيوان جديد (إيواء / قرض)' : '+ Nouvel animal (Pension / Prêt)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStayMode('existing')}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold transition-colors ${
+                    stayMode === 'existing' ? 'bg-[#2C5E43] text-white shadow-sm' : 'text-slate-700'
+                  }`}
+                >
+                  {isAr ? 'حيوان مسجل مسبقاً' : 'Animal déjà enregistré'}
+                </button>
+              </div>
+              {stayMode === 'new' ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder={isAr ? 'رقم الحلقة أو اسم تعريفي (اختياري)' : 'Boucle ou repère (optionnel)'}
+                      value={stayNewTag}
+                      onChange={e => setStayNewTag(e.target.value)}
+                      className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                    <select
+                      value={stayNewSexe}
+                      onChange={e => setStayNewSexe(e.target.value as 'femelle' | 'male')}
+                      className="border border-gray-300 rounded-lg p-2 text-xs font-semibold bg-white"
+                    >
+                      <option value="femelle">{isAr ? 'أنثى (نعجة)' : 'Femelle (Brebis)'}</option>
+                      <option value="male">{isAr ? 'ذكر (كبش)' : 'Mâle (Bélier)'}</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder={isAr ? 'الوزن التقريبي (كغ — اختياري)' : 'Poids (kg — optionnel)'}
+                      value={stayNewPoids}
+                      onChange={e => setStayNewPoids(e.target.value)}
+                      className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                    <input
+                      type="text"
+                      placeholder={isAr ? 'السلالة' : 'Race'}
+                      value={stayNewRace}
+                      onChange={e => setStayNewRace(e.target.value)}
+                      className="border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <select
+                  required
+                  value={stayAnimalId}
+                  onChange={e => setStayAnimalId(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                >
+                  <option value="">{uiText("-- Choisir un animal --")}</option>
+                  {animals.map(a => (
+                    <option key={a.id} value={a.id}>
+                      {getAnimalDisplayTag(a)} ({a.sexe === 'male' ? uiText('Mâle') : uiText('Femelle')})
+                    </option>
+                  ))}
+                </select>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={stayType}

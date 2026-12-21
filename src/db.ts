@@ -7,8 +7,8 @@ export interface Animal {
   numero_boucle?: string; // Numéro de boucle physique modifiable (si différent de l'id d'origine)
   numero_court?: string; // Numéro individuel court permanent (5 chiffres, ex: "02216")
   matricule_genealogique?: string; // Matricule généalogique AA-MMMMM-PPPPP-NN[S]
-  origine: 'achat' | 'naissance';
-  origine_entree?: 'naissance_exploitation' | 'recueilli_origine_inconnue' | 'achat';
+  origine: 'achat' | 'naissance' | 'pension' | 'pret';
+  origine_entree?: 'naissance_exploitation' | 'recueilli_origine_inconnue' | 'achat' | 'pension' | 'pret_reproduction';
   id_mere?: string;
   id_pere?: string;
   justification_parents_inconnus?: string;

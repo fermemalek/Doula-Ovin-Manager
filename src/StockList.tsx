@@ -41,7 +41,7 @@ export const StockList = () => {
   // States pour la modification de tous les champs
   const [editId, setEditId] = useState('');
   const [editSexe, setEditSexe] = useState<'male' | 'femelle' | ''>('');
-  const [editOrigine, setEditOrigine] = useState<'achat' | 'naissance'>('achat');
+  const [editOrigine, setEditOrigine] = useState<Animal['origine']>('achat');
   const [editRace, setEditRace] = useState('');
   const [editPoids, setEditPoids] = useState('');
   const [editDateArrivee, setEditDateArrivee] = useState('');

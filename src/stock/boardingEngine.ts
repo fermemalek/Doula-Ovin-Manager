@@ -1,12 +1,14 @@
 // src/stock/boardingEngine.ts
 import {
   db,
+  type Animal,
   type AnimalStayRecord,
   type BillingAgreement,
   type BoardingAllocationRecord,
   type OwnerSettlementRecord,
   type OwnershipType
 } from '../db';
+import { normalizeEarTag, getAnimalDisplayTag } from '../utils/earTag';
 
 import { getTodayLocalYmd } from '../utils/gestation';
 
@@ -80,6 +82,91 @@ export const registerAnimalStayAtomic = async (
     await db.animal_stays.add(rec);
   });
   return rec;
+};
+
+export interface RegisterNewHostedAnimalInput {
+  numeroBoucle?: string;
+  sexe: 'male' | 'femelle';
+  race?: string;
+  poidsKg?: number;
+  proprietaireNom: string;
+  typePropriete: 'heberge_pension' | 'pret_reproduction';
+  accordFacturation?: BillingAgreement;
+  dateEntree: string; // YYYY-MM-DD
+  notes?: string;
+}
+
+/**
+ * Crée directement un animal hébergé (pension) ou emprunté (prêt reproduction)
+ * ET son séjour dans une seule transaction atomique, SANS passer par "Nouvel Achat".
+ */
+export const registerNewHostedAnimalAndStayAtomic = async (
+  input: RegisterNewHostedAnimalInput
+): Promise<{ animal: Animal; stay: AnimalStayRecord }> => {
+  if (!input.proprietaireNom.trim()) {
+    throw new Error('Le nom du propriétaire est obligatoire.');
+  }
+  if (!input.dateEntree || input.dateEntree > getTodayLocalYmd()) {
+    throw new Error("La date d'entrée est obligatoire et ne peut pas être dans le futur.");
+  }
+
+  const nowIso = new Date().toISOString();
+  const isLoan = input.typePropriete === 'pret_reproduction';
+  const defaultBilling: BillingAgreement = isLoan ? 'gratuit_pret' : 'facturable_pension';
+  const rawTag = input.numeroBoucle?.trim() || '';
+  const generatedId = `${isLoan ? 'PRET' : 'PENS'}-${Date.now().toString(36).toUpperCase()}-${Math.random()
+    .toString(36)
+    .slice(2, 5)
+    .toUpperCase()}`;
+
+  return db.transaction('rw', [db.animals, db.animal_stays], async () => {
+    if (rawTag) {
+      const normTag = normalizeEarTag(rawTag);
+      const allAnimals = await db.animals.toArray();
+      const dup = allAnimals.find(
+        a =>
+          normalizeEarTag(getAnimalDisplayTag(a)) === normTag ||
+          normalizeEarTag(a.id) === normTag
+      );
+      if (dup) {
+        throw new Error(`Un animal porte déjà le numéro ou repère « ${rawTag} ».`);
+      }
+    }
+
+    const animal: Animal = {
+      id: generatedId,
+      numero_boucle: rawTag || generatedId,
+      origine: isLoan ? 'pret' : 'pension',
+      origine_entree: isLoan ? 'pret_reproduction' : 'pension',
+      race: input.race?.trim() || 'Ouled Djellal',
+      sexe: input.sexe,
+      poids_initial: input.poidsKg && Number.isFinite(input.poidsKg) && input.poidsKg > 0 ? input.poidsKg : 0,
+      date_arrivee: input.dateEntree,
+      provenance: `${isLoan ? 'Prêt reproduction' : 'Pension'} — ${input.proprietaireNom.trim()}`,
+      statut: 'stock',
+      etat_sante: 'sain',
+      date_creation: nowIso
+    };
+
+    const stay: AnimalStayRecord = {
+      id: `stay-${animal.id}-${Date.now().toString(36)}`,
+      animal_id: animal.id,
+      proprietaire_nom: input.proprietaireNom.trim(),
+      type_propriete: input.typePropriete,
+      motif_sejour: isLoan ? 'pret_saillie' : 'pension',
+      accord_facturation: input.accordFacturation || defaultBilling,
+      statut_sejour: 'present',
+      date_entree: input.dateEntree,
+      historique_lots: [],
+      notes: input.notes?.trim() || undefined,
+      date_creation: nowIso,
+      date_modification: nowIso
+    };
+
+    await db.animals.add(animal);
+    await db.animal_stays.add(stay);
+    return { animal, stay };
+  });
 };
 
 /**
