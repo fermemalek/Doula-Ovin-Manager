@@ -1,5 +1,10 @@
 import { uiText } from '../utils/uiText';
-import {Atlas,Pharmacy} from './FieldTools';
+import { Atlas, DiseasePhotoGallery, Pharmacy } from './FieldTools';
+import {
+  getReferencePhotosForDisease,
+  REFERENCE_ATLAS_COVERED_DISEASE_IDS,
+  REFERENCE_ATLAS_PHOTOS
+} from './referenceAtlasData';
 import { useLanguage } from '../context/LanguageContext';
 // src/vet/VetKnowledgeHub.tsx
 import React, { useState, useEffect, useMemo } from 'react';
@@ -82,6 +87,8 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
   const [deathRecords, setDeathRecords] = useState<DeathRecord[]>([]);
   const [deathLogs, setDeathLogs] = useState<DeathRectificationLog[]>([]);
   const [selectedDiseaseDetail, setSelectedDiseaseDetail] = useState<VetDiseaseRecord | null>(null);
+  const [atlasCompareId, setAtlasCompareId] = useState<string>('');
+  const [atlasCompareTrigger, setAtlasCompareTrigger] = useState<number>(0);
   const [productSearch, setProductSearch] = useState('');
   const [editingProduct, setEditingProduct] = useState<VetProductRecord | null>(null);
 
@@ -242,9 +249,20 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
     const observedFiltered = filterDiseasesList(observedInHerd);
     const catalogFiltered = filterDiseasesList(generalCatalog);
 
+    const openInAtlasComparator = (diseaseId: string) => {
+      setAtlasCompareId(diseaseId);
+      setAtlasCompareTrigger(n => n + 1);
+    };
+
     return (
       <div className="space-y-4">
-        <Atlas items={diseases} cases={cases} reload={loadAll}/>
+        <Atlas
+          items={diseases}
+          cases={cases}
+          reload={loadAll}
+          focusDiseaseId={atlasCompareId}
+          focusTrigger={atlasCompareTrigger}
+        />
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
           <div className="flex justify-between items-center">
             <h2 className="text-xs font-extrabold uppercase text-slate-700">
@@ -263,6 +281,11 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
             <strong dir="ltr">{coverage.targetMin}–{coverage.targetMax}</strong> ({coverage.progressPctMin} %) •{' '}
             <span className="text-emerald-700 font-bold">{coverage.verifiedCount} {uiText("vérifiée(s)")}</span> •{' '}
             <span className="text-amber-700 font-bold">{coverage.draftCount} {uiText("brouillon(s)")}</span> {uiText("• 15/15 familles représentées.")}
+          </p>
+          <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+            {isAr
+              ? `أطلس الصور المرجعية (دون اتصال): ${REFERENCE_ATLAS_COVERED_DISEASE_IDS.length} / 30 بطاقة مصورة (${REFERENCE_ATLAS_PHOTOS.length} صورة موثقة · ${30 - REFERENCE_ATLAS_COVERED_DISEASE_IDS.length} بدون صورة حالياً). افتح أي بطاقة لمشاهدة الصور فوراً.`
+              : `Atlas photos de référence (hors ligne) : ${REFERENCE_ATLAS_COVERED_DISEASE_IDS.length}/30 fiches illustrées (${REFERENCE_ATLAS_PHOTOS.length} photos sourcées · ${30 - REFERENCE_ATLAS_COVERED_DISEASE_IDS.length} lacunes documentées). Touchez une fiche pour voir ses photos.`}
           </p>
         </div>
 
@@ -364,8 +387,15 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
               {uiText("Aucune affection correspondante n'a encore été observée dans le cheptel.")}
             </p>
           ) : (
-            observedFiltered.map(d => (
-              <div key={d.id} className="bg-rose-50/50 border border-rose-200 rounded-xl p-3 text-xs space-y-1">
+            observedFiltered.map(d => {
+              const refCount = getReferencePhotosForDisease(d.id).length;
+              const isOpen = selectedDiseaseDetail?.id === d.id;
+              return (
+              <div
+                key={d.id}
+                onClick={() => setSelectedDiseaseDetail(isOpen ? null : d)}
+                className="bg-rose-50/50 border border-rose-200 hover:border-rose-400 rounded-xl p-3 text-xs space-y-1.5 cursor-pointer"
+              >
                 <div className="flex justify-between items-start gap-2">
                   <div>
                     <p className="font-extrabold text-slate-800">{isAr ? d.nom_ar || d.nom_fr : d.nom_fr + ' • ' + d.nom_ar}</p>
@@ -373,13 +403,22 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                       <p className="text-[11px] text-rose-700 font-semibold">{uiText("DZ :")} {d.appellations_dz.join(', ')}</p>
                     )}
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${d.statut_validation === 'verifie' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                    {d.statut_validation === 'verifie' ? uiText('Vérifiée') : uiText('Brouillon')}
-                  </span>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${refCount > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+                      {refCount > 0 ? `📷 ${refCount}` : (isAr ? 'بلا صورة' : '0 photo')}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${d.statut_validation === 'verifie' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                      {d.statut_validation === 'verifie' ? uiText('Vérifiée') : uiText('Brouillon')}
+                    </span>
+                  </div>
                 </div>
                 <p className="text-slate-600">{uiText("Signes :")} {d.signes.map(uiText).join(isAr ? '، ' : ', ')}</p>
+                {isOpen && (
+                  <DiseasePhotoGallery disease={d} reload={loadAll} onCompare={openInAtlasComparator} />
+                )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -388,10 +427,14 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
           <h3 className="text-xs font-extrabold uppercase text-slate-600 px-1">
             {uiText("Catalogue général (")}{catalogFiltered.length}{uiText(") — touchez une fiche pour l'ouvrir")}
           </h3>
-          {catalogFiltered.map(d => (
+          {catalogFiltered.map(d => {
+            const refCount = getReferencePhotosForDisease(d.id).length;
+            const privCount = d.atlas?.length || 0;
+            const isOpen = selectedDiseaseDetail?.id === d.id;
+            return (
             <div
               key={d.id}
-              onClick={() => setSelectedDiseaseDetail(selectedDiseaseDetail?.id === d.id ? null : d)}
+              onClick={() => setSelectedDiseaseDetail(isOpen ? null : d)}
               className="bg-white border border-slate-200 hover:border-[#2C5E43] rounded-xl p-3 text-xs space-y-1.5 shadow-sm cursor-pointer"
             >
               <div className="flex justify-between items-start gap-2">
@@ -402,17 +445,31 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                     {d.appellations_dz.length > 0 ? ` • ${uiText('DZ :')} ${d.appellations_dz.join(', ')}` : ''}
                   </p>
                 </div>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${d.statut_validation === 'verifie' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                  {d.statut_validation === 'verifie' ? uiText('Vérifiée') : uiText('Brouillon')}
-                </span>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${refCount > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {refCount > 0
+                      ? `📷 ${refCount}${privCount > 0 ? `+${privCount}` : ''}`
+                      : privCount > 0
+                      ? `📷 ${privCount}`
+                      : isAr
+                      ? 'بلا صورة'
+                      : '0 réf.'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${d.statut_validation === 'verifie' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                    {d.statut_validation === 'verifie' ? uiText('Vérifiée') : uiText('Brouillon')}
+                  </span>
+                </div>
               </div>
               <p className="text-slate-700"><strong>{uiText("Signes :")}</strong> {d.signes.map(uiText).join(isAr ? '، ' : ', ')}</p>
-              {selectedDiseaseDetail?.id === d.id && (
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1 text-[11px]">
-                  <p><strong>{uiText("Gravité :")}</strong> {uiText(d.gravite)} • <strong>{uiText("Contagion :")}</strong> {uiText(d.contagion)} • <strong>{uiText("Urgence :")}</strong> {uiText(d.urgence)}</p>
-                  {d.impact_gestation_agneaux && <p><strong>{uiText("Gestation / Agneaux :")}</strong> {uiText(d.impact_gestation_agneaux)}</p>}
-                  {d.examens_confirmation.length > 0 && <p><strong>{uiText("Examens :")}</strong> {d.examens_confirmation.map(uiText).join(isAr ? '، ' : ', ')}</p>}
-                  {d.prevention.length > 0 && <p><strong>{uiText("Prévention :")}</strong> {d.prevention.map(uiText).join(isAr ? '، ' : ', ')}</p>}
+              {isOpen && (
+                <div className="space-y-2">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1 text-[11px]">
+                    <p><strong>{uiText("Gravité :")}</strong> {uiText(d.gravite)} • <strong>{uiText("Contagion :")}</strong> {uiText(d.contagion)} • <strong>{uiText("Urgence :")}</strong> {uiText(d.urgence)}</p>
+                    {d.impact_gestation_agneaux && <p><strong>{uiText("Gestation / Agneaux :")}</strong> {uiText(d.impact_gestation_agneaux)}</p>}
+                    {d.examens_confirmation.length > 0 && <p><strong>{uiText("Examens :")}</strong> {d.examens_confirmation.map(uiText).join(isAr ? '، ' : ', ')}</p>}
+                    {d.prevention.length > 0 && <p><strong>{uiText("Prévention :")}</strong> {d.prevention.map(uiText).join(isAr ? '، ' : ', ')}</p>}
+                  </div>
+                  <DiseasePhotoGallery disease={d} reload={loadAll} onCompare={openInAtlasComparator} />
                 </div>
               )}
               {d.risque_humain && <p className="text-[11px] text-rose-700"><strong>{uiText("Risque humain :")}</strong> {uiText(d.risque_humain)}</p>}
@@ -444,7 +501,8 @@ export const VetKnowledgeHub: React.FC<VetKnowledgeHubProps> = ({
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
