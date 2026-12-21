@@ -626,7 +626,21 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
               <select
                 required
                 value={entryProductId}
-                onChange={e => setEntryProductId(e.target.value)}
+                onChange={e => {
+                  const id = e.target.value;
+                  setEntryProductId(id);
+                  const prod = products.find(p => p.id === id);
+                  if (prod?.unite_base === 'botte') {
+                    const txt = `${prod.nom} ${prod.nom_ar || ''}`.toLowerCase();
+                    if (prod.categorie === 'luzerne_seche' || txt.includes('luzerne') || txt.includes('فصة')) {
+                      setEntryBaleKg('16');
+                      setEntryBaleEst(true);
+                    } else if (prod.categorie === 'foin' || txt.includes('foin') || txt.includes('قرط')) {
+                      setEntryBaleKg('11');
+                      setEntryBaleEst(true);
+                    }
+                  }
+                }}
                 className="w-full border border-gray-300 rounded-lg p-2 text-xs font-semibold"
               >
                 <option value="">{uiText("-- Choisir un produit --")}</option>
@@ -672,24 +686,45 @@ export const FeedStockAndBoardingView: React.FC<FeedStockAndBoardingViewProps> =
                 />
               </div>
               {selectedEntryProduct?.unite_base === 'botte' && (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    placeholder={uiText("Poids par botte (kg)")}
-                    value={entryBaleKg}
-                    onChange={e => setEntryBaleKg(e.target.value)}
-                    className="flex-1 border border-gray-300 rounded-lg p-2 text-xs"
-                  />
-                  <label className="flex items-center gap-1 text-xs font-semibold text-gray-700">
-                    <input
-                      type="checkbox"
-                      checked={entryBaleEst}
-                      onChange={e => setEntryBaleEst(e.target.checked)}
-                    />
-                    {uiText("Estimé")}
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-bold text-gray-700">
+                    {isAr ? "وزن البالة الواحدة (كغ)" : "Poids par botte (kg)"}
                   </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      placeholder={isAr ? "مثال: 11 (قرط) أو 16 (فصة)" : "Ex : 11 (foin) ou 16 (luzerne)"}
+                      value={entryBaleKg}
+                      onChange={e => setEntryBaleKg(e.target.value)}
+                      className="flex-1 border border-gray-300 rounded-lg p-2 text-xs font-semibold"
+                    />
+                    <label className="flex items-center gap-1 text-xs font-semibold text-gray-700">
+                      <input
+                        type="checkbox"
+                        checked={entryBaleEst}
+                        onChange={e => setEntryBaleEst(e.target.checked)}
+                      />
+                      {uiText("Estimé")}
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => { setEntryBaleKg('11'); setEntryBaleEst(true); }}
+                      className="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 font-bold"
+                    >
+                      {isAr ? "قرط ≈ 11 كغ" : "Foin ~11 kg"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setEntryBaleKg('16'); setEntryBaleEst(true); }}
+                      className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold"
+                    >
+                      {isAr ? "فصة ≈ 16 كغ" : "Luzerne ~16 kg"}
+                    </button>
+                  </div>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
