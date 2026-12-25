@@ -5,3 +5,6 @@ export const OV_SECTIONS:string[];
 export function schemaOf(db:Dexie):Promise<Record<string,unknown>>;
 export function exportOV(db:Dexie):Promise<BackupContainer>;
 export function previewOV(container:BackupContainer,schema:Record<string,unknown>):Promise<BackupPayload>;
+export function restoreOVToIndependentDb(container:BackupContainer,db:Dexie):Promise<{name:string;rows:number;tables:number;counters:number;sourceWritesCommitted:boolean;productionRestore:boolean}>;
+export function inspectPreview(name:string,schema:Record<string,unknown>):Promise<Record<string,unknown[]>>;
+export function removePreview(name:string):Promise<void>;
