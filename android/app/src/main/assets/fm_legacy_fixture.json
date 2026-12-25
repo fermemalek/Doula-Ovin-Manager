@@ -1,0 +1,218 @@
+﻿{
+  "formatVersion": 15,
+  "appVersion": "1.47-FICTIF",
+  "exportedAt": "2026-12-25T12:35:50.135Z",
+  "tables": {
+    "pesees": [],
+    "lots": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_lots",
+        "nom": "LOT_TEST",
+        "type": "reproduction",
+        "animal_ids": [
+          "A_TEST"
+        ],
+        "effectif_N": 1,
+        "poids_moyen_W": 42,
+        "date_creation": "2026-12-01"
+      }
+    ],
+    "ingredients": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_ingredients"
+      }
+    ],
+    "formulas": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_formulas"
+      }
+    ],
+    "feeding_plans": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_feeding_plans"
+      }
+    ],
+    "health_records": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_health_records",
+        "animal_id": "A_TEST",
+        "date_intervention": "2026-12-01",
+        "type": "soin",
+        "produit": "FICTIF_HISTORIQUE"
+      },
+      {
+        "id": 100,
+        "fixture": "FICTIF_health_records",
+        "animal_id": "NEW_TEST",
+        "date_intervention": "2026-12-01",
+        "type": "soin",
+        "produit": "ACTUEL"
+      }
+    ],
+    "reminder_overrides": [
+      {
+        "id": "T_reminder_overrides",
+        "fixture": "FICTIF_reminder_overrides"
+      }
+    ],
+    "farm_tasks": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_farm_tasks"
+      }
+    ],
+    "task_logs": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_task_logs"
+      }
+    ],
+    "vet_observations": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_vet_observations"
+      }
+    ],
+    "gestations": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_gestations",
+        "animal_id": "A_TEST",
+        "mode": "duree_inconnue",
+        "date_constat": "2026-12-01",
+        "statut": "en_cours",
+        "date_creation": "2026-12-01"
+      }
+    ],
+    "mises_bas": [
+      {
+        "id": "T_mises_bas",
+        "fixture": "FICTIF_mises_bas"
+      }
+    ],
+    "issues_gestation": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_issues_gestation"
+      }
+    ],
+    "adoptions": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_adoptions"
+      }
+    ],
+    "historique_identification": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_historique_identification"
+      }
+    ],
+    "compteurs_naissances": [
+      {
+        "id": "T_compteurs_naissances",
+        "fixture": "FICTIF_compteurs_naissances"
+      }
+    ],
+    "migration_meta": [
+      {
+        "id": "T_migration_meta",
+        "fixture": "FICTIF_migration_meta"
+      }
+    ],
+    "vet_diseases": [
+      {
+        "id": "T_vet_diseases",
+        "fixture": "FICTIF_vet_diseases"
+      }
+    ],
+    "vet_products": [
+      {
+        "id": "T_vet_products",
+        "fixture": "FICTIF_vet_products"
+      }
+    ],
+    "vet_cases": [
+      {
+        "id": "T_vet_cases",
+        "fixture": "FICTIF_vet_cases"
+      }
+    ],
+    "vet_interventions": [
+      {
+        "id": "T_vet_interventions",
+        "fixture": "FICTIF_vet_interventions"
+      }
+    ],
+    "death_records": [
+      {
+        "animal_id": "D_TEST",
+        "fixture": "FICTIF_death_records",
+        "date_deces": "2026-12-01"
+      }
+    ],
+    "death_rectification_logs": [
+      {
+        "id": 1,
+        "fixture": "FICTIF_death_rectification_logs"
+      }
+    ],
+    "feed_products": [
+      {
+        "id": "PROD_TEST",
+        "fixture": "FICTIF_feed_products",
+        "nom": "FICTIF",
+        "unite_base": "kg"
+      }
+    ],
+    "feed_stock_batches": [
+      {
+        "id": "BATCH_TEST",
+        "fixture": "FICTIF_feed_stock_batches",
+        "product_id": "PROD_TEST",
+        "quantite_initiale": 500
+      }
+    ],
+    "feed_stock_movements": [
+      {
+        "id": "MOV_TEST",
+        "fixture": "FICTIF_feed_stock_movements",
+        "product_id": "PROD_TEST",
+        "type_mouvement": "sortie",
+        "quantite": 5
+      }
+    ],
+    "animal_stays": [
+      {
+        "id": "STAY_TEST",
+        "fixture": "FICTIF_animal_stays",
+        "animal_id": "A_TEST",
+        "proprietaire_nom": "TEST",
+        "date_entree": "2026-12-01"
+      }
+    ],
+    "boarding_allocations": [
+      {
+        "id": "ALLOC_TEST",
+        "fixture": "FICTIF_boarding_allocations",
+        "movement_id": "MOV_TEST",
+        "animal_id": "A_TEST",
+        "proprietaire_nom": "TEST"
+      }
+    ],
+    "owner_settlements": [
+      {
+        "id": "T_owner_settlements",
+        "fixture": "FICTIF_owner_settlements"
+      }
+    ],
+    "foreign": {
+      "opaque": "FICTIF_FOREIGN"
+    }
+  }
+}

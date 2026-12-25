@@ -13,7 +13,7 @@ async function sha(bytes){
  if(!crypto.subtle)fail('SHA-256 indisponible');
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 }
-function safeJson(input){
+export function safeJson(input){
  const bytes=new Uint8Array(input);
  if(!bytes.length||bytes.length>MAX)fail('taille invalide');
  let s,parsed;

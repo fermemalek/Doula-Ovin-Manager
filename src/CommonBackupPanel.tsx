@@ -7,6 +7,7 @@ import {analyzeLegacy} from './utils/ov-legacy-controlled.mjs';
 import {encryptBackup,decryptBackup,MAX_PLAINTEXT_BYTES} from './utils/encryption.mjs';
 import {parseBackupJson} from './utils/backup-core.mjs';
 import type {BackupContainer} from './utils/backup-core.mjs';
+import {LegacyVaultTestPanel} from './LegacyVaultTestPanel';
 
 const opts={expectedAppId:'OV',expectedSchemaVersion:OV_SCHEMA,requiredSections:OV_SECTIONS};
 const MAX_FILE=4*Math.ceil((MAX_PLAINTEXT_BYTES+16)/3)+2048;
@@ -107,7 +108,7 @@ export function CommonBackupPanel(){
   }catch(err){reset();setReport(tr('REFUS : ','رفض: ')+(err instanceof Error?err.message:tr('Erreur inconnue','خطأ غير معروف')))}
   finally{lock.current=false;setBusy(false)}
  }
- return <section id="ov-common-backup" className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+ return <><section id="ov-common-backup" className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
  <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">{tr('Sauvegarde commune sécurisée','النسخ الاحتياطي المشترك الآمن')}</h2>
  <p className="text-sm">{tr('Export chiffré AES-GCM. Aperçu en lecture seule uniquement. Aucun remplacement du troupeau depuis cet écran.','تصدير مشفر AES-GCM. معاينة للقراءة فقط. لا استبدال لبيانات القطيع من هذه الشاشة.')}</p>
  <label className="block text-xs">{tr('Mot de passe (12 caractères minimum)','كلمة المرور (12 حرفًا على الأقل)')}<input id="ov-backup-password" ref={pwd} type="password" autoComplete="new-password" disabled={busy} className="w-full border rounded p-2"/></label>
@@ -119,5 +120,5 @@ export function CommonBackupPanel(){
  <p id="ov-backup-status" role="status" className="text-sm break-words">{busy?tr('Vérification en cours…','جارٍ التحقق…'):report}</p>
  {counts.length>0&&<details open><summary>{tr('Inventaire déclaré','جرد البيانات المعلنة')}</summary><ul className="text-xs break-words">{counts.map(x=><li key={x.table}>{x.table}: {x.status} ({x.rows??'?'})</li>)}</ul></details>}
  <p className="text-xs text-slate-500">{tr('Le mot de passe perdu ne peut être récupéré. Restauration, migration et adoption de profil neuf restent des procédures séparées.','لا يمكن استعادة كلمة مرور مفقودة. الاستعادة والترحيل واعتماد ملف جديد إجراءات منفصلة.')}</p>
- </section>
+ </section><LegacyVaultTestPanel/></>
 }
