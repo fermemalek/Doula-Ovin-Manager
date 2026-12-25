@@ -2,6 +2,8 @@ package com.fermemalek.notification;
 
 import android.Manifest;
 import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Intent;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.os.Build;
@@ -15,7 +17,7 @@ import org.junit.runner.RunWith;
 import java.util.UUID;
 import static org.junit.Assert.*;
 
-/** Real OS delivery/cancellation in the dedicated sandbox only; no injected receiver calls. */
+/** Real OS delivery/cancellation plus explicit simulated boot-handler case; no device reboot. */
 @RunWith(AndroidJUnit4.class)
 public class FmAlarmDeliveryTest {
     private static JSONObject create(Context c,String suffix,long deadline, boolean exact)throws Exception {
@@ -70,5 +72,34 @@ public class FmAlarmDeliveryTest {
             long grace=SystemClock.elapsedRealtime()+5000;while(SystemClock.elapsedRealtime()<grace){assertFalse("Cancelled notification appeared",active(nm,idB));SystemClock.sleep(500);}
             synchronized(FmAlarmStore.LOCK){assertFalse("Delivered row not consumed",FmAlarmStore.read(c).has(String.valueOf(idA)));}
         } finally {cancel(c,b);cancel(c,a);}
+    }
+
+    @Test public void simulatedBootHandlerReplansMissingOperationAndSkipsCancelledAndPast()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals("com.doula.ovin.testsim.c8",c.getPackageName());
+        if(Build.VERSION.SDK_INT>=33)InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(c.getPackageName(),Manifest.permission.POST_NOTIFICATIONS);
+        assertTrue(FmAlarmReceiver.allowed(c,null));NotificationManager nm=FmAlarmReceiver.manager(c);assertNotNull(nm);
+        AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);assertNotNull(am);
+        boolean exact=FmAlarmStore.exactAllowed(am);long deadline=System.currentTimeMillis()+35000;
+        JSONObject a=create(c,"boot-handler-replan",deadline,exact),b=create(c,"boot-handler-cancel",deadline,exact),past=create(c,"boot-handler-past",deadline,exact);
+        int idA=a.getInt("id"),idB=b.getInt("id"),idPast=past.getInt("id");assertNotEquals(idA,idB);assertNotEquals(idA,idPast);assertNotEquals(idB,idPast);
+        try{
+           install(c,a);install(c,b);install(c,past);cancel(c,b);
+           synchronized(FmAlarmStore.LOCK){
+               // Simulation de perte de l'opération OS, journal A conservé.
+               FmAlarmStore.cancel(c,a);assertNull(FmAlarmStore.operation(c,a,PendingIntent.FLAG_NO_CREATE));
+               FmAlarmStore.cancel(c,past);assertNull(FmAlarmStore.operation(c,past,PendingIntent.FLAG_NO_CREATE));
+               JSONObject j=FmAlarmStore.read(c);assertTrue(j.has(String.valueOf(idA)));assertFalse(j.has(String.valueOf(idB)));
+               JSONObject row=j.getJSONObject(String.valueOf(idPast));row.put("triggerAtMs",System.currentTimeMillis()-1000);j.put(String.valueOf(idPast),row);assertTrue(FmAlarmStore.write(c,j));
+           }
+           // Invocation directe du vrai handler, PAS broadcast OS, PAS reboot.
+           new FmAlarmBootReceiver().onReceive(c,new Intent(Intent.ACTION_BOOT_COMPLETED));
+           synchronized(FmAlarmStore.LOCK){JSONObject j=FmAlarmStore.read(c);assertTrue(j.has(String.valueOf(idA)));assertFalse(j.has(String.valueOf(idB)));assertFalse(j.has(String.valueOf(idPast)));String mode=j.getJSONObject(String.valueOf(idA)).getString("actualMode");assertTrue("Replanification invalide: "+mode,"exact".equals(mode)||"approximate".equals(mode));assertNotNull(FmAlarmStore.operation(c,a,PendingIntent.FLAG_NO_CREATE));}
+           long end=SystemClock.elapsedRealtime()+120000;boolean received=false;
+           while(SystemClock.elapsedRealtime()<end){assertFalse("Alarme annulée a sonné",active(nm,idB));assertFalse("Alarme passée a sonné",active(nm,idPast));if(active(nm,idA)){received=true;break;}SystemClock.sleep(500);}
+           assertTrue("Alarme replanifiée par handler simulé non reçue",received);
+           long grace=SystemClock.elapsedRealtime()+5000;while(SystemClock.elapsedRealtime()<grace){assertFalse(active(nm,idB));assertFalse(active(nm,idPast));SystemClock.sleep(500);}
+           synchronized(FmAlarmStore.LOCK){assertFalse(FmAlarmStore.read(c).has(String.valueOf(idA)));}
+        }finally{cancel(c,past);cancel(c,b);cancel(c,a);}
     }
 }

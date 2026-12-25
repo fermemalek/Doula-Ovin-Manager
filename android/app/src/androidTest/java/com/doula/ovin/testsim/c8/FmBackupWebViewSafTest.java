@@ -1,5 +1,8 @@
 package com.doula.ovin.testsim.c8;
 import android.os.SystemClock;
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -33,6 +36,9 @@ public class FmBackupWebViewSafTest {
   private static void save(UiDevice d){UiObject2 b=d.wait(Until.findObject(By.text(Pattern.compile("(?i)^save$|^enregistrer$"))),15000);if(b==null)b=d.findObject(By.res(Pattern.compile(".*:id/action_menu_save")));assertNotNull("Bouton Save DocumentsUI absent",b);b.click();}
   @Test public void encryptedSafThroughRealWebViewAndIndependentRestore()throws Exception{
     assertEquals("com.doula.ovin.testsim.c8",InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName());
+    Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    assertEquals("APK doit être incapable de réseau",PackageManager.PERMISSION_DENIED,c.getPackageManager().checkPermission(Manifest.permission.INTERNET,c.getPackageName()));
+    String archiveName;
     UiDevice device=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
       waitTrue(s,"Array.from(document.querySelectorAll('button')).some(b=>b.textContent.includes('Statistiques')||b.textContent.includes('الإحصائيات'))","Accueil réel");
@@ -44,11 +50,26 @@ public class FmBackupWebViewSafTest {
       password(s,PW,true);click(s,"ov-backup-export");picker(device);device.pressBack();status(s,"Export annulé","تم إلغاء التصدير");
       password(s,PW,true);click(s,"ov-backup-export");picker(device);save(device);status(s,"enregistré et relu intégralement","تم حفظ النسخة المشفرة والتحقق منها بالكامل");
       click(s,"ov-backup-saf-open");picker(device);device.pressBack();status(s,"Sélection annulée","تم إلغاء الاختيار");
-      click(s,"ov-backup-saf-open");picker(device);UiObject2 item=device.wait(Until.findObject(By.text(Pattern.compile("DoulaOvin-FM-Backup-.*\\.encrypted\\.json"))),20000);assertNotNull("Archive locale sauvegardée introuvable dans SAF",item);item.click();
+      click(s,"ov-backup-saf-open");picker(device);UiObject2 item=device.wait(Until.findObject(By.text(Pattern.compile("DoulaOvin-FM-Backup-.*\\.encrypted\\.json"))),20000);assertNotNull("Archive locale sauvegardée introuvable dans SAF",item);archiveName=item.getText();assertNotNull(archiveName);item.click();
       waitTrue(s,"!!document.querySelector('#ov-backup-saf-selected')","Archive sélectionnée par SAF");
       password(s,"FAUX-mot-de-passe-123",false);click(s,"ov-backup-preview");status(s,"REFUS","رفض");assertEquals("false",eval(s,"!!document.querySelector('#ov-backup-saf-restore-test')"));
       password(s,PW,false);click(s,"ov-backup-preview");status(s,"authentifiée par mot de passe","تم التحقق بكلمة المرور");waitTrue(s,"Array.from(document.querySelectorAll('#ov-common-backup li')).some(x=>x.textContent.includes('animals:')&&x.textContent.includes('(1)'))","Inventaire un animal fictif");
       click(s,"ov-backup-saf-restore-test");status(s,"restauration profil indépendant validée","تم التحقق من الاستعادة المستقلة");
+      eval(s,"(()=>{window.__fmRuntimeToken='avant-fermeture';return true})()");
+    }
+    assertEquals(PackageManager.PERMISSION_DENIED,c.getPackageManager().checkPermission(Manifest.permission.INTERNET,c.getPackageName()));
+    try(ActivityScenario<MainActivity> restarted=ActivityScenario.launch(MainActivity.class)){
+      waitTrue(restarted,"Array.from(document.querySelectorAll('button')).some(b=>b.textContent.includes('Statistiques')||b.textContent.includes('الإحصائيات'))","Accueil hors-ligne après fermeture/relance");
+      assertEquals("false",eval(restarted,"typeof window.__fmRuntimeToken!=='undefined'"));
+      eval(restarted,"(()=>{Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Statistiques')||b.textContent.includes('الإحصائيات')).click();return true})()");
+      waitTrue(restarted,"!!document.querySelector('#ov-backup-saf-open')","Écran sauvegarde après relance hors-ligne");
+      eval(restarted,"(()=>{window.__fmPersist='pending';const r=indexedDB.open('DoulaOvinDB');r.onupgradeneeded=()=>{r.transaction.abort();window.__fmPersist='fail'};r.onerror=()=>window.__fmPersist='fail';r.onsuccess=()=>{const db=r.result;try{const tx=db.transaction('animals','readonly'),st=tx.objectStore('animals'),get=st.get('FM-SAF-FICTIF-1');let ok=false;get.onsuccess=()=>{let a=get.result;ok=!!a&&a.numero_boucle==='FM-SAF-TEST-1'&&a.poids_initial===42&&a.origine==='achat'&&a.sexe==='femelle'&&a.statut==='stock'};tx.oncomplete=()=>{db.close();window.__fmPersist=ok?'ok':'fail'};tx.onabort=()=>{db.close();window.__fmPersist='fail'}}catch(e){db.close();window.__fmPersist='fail'}};return true})()");
+      waitTrue(restarted,"window.__fmPersist==='ok'","Fixture persistante, profil source intact après relance");
+      click(restarted,"ov-backup-saf-open");picker(device);
+      UiObject2 saved=device.wait(Until.findObject(By.text(archiveName)),20000);assertNotNull("Même document local non retrouvé après fermeture",saved);saved.click();
+      waitTrue(restarted,"!!document.querySelector('#ov-backup-saf-selected')","Même fichier après nouveau runtime");
+      password(restarted,PW,false);click(restarted,"ov-backup-preview");status(restarted,"authentifiée par mot de passe","تم التحقق بكلمة المرور");
+      waitTrue(restarted,"Array.from(document.querySelectorAll('#ov-common-backup li')).some(x=>x.textContent.includes('animals:')&&x.textContent.includes('(1)'))","Inventaire sauvegardé persistant après relance hors-ligne");
     }
   }
 }
