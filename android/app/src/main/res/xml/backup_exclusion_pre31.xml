@@ -1,0 +1,2 @@
+<!-- Merge into existing @xml backup rules; preserve existing exclusions. -->
+<full-backup-content><exclude domain="sharedpref" path="fm_notification_native_v1.xml" /></full-backup-content>

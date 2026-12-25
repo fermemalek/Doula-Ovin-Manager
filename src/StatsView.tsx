@@ -2,7 +2,7 @@ import { uiText } from './utils/uiText';
 import { groupLots } from './quarantine';
 // src/StatsView.tsx
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, BarChart3, Users, HeartPulse, Coins, Scale, Download, Upload, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, BarChart3, Users, HeartPulse, Coins, Scale, AlertTriangle } from 'lucide-react';
 import {
   db,
   type Animal,
@@ -16,8 +16,7 @@ import {
 import { useLanguage } from './context/LanguageContext';
 import { computeReproductiveKPIs } from './utils/reproductiveStats';
 import { evaluateCollectiveLossVigilance } from './utils/gestationOutcomes';
-import { downloadBackupJsonFile, restoreFullDatabaseBackup, validateBackup } from './utils/backupRestore';
-import { APP_VERSION } from './utils/appVersion';
+import { CommonBackupPanel } from './CommonBackupPanel';
 
 interface StatsViewProps {
   onBack: () => void;
@@ -109,22 +108,6 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
     issues
   });
   const vigilance = evaluateCollectiveLossVigilance(issues);
-
-  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const total = validateBackup(parsed);
-      if (!window.confirm(`Remplacer toutes les données locales par ${total} lignes dont ${parsed.tables.animals.length} animaux ?`)) return;
-      const res = await restoreFullDatabaseBackup(parsed);
-      alert(`Sauvegarde restaurée avec succès (${res.restoredRows} enregistrements sur ${res.restoredTables} tables).`);
-      window.location.reload();
-    } catch (err: any) {
-      alert(err?.message || 'Erreur lors de la restauration de la sauvegarde.');
-    }
-  };
 
   return (
     <div className="bg-gray-50 min-h-screen pb-16">
@@ -351,29 +334,10 @@ export const StatsView: React.FC<StatsViewProps> = ({ onBack }) => {
               </p>
             </section>
 
-            {/* Sauvegarde & Restauration complète */}
-            <section className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                {isAr ? 'النسخ الاحتياطي والاستعادة' : 'Sauvegarde & Restauration locale (JSON)'}
-              </h2>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => void downloadBackupJsonFile(APP_VERSION)}
-                  className="bg-[#2C5E43] text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5"
-                >
-                  <Download className="w-4 h-4" />
-                  {uiText("Exporter sauvegarde")}
-                </button>
-                <label className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer">
-                  <Upload className="w-4 h-4" />
-                  {uiText("Restaurer fichier")}
-                  <input type="file" accept="application/json,.json" onChange={handleRestoreFile} className="hidden" />
-                </label>
-              </div>
-            </section>
           </>
         )}
+
+            <CommonBackupPanel />
       </div>
     </div>
   );

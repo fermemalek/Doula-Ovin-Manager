@@ -1,0 +1,14 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {createFmNativeAdapter} from '../src/utils/fm-native-adapter.mjs';
+import {planNotifications,reconcileNotifications} from '../src/utils/notification-core.mjs';
+const now='2026-12-25T10:12:00.000Z';
+const preferences={enabled:true,notificationPermission:true,exactPermission:true};
+const event=(id='fake-one',revision=0,dueAt='2026-12-25T11:00:00.000Z')=>({appId:'OV',recordId:id,occurrence:'due',revision,dueAt,title:'Distribution',urgent:false,approved:true,status:'scheduled'});
+const plan=(events)=>planNotifications({appId:'OV',now,preferences,events});
+function fixture(){const journal=new Map(),calls=[];const native={capabilities:async()=>({status:'ok',appId:'OV',notifications:true,exact:true,unknownState:false}),listManaged:async()=>({status:'journal-only',rows:[...journal.values()]}),schedule:async r=>{calls.push(['schedule',r.key]);journal.set(r.key,{appId:r.appId,id:r.id,key:r.key,revision:r.revision,triggerAtMs:r.triggerAtMs,title:r.title,requestedMode:r.mode,actualMode:r.mode,requestedUrgent:r.requestedUrgent,urgent:r.urgent,silent:r.silent});return {status:'scheduled',mode:r.mode}},cancel:async r=>{calls.push(['cancel',r.key]);journal.delete(r.key);return {status:'cancelled'}}};return {native,adapter:createFmNativeAdapter(()=>native),journal,calls};}
+const run=async(f,p)=>reconcileNotifications({plan:p,previous:(await f.adapter.listManaged()).rows,adapter:f.adapter});
+test('first schedule then repeated sync unchanged',async()=>{const f=fixture();assert.equal((await run(f,plan([event()]))).complete,true);assert.equal((await run(f,plan([event()]))).journal[0].result,'unchanged');assert.equal(f.calls.length,1);});
+test('revision update and targeted cancellation preserve sibling',async()=>{const f=fixture();const a=event(),b=event('fake-two');await run(f,plan([a,b]));assert.equal((await run(f,plan([event('fake-one',1,'2026-12-25T12:00:00.000Z'),b]))).complete,true);assert.equal((await f.adapter.listManaged()).rows.find(r=>r.key.includes('fake-one')).revision,1);await run(f,plan([b]));assert.equal(f.journal.size,1);assert.match([...f.journal.keys()][0],/fake-two/);});
+test('journal unknown fails closed without schedule or cancel',async()=>{const f=fixture();f.native.listManaged=async()=>({status:'state-unknown'});await assert.rejects(run(f,plan([event()])),/journal unavailable/);assert.deepEqual(f.calls,[]);});
+test('missing business identity fields fail closed without schedule or cancel',async()=>{const f=fixture();f.native.listManaged=async()=>({status:'journal-only',rows:[{key:'x',id:1,revision:0}]});await assert.rejects(run(f,plan([event()])),/journal incomplete/);assert.deepEqual(f.calls,[]);});
+test('old revision is never overwritten or removed',async()=>{const f=fixture();await run(f,plan([event('fake-one',2)]));await assert.rejects(run(f,plan([event('fake-one',1)])),/révision obsolète/);assert.equal(f.calls.length,1);});

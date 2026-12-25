@@ -1,3 +1,4 @@
+import { CommonNotificationPreview } from './CommonNotificationPreview';
 import { uiText } from './utils/uiText';
 import { useState,useEffect } from 'react';
 import { android, enabled, exact, status, test, toggle, sync } from './useAlarms';
@@ -15,8 +16,9 @@ export function AlarmControls(){
     <p className="text-sm">{uiText("Alimentation, soins, pesées et tâches de la ferme sur un moteur unique.")} {android?'':uiText('Gardez cette page ouverte.')}</p>
     <div className="flex gap-2 flex-wrap">
       {action(enabled()?uiText('Désactiver'):uiText('Activer'),toggle)}
-      {enabled() && <>{action(uiText('Tester dans 5 s'),test)}{action(uiText('Actualiser'),sync)}{android&&action(uiText('Alarmes précises'),exact)}</>}
+      {enabled() && <>{action(uiText('Tester dans 60 s'),test)}{action(uiText('Actualiser'),sync)}{android&&action(uiText('Alarmes précises'),exact)}</>}
     </div>
     <p role="status" className="text-sm">{uiText(status())}</p>
+    <CommonNotificationPreview />
   </section>
 }

@@ -1,0 +1,64 @@
+name: FM APK SIM TEST ONLY
+on:
+  push:
+    branches: ['test/fm-apk-sim-001']
+permissions:
+  contents: read
+jobs:
+  isolated-apks:
+    if: github.ref == 'refs/heads/test/fm-apk-sim-001'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify required preinstalled Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -f "$ANDROID_HOME/licenses/android-sdk-license"
+      - name: Build isolated Web + Android app and instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run build
+          npx --no-install cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - name: Verify APK package, permission and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk test-artifacts/OV_TESTSIM_C8.apk
+          cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk test-artifacts/OV_TESTSIM_C8_ANDROIDTEST.apk
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$aapt" dump badging test-artifacts/OV_TESTSIM_C8.apk > test-artifacts/manifest-badging.txt
+          grep -F "package: name='com.doula.ovin.testsim.c8'" test-artifacts/manifest-badging.txt
+          "$aapt" dump permissions test-artifacts/OV_TESTSIM_C8.apk > test-artifacts/permissions.txt
+          ! grep -F "android.permission.INTERNET" test-artifacts/permissions.txt
+          "$signer" verify --verbose --print-certs test-artifacts/OV_TESTSIM_C8.apk > test-artifacts/signature-app.txt
+          "$signer" verify --verbose --print-certs test-artifacts/OV_TESTSIM_C8_ANDROIDTEST.apk > test-artifacts/signature-androidtest.txt
+          cd test-artifacts
+          sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OV-TESTSIM-C8-ISOLATED-APKS
+          path: test-artifacts/
+          retention-days: 3
+          if-no-files-found: error
