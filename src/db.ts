@@ -1,6 +1,9 @@
 import {bootProfileName} from './utils/ov-profile-registry.mjs';
 // src/db.ts
 import Dexie, { type Table } from 'dexie';
+import {Capacitor} from '@capacitor/core';
+import {qualifiedNativeProfile} from './utils/ov-profile-native';
+import {installTestJsonWrites} from './utils/ov-json-writes.mjs';
 
 // Interface pour un Animal (Achat ou Naissance)
 export interface Animal {
@@ -714,6 +717,7 @@ export class DoulaDB extends Dexie {
 
   constructor(name:string=bootProfileName()) {
     super(name);
+    installTestJsonWrites(this, import.meta.env.VITE_FM_OV_STRICT_WRITES_TEST==='1' && (Capacitor.isNativePlatform()?qualifiedNativeProfile():['localhost','127.0.0.1'].includes(location.hostname)));
     // Définition de la structure de la base de données (version 7)
     this.version(7).stores({
       animals: 'id, origine, statut, id_mere',

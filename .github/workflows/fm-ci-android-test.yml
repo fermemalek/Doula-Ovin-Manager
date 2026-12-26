@@ -1,12 +1,12 @@
 name: FM APK SIM TEST ONLY
 on:
   push:
-    branches: ['test/fm-ov-profile-c13']
+    branches: ['test/fm-ov-profile-c14']
 permissions:
   contents: read
 jobs:
   isolated-apks:
-    if: github.ref == 'refs/heads/test/fm-ov-profile-c13'
+    if: github.ref == 'refs/heads/test/fm-ov-profile-c14'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           echo "14bc7a7e429e4443787303c95bcc5f56db7448733a22c2946190d9924bbb79e0  package-lock.json" | sha256sum -c
           npm ci --no-audit --no-fund
-          npm run build
+          VITE_FM_OV_STRICT_WRITES_TEST=1 npm run build
           npx --no-install cap sync android
           cd android
           chmod +x gradlew
@@ -45,25 +45,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p test-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk test-artifacts/OV_PROFILE_C13.apk
-          cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk test-artifacts/OV_PROFILE_C13_ANDROIDTEST.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk test-artifacts/OV_PROFILE_C14.apk
+          cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk test-artifacts/OV_PROFILE_C14_ANDROIDTEST.apk
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$aapt" dump badging test-artifacts/OV_PROFILE_C13.apk > test-artifacts/manifest-badging.txt
-          grep -F "package: name='com.doula.ovin.testsim.profile.c13'" test-artifacts/manifest-badging.txt
-          "$aapt" dump permissions test-artifacts/OV_PROFILE_C13.apk > test-artifacts/permissions.txt
+          "$aapt" dump badging test-artifacts/OV_PROFILE_C14.apk > test-artifacts/manifest-badging.txt
+          grep -F "package: name='com.doula.ovin.testsim.profile.c14'" test-artifacts/manifest-badging.txt
+          "$aapt" dump permissions test-artifacts/OV_PROFILE_C14.apk > test-artifacts/permissions.txt
           ! grep -E "android.permission.(INTERNET|POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|RECEIVE_BOOT_COMPLETED)" test-artifacts/permissions.txt
-          "$aapt" dump xmltree test-artifacts/OV_PROFILE_C13.apk AndroidManifest.xml > test-artifacts/manifest.txt
+          "$aapt" dump xmltree test-artifacts/OV_PROFILE_C14.apk AndroidManifest.xml > test-artifacts/manifest.txt
           grep -q 'android:allowBackup.*(type 0x12)0x0' test-artifacts/manifest.txt
-          "$aapt" dump badging test-artifacts/OV_PROFILE_C13_ANDROIDTEST.apk > test-artifacts/test-badging.txt
-          grep -F "package: name='com.doula.ovin.testsim.profile.c13.test'" test-artifacts/test-badging.txt
-          "$signer" verify --verbose --print-certs test-artifacts/OV_PROFILE_C13.apk > test-artifacts/signature-app.txt
-          "$signer" verify --verbose --print-certs test-artifacts/OV_PROFILE_C13_ANDROIDTEST.apk > test-artifacts/signature-androidtest.txt
+          "$aapt" dump badging test-artifacts/OV_PROFILE_C14_ANDROIDTEST.apk > test-artifacts/test-badging.txt
+          grep -F "package: name='com.doula.ovin.testsim.profile.c14.test'" test-artifacts/test-badging.txt
+          "$signer" verify --verbose --print-certs test-artifacts/OV_PROFILE_C14.apk > test-artifacts/signature-app.txt
+          "$signer" verify --verbose --print-certs test-artifacts/OV_PROFILE_C14_ANDROIDTEST.apk > test-artifacts/signature-androidtest.txt
           cd test-artifacts
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: OV-PROFILE-C13-ISOLATED-APKS
+          name: OV-PROFILE-C14-ISOLATED-APKS
           path: test-artifacts/
           retention-days: 3
           if-no-files-found: error

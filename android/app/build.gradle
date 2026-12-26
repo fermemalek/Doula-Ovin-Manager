@@ -5,11 +5,11 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     buildToolsVersion = "35.0.0"
     defaultConfig {
-        applicationId "com.doula.ovin.testsim.profile.c13"
+        applicationId "com.doula.ovin.testsim.profile.c14"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 49
-        versionName "1.47-test-profile-c13"
+        versionCode 50
+        versionName "1.47-test-profile-c14"
         manifestPlaceholders = [fmNotificationAppId: "OV"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -18,7 +18,7 @@ android {
     }
     // Profile-only instrumentation; older test branch retains the complete alarm/SAF suite.
     sourceSets {
-        androidTest.java.srcDirs = ['src/profileC13AndroidTest/java']
+        androidTest.java.srcDirs = ['src/profileC14AndroidTest/java']
     }
     buildTypes {
         release {
