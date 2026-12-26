@@ -1,3 +1,4 @@
+import {qualifiedNativeProfile} from './utils/ov-profile-native';
 // Sandbox TEST wiring (FM-APK-SIM-001):
 // Old @capacitor/local-notifications hook neutralized and replaced by native FmAlarm + v2 core.
 import { useEffect, useRef } from 'react';
@@ -11,7 +12,7 @@ import { reconcileNotifications } from './utils/notification-core.mjs';
 
 export const android = Capacitor.getPlatform() === 'android';
 const key = 'doula-notifications-enabled';
-export const enabled = () => localStorage.getItem(key) === 'yes';
+export const enabled = () => !qualifiedNativeProfile() && localStorage.getItem(key) === 'yes';
 
 const nativeAdapter = android ? createFmNativeAdapter(registerPlugin) : null;
 
@@ -72,6 +73,7 @@ async function reconcile() {
 }
 
 export function sync() {
+  if(qualifiedNativeProfile()){report('Notifications suspendues — qualification profil');return Promise.resolve();}
   queue = queue.then(reconcile).catch((err) => {
     report('Échec FmAlarm : ' + (err?.message || 'erreur inconnue'));
   });
@@ -79,11 +81,13 @@ export function sync() {
 }
 
 export async function toggle() {
+  if(qualifiedNativeProfile()){report('Notifications suspendues — qualification profil');return Promise.resolve();}
   localStorage.setItem(key, enabled() ? 'no' : 'yes');
   await sync();
 }
 
 export async function test() {
+  if(qualifiedNativeProfile()){report('Notifications suspendues — qualification profil');return Promise.resolve();}
   if (!android || !nativeAdapter) {
     report('Test natif FmAlarm disponible uniquement sur Android (API >= 24).');
     return;
@@ -130,6 +134,7 @@ function fnv1aPositive(str: string): number {
 }
 
 export async function exact() {
+  if(qualifiedNativeProfile()){report('Notifications suspendues — qualification profil');return Promise.resolve();}
   const caps = await readCapabilities();
   report(caps.exact ? 'Alarmes précises déjà autorisées.' : 'Autorisation alarmes précises non accordée dans Android.');
 }
@@ -138,6 +143,7 @@ export function useAlarms(open: (action?: AlarmAction) => void) {
   const ref = useRef(open);
   ref.current = open;
   useEffect(() => {
+    if(qualifiedNativeProfile()){report('Notifications suspendues — qualification profil');return;}
     const showWeb = (e: Event) => {
       const detail = (e as CustomEvent<AlarmAction>).detail;
       ref.current(detail);

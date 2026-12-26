@@ -1,3 +1,4 @@
+import {bootProfileName} from './utils/ov-profile-registry.mjs';
 // src/db.ts
 import Dexie, { type Table } from 'dexie';
 
@@ -711,8 +712,8 @@ export class DoulaDB extends Dexie {
   boarding_allocations!: Table<BoardingAllocationRecord>;
   owner_settlements!: Table<OwnerSettlementRecord>;
 
-  constructor() {
-    super('DoulaOvinDB');
+  constructor(name:string=bootProfileName()) {
+    super(name);
     // Définition de la structure de la base de données (version 7)
     this.version(7).stores({
       animals: 'id, origine, statut, id_mere',

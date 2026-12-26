@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Strict test fixture bridge, never arbitrary V15 or production file access. */
 @CapacitorPlugin(name="FmLegacyFixture")
 public class FmLegacyFixturePlugin extends Plugin {
-  private static final String PKG="com.doula.ovin.testsim.c8", ASSET="fm_legacy_fixture.json", NAME="FM-OV-V15-FICTIF-C8.json";
+  private static final String PKG="com.doula.ovin.testsim.profile.c12", ASSET="fm_legacy_fixture.json", NAME="FM-OV-V15-FICTIF-C8.json";
   private static final String SHA="5538a6b29067d4bc6123b5235d87213054033f45dcfcb85222c609519b544039";
   private static final int LENGTH=4597;
   private final AtomicBoolean busy=new AtomicBoolean(false);

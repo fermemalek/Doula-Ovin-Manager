@@ -3,6 +3,7 @@
 import {ALL_BACKUP_TABLES} from './backupRestore';
 import {OV_SCHEMA,OV_SECTIONS,validateOVDomain,previewOV,restoreOVToIndependentDb,schemaOf} from './ov-common-adapter.mjs';
 import {createBackup} from './backup-core.mjs';
+import {auditMigrationLinks} from './ov-migration-links.mjs';
 const MAX=50*1024*1024, enc=new TextEncoder();
 const fail=m=>{throw Error('OV_LEGACY: '+m)};
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -116,6 +117,8 @@ async function checkWitness({bytes,witnessBytes,expectedWitnessSha256,schema,own
  }
  const sections={...legacy.tables,native_key_generators:structuredClone(witness.nativeKeyGenerators)};
  validateOVDomain(sections,schema);
+ const audit=auditMigrationLinks(sections,schema);
+ if(!audit.eligible)fail('liens historiques à examiner, restauration automatique bloquée');
  return {sections,inspection,witnessSha256:actualWitnessSha};
 }
 export async function convertApprovedLegacy({bytes,witnessBytes,expectedWitnessSha256,dexie,ownerApproval=false}){
