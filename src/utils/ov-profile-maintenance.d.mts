@@ -6,3 +6,5 @@ export function promote(approval:string):Promise<any>;
 export function rollback(approval:string,explicitDivergedApproval?:string):Promise<any>;
 export function seedSynthetic():Promise<any>;
 export function inspectNamedProfile(name:string):Promise<any>;
+export function profileMutationBusy():boolean;
+export function inspectPreservedSnapshot():Promise<any>;

@@ -142,13 +142,13 @@ export const NewPurchaseForm = () => {
         date_arrivee: dateArrivee,
         prix_achat: prixNum,
         provenance,
-        date_naissance: dateNaissance || undefined,
+        ...(dateNaissance ? { date_naissance: dateNaissance } : {}),
         gabarit: {
           hauteur: Math.max(0, parseFloat(hauteur) || 0),
           longueur: Math.max(0, parseFloat(longueur) || 0)
         },
         signes,
-        photo: photo || undefined,
+        ...(photo ? { photo } : {}),
         statut: 'stock',
         etat_sante: 'sain',
         ...gestationPatch,

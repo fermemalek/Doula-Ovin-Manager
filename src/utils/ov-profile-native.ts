@@ -1,7 +1,7 @@
 import {Capacitor,registerPlugin} from '@capacitor/core';
-const EXPECTED='com.doula.ovin.testsim.profile.c12';
+const EXPECTED='com.doula.ovin.testsim.profile.c13';
 interface Result {status:string;packageId:string;processName:string;pid:number;internetDenied:boolean;singleActivityLease:boolean;api:number;webviewPackage?:string;webviewVersion?:string}
-const Native=registerPlugin<{acquire():Promise<Result>}>('FmProfileQualification');
+const Native=registerPlugin<{acquire():Promise<Result>;assertHeld():Promise<{held:boolean;packageId:string;pid:number}>}>('FmProfileQualification');
 let certified:Result|null=null;
 export async function qualifyProfileRuntime(){
  if(Capacitor.isNativePlatform()){
@@ -14,3 +14,5 @@ export async function qualifyProfileRuntime(){
  return certified??{status:'qualified-web-loopback'};
 }
 export function qualifiedNativeProfile(){return certified!==null;}
+
+export async function assertNativeProfileHeld(){if(!Capacitor.isNativePlatform())return;if(!certified)throw Error('Native non certifié');const r=await Native.assertHeld();if(r.held!==true||r.packageId!==EXPECTED||r.pid!==certified.pid)throw Error('Lease native perdue');}

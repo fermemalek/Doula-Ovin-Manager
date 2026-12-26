@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Doula Ovin TEST PROFILE C12</string>
-    <string name="title_activity_main">Doula Ovin TEST PROFILE C12</string>
-    <string name="package_name">com.doula.ovin.testsim.profile.c12</string>
-    <string name="custom_url_scheme">com.doula.ovin.testsim.profile.c12</string>
+    <string name="app_name">Doula Ovin TEST PROFILE C13</string>
+    <string name="title_activity_main">Doula Ovin TEST PROFILE C13</string>
+    <string name="package_name">com.doula.ovin.testsim.profile.c13</string>
+    <string name="custom_url_scheme">com.doula.ovin.testsim.profile.c13</string>
 </resources>
