@@ -5,11 +5,13 @@
     <!-- Sandbox TEST: explicitly strip INTERNET permission -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
 
-    <!-- FmAlarm v2 permissions -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Profile-only recipe: no OS notification or alarm permissions/components. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
 
     <application
         android:allowBackup="false"
@@ -40,22 +42,9 @@
 
         </activity>
 
-        <receiver
-            android:name="com.fermemalek.notification.FmAlarmReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name="com.fermemalek.notification.FmAlarmBootReceiver"
-            android:exported="false"
-            android:directBootAware="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
-            </intent-filter>
-        </receiver>
+        <receiver android:name="com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher" tools:node="remove" />
+        <receiver android:name="com.capacitorjs.plugins.localnotifications.NotificationDismissReceiver" tools:node="remove" />
+        <receiver android:name="com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver" tools:node="remove" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

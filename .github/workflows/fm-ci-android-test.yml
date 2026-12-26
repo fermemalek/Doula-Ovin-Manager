@@ -52,7 +52,7 @@ jobs:
           "$aapt" dump badging test-artifacts/OV_PROFILE_C12.apk > test-artifacts/manifest-badging.txt
           grep -F "package: name='com.doula.ovin.testsim.profile.c12'" test-artifacts/manifest-badging.txt
           "$aapt" dump permissions test-artifacts/OV_PROFILE_C12.apk > test-artifacts/permissions.txt
-          ! grep -F "android.permission.INTERNET" test-artifacts/permissions.txt
+          ! grep -E "android.permission.(INTERNET|POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|RECEIVE_BOOT_COMPLETED)" test-artifacts/permissions.txt
           "$aapt" dump xmltree test-artifacts/OV_PROFILE_C12.apk AndroidManifest.xml > test-artifacts/manifest.txt
           grep -q 'android:allowBackup.*(type 0x12)0x0' test-artifacts/manifest.txt
           "$aapt" dump badging test-artifacts/OV_PROFILE_C12_ANDROIDTEST.apk > test-artifacts/test-badging.txt
