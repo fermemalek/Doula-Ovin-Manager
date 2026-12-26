@@ -59,6 +59,15 @@ jobs:
           grep -F "package: name='com.doula.ovin.testsim.profile.c14.test'" test-artifacts/test-badging.txt
           "$signer" verify --verbose --print-certs test-artifacts/OV_PROFILE_C14.apk > test-artifacts/signature-app.txt
           "$signer" verify --verbose --print-certs test-artifacts/OV_PROFILE_C14_ANDROIDTEST.apk > test-artifacts/signature-androidtest.txt
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > test-artifacts/web-assets.sha256
+          python - <<'PYASSETS'
+          import hashlib, zipfile, pathlib
+          z=zipfile.ZipFile('test-artifacts/OV_PROFILE_C14.apk')
+          for f in pathlib.Path('dist').rglob('*'):
+              if f.is_file():
+                  name='assets/public/'+str(f.relative_to('dist'))
+                  assert hashlib.sha256(z.read(name)).digest()==hashlib.sha256(f.read_bytes()).digest(),name
+          PYASSETS
           cd test-artifacts
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
