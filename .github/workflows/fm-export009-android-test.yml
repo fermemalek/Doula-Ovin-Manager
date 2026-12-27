@@ -64,7 +64,7 @@ jobs:
           PY
           npx cap sync android
           python -c 'import json; c=json.load(open("android/app/src/main/assets/capacitor.config.json")); assert c["android"]["loggingBehavior"]=="none" and c["appId"]=="com.doula.ovin.testsim.export009"'
-          (cd android && ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon)
+          (cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
           APP=android/app/build/outputs/apk/debug/app-debug.apk
           ANDROID_TEST=android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           sha256sum "$APP" "$ANDROID_TEST"
