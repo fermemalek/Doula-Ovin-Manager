@@ -95,10 +95,14 @@ import static org.junit.Assert.*;
  private static String filename(String report){Matcher m=FN.matcher(report);assertTrue("confirmed filename missing",m.find());return m.group();}
  private static String localPath(String name)throws Exception{
   assertTrue(FN.matcher(name).matches());
-  String found=new String(shell("find /sdcard/Download /sdcard/Documents -maxdepth 3 -type f -name '"+name+"' 2>/dev/null",8192),StandardCharsets.UTF_8).trim();
-  assertTrue("file not independently found in standard local directories",found.startsWith("/sdcard/")&&found.endsWith("/"+name)&&!found.contains("\n")&&found.matches("[A-Za-z0-9/_. -]+"));return found;
+  // UiAutomationConnection invokes Runtime.exec(String): do not use shell quotes, pipes or redirection.
+  // Exact UUID filename only, fresh synthetic emulator (sandbox() asserted by each test).
+  String found=new String(shell("find /storage/emulated/0 -maxdepth 4 -type f -name "+name,8192),StandardCharsets.UTF_8).trim();
+  if(found.isEmpty())found=new String(shell("find /sdcard/Download /sdcard/Documents -maxdepth 3 -type f -name "+name,8192),StandardCharsets.UTF_8).trim();
+  assertTrue("file not independently found: "+name+"; matches="+(found.isEmpty()?0:found.split("\\R").length), (found.startsWith("/storage/emulated/0/")||found.startsWith("/sdcard/"))&&found.endsWith("/"+name)&&!found.contains("\n")&&!found.contains("\r")&&found.matches("[A-Za-z0-9/_.-]+")&&!found.contains("/../"));
+  return found;
  }
- private static byte[] readFile(String name)throws Exception{return shell("cat '"+localPath(name)+"'",FmOvinExportPlugin.MAX_WIRE+1);}
+ private static byte[] readFile(String name)throws Exception{return shell("cat "+localPath(name),FmOvinExportPlugin.MAX_WIRE+1);}
  private static JSONObject decrypt(byte[] wire,String password)throws Exception{
   JSONObject h=new JSONObject(new String(wire,StandardCharsets.UTF_8));assertEquals("FM_BACKUP_ENCRYPTED_V1",h.getString("format"));assertEquals(FmOvinExportPlugin.SCHEMA,h.getString("schemaVersion"));assertEquals("OV",h.getString("appId"));
   String salt=h.getString("salt"),nonce=h.getString("nonce");assertTrue(salt.matches("[A-Za-z0-9+/=]+")&&nonce.matches("[A-Za-z0-9+/=]+"));
