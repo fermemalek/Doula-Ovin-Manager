@@ -91,11 +91,23 @@ jobs:
           trap 'kill "$EPID" 2>/dev/null || true' EXIT
           timeout 240 adb wait-for-device
           timeout 360 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          if ! timeout 180 bash -c '
+            until [[ "$(timeout 8 adb shell am get-started-user-state 0 2>/dev/null | tr -d "\r")" == RUNNING_UNLOCKED ]] &&
+              timeout 8 adb shell "test -d /storage/emulated/0 && test -d /sdcard && mkdir -p /sdcard/Download /sdcard/Documents && test -d /storage/emulated/0/Download && test -d /storage/emulated/0/Documents" >/dev/null 2>&1; do
+              timeout 8 adb shell input keyevent 82 >/dev/null 2>&1 || true
+              sleep 2
+            done'; then
+            echo 'Emulator readiness failed: user unlock / external storage not ready; no tests executed'
+            timeout 10 adb shell am get-started-user-state 0 || true
+            timeout 10 adb shell sm list-volumes all || true
+            timeout 10 adb shell ls -ld /sdcard /storage/emulated/0 /sdcard/Download /sdcard/Documents || true
+            exit 1
+          fi
+          echo 'Android user 0 unlocked, external storage and test directories ready'
           adb shell input keyevent 82
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          adb shell mkdir -p /sdcard/Download /sdcard/Documents
           adb install android/app/build/outputs/apk/debug/app-debug.apk
           adb install android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb logcat -c
