@@ -1,0 +1,102 @@
+name: OV Export 009 Android exact isolated qualification
+on:
+  push:
+    branches:
+      - test/fm-export-009-ov-android
+permissions:
+  contents: read
+jobs:
+  test-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Web build, export core, candidate APK compile only
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          node --test fm-export-009-ov-mock.test.mjs
+          npm run build
+          npx cap sync android
+          python -c 'import json; c=json.load(open("android/app/src/main/assets/capacitor.config.json")); assert c["android"]["loggingBehavior"]=="none" and c["appId"]=="com.doula.agrimanager"'
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "emulator"
+          chmod +x android/gradlew
+          (cd android && ./gradlew assembleDebug --no-daemon)
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | head -n 4
+      - name: Build test-only sandbox APK and instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/build.gradle')
+          s=p.read_text()
+          assert s.count('applicationId "com.doula.agrimanager"')==1
+          s=s.replace('applicationId "com.doula.agrimanager"','applicationId "com.doula.ovin.testsim.export009"')
+          assert s.count('android {')==1 and s.count('dependencies {')==1
+          s=s.replace('android {','android {\n    sourceSets { androidTest.java.srcDirs = ["src/export009AndroidTest/java"] }',1)
+          s=s.replace('dependencies {','dependencies {\n    androidTestImplementation "androidx.test.uiautomator:uiautomator:2.3.0"',1)
+          p.write_text(s)
+          p=Path('capacitor.config.ts');s=p.read_text();assert s.count("appId: 'com.doula.agrimanager'")==1
+          p.write_text(s.replace("appId: 'com.doula.agrimanager'","appId: 'com.doula.ovin.testsim.export009'"))
+          p=Path('android/app/src/main/AndroidManifest.xml');s=p.read_text()
+          assert s.count('android:allowBackup="true"')==1 and s.count('<uses-permission android:name="android.permission.INTERNET" />')==1
+          s=s.replace('xmlns:android="http://schemas.android.com/apk/res/android"','xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"')
+          s=s.replace('android:allowBackup="true"','android:allowBackup="false"')
+          s=s.replace('<uses-permission android:name="android.permission.INTERNET" />','<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />')
+          p.write_text(s)
+          PY
+          npx cap sync android
+          python -c 'import json; c=json.load(open("android/app/src/main/assets/capacitor.config.json")); assert c["android"]["loggingBehavior"]=="none" and c["appId"]=="com.doula.ovin.testsim.export009"'
+          (cd android && ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon)
+          APP=android/app/build/outputs/apk/debug/app-debug.apk
+          ANDROID_TEST=android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          sha256sum "$APP" "$ANDROID_TEST"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$AAPT" dump badging "$APP" > /tmp/ov-app-badging.txt
+          grep -F "package: name='com.doula.ovin.testsim.export009'" /tmp/ov-app-badging.txt
+          "$AAPT" dump permissions "$APP" | tee /tmp/ov-test-permissions.txt
+          if grep -E 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_)' /tmp/ov-test-permissions.txt; then exit 1; fi
+      - name: Boot fresh Android 14 emulator and run real SAF tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "system-images;android-34;google_apis;x86_64"
+          echo no | avdmanager create avd -n ov-export009 -k "system-images;android-34;google_apis;x86_64" --force
+          emulator -avd ov-export009 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-snapshot-save -camera-back none -camera-front none > /tmp/ov-emu.log 2>&1 &
+          EPID=$!
+          trap 'kill "$EPID" 2>/dev/null || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 360 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell mkdir -p /sdcard/Download /sdcard/Documents
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          adb install android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb logcat -c
+          adb shell am instrument -w -r -e class com.doula.agrimanager.FmOvinExportInstrumentedTest com.doula.ovin.testsim.export009.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/ov-instrumentation.txt
+          adb logcat -d -s Capacitor Capacitor/Console Capacitor/Plugin > /tmp/ov-capacitor.txt
+          if grep -E 'FICTIVE-EXPORT-009-2026|"ciphertext"[[:space:]]*:' /tmp/ov-capacitor.txt; then echo "Unexpected private bridge data in logs"; exit 1; fi
+          grep -E 'OK \(3 tests?\)' /tmp/ov-instrumentation.txt
+          if grep -E 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=Process crashed' /tmp/ov-instrumentation.txt; then exit 1; fi
+      - name: Report isolated evidence
+        if: always()
+        shell: bash
+        run: |
+          if [ -f /tmp/ov-instrumentation.txt ]; then tail -n 80 /tmp/ov-instrumentation.txt; fi
+          if [ -f /tmp/ov-emu.log ]; then tail -n 30 /tmp/ov-emu.log; fi
