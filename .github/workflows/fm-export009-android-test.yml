@@ -15,11 +15,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+      - name: Set up Android SDK tooling
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
       - name: Web build, export core, candidate APK compile only
         shell: bash
         run: |
@@ -33,7 +37,8 @@ jobs:
           chmod +x android/gradlew
           (cd android && ./gradlew assembleDebug --no-daemon)
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | head -n 4
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk > /tmp/ov-candidate-badging.txt
+          head -n 4 /tmp/ov-candidate-badging.txt
       - name: Build test-only sandbox APK and instrumentation
         shell: bash
         run: |
@@ -76,7 +81,7 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sdkmanager "system-images;android-34;google_apis;x86_64"
           echo no | avdmanager create avd -n ov-export009 -k "system-images;android-34;google_apis;x86_64" --force
-          emulator -avd ov-export009 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-snapshot-save -camera-back none -camera-front none > /tmp/ov-emu.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd ov-export009 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-snapshot-save -camera-back none -camera-front none > /tmp/ov-emu.log 2>&1 &
           EPID=$!
           trap 'kill "$EPID" 2>/dev/null || true' EXIT
           timeout 240 adb wait-for-device
