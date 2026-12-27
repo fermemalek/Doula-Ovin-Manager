@@ -80,7 +80,12 @@ jobs:
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
           sdkmanager "system-images;android-34;google_apis;x86_64"
-          echo no | avdmanager create avd -n ov-export009 -k "system-images;android-34;google_apis;x86_64" --force
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/ov-export009-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager list device
+          printf "no\n" | avdmanager create avd -n ov-export009 -k "system-images;android-34;google_apis;x86_64" --device pixel_2 --path "$ANDROID_AVD_HOME/ov-export009.avd" --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee /tmp/ov-avds.txt
+          grep -Fx ov-export009 /tmp/ov-avds.txt
           "$ANDROID_HOME/emulator/emulator" -avd ov-export009 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-snapshot-save -camera-back none -camera-front none > /tmp/ov-emu.log 2>&1 &
           EPID=$!
           trap 'kill "$EPID" 2>/dev/null || true' EXIT
